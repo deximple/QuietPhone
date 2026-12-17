@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>QuietPhone synthetic QA</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f1ea; color: #1c1915; margin: 0; }
+    main { width: 320px; margin: 24px auto; display: grid; gap: 12px; }
+    button { font-size: 18px; padding: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p>Synthetic fixture. No personal data.</p>
+    <button type="button" id="settings">Settings</button>
+    <button type="button" id="seoljeong">설정</button>
+    <button type="button">OK</button>
+    <button type="button">OK</button>
+    <button type="button" id="continue">Continue</button>
+    <p id="state">Idle</p>
+  </main>
+  <script>
+    document.getElementById("continue").addEventListener("click", function () {
+      document.getElementById("state").textContent = "Working";
+      setTimeout(function () {
+        document.getElementById("state").textContent = "완료";
+      }, 400);
+    });
+  </script>
+</body>
+</html>

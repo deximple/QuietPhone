@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.support import FakePlatform, token
+from tests.support import FakePlatform, arm, token
 
 from quietphone.cli import main
 from quietphone.errors import PUBLIC_CODES
@@ -29,7 +29,7 @@ def test_public_codes_are_unique() -> None:
 
 
 def test_tap_submits_once_when_the_label_is_unique() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings")]
     result = tap_text(platform, "settings")
     assert result["ok"] is True
@@ -71,7 +71,7 @@ def test_tap_refuses_before_input(mutate, code: str, recognize: int) -> None:
 
 
 def test_ambiguous_label_is_not_the_first_match() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings", x=40), token("Settings", x=120, y=220)]
     result = tap_text(platform, "Settings")
     assert result["code"] == "TARGET_AMBIGUOUS"
@@ -80,7 +80,7 @@ def test_ambiguous_label_is_not_the_first_match() -> None:
 
 
 def test_low_confidence_match_is_ignored() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings", confidence=0.49), token("Help", confidence=0.9, x=80)]
     result = tap_text(platform, "Settings")
     assert result["code"] == "TARGET_NOT_FOUND"
@@ -91,7 +91,7 @@ def test_low_confidence_match_is_ignored() -> None:
 
 
 def test_korean_label_matches_casefold() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("설정")]
     result = tap_text(platform, "설정")
     assert result["ok"] is True
@@ -99,7 +99,7 @@ def test_korean_label_matches_casefold() -> None:
 
 
 def test_sensitive_and_hostile_text_block_without_echo() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings"), token("password")]
     result = tap_text(platform, "Settings")
     assert result["code"] == "SENSITIVE_SCREEN"
@@ -112,7 +112,7 @@ def test_sensitive_and_hostile_text_block_without_echo() -> None:
 
 
 def test_disconnect_screen_is_not_tapped() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Try again"), token("Settings")]
     result = tap_text(platform, "Settings")
     assert result["code"] == "MIRROR_NOT_CONNECTED"
@@ -120,7 +120,7 @@ def test_disconnect_screen_is_not_tapped() -> None:
 
 
 def test_pointer_motion_before_submit_cancels() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings")]
     platform.sample_queue = [FocusSample(9, 9, 3, 3), FocusSample(9, 9, 40, 3)]
     result = tap_text(platform, "Settings")
@@ -130,22 +130,24 @@ def test_pointer_motion_before_submit_cancels() -> None:
 
 
 def test_pointer_motion_after_submit_is_not_retried() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings")]
-    platform.sample_queue = [
-        FocusSample(9, 9, 3, 3),
-        FocusSample(9, 9, 3, 3),
-        FocusSample(9, 9, 80, 3),
-    ]
+
+    def sample_focus() -> FocusSample:
+        if platform.submitted:
+            return FocusSample(9, 9, 80, 3)
+        return FocusSample(9, 9, 3, 3)
+
+    platform.sample_focus = sample_focus  # type: ignore[method-assign]
     result = tap_text(platform, "Settings")
-    assert result["code"] == "POINTER_CHANGED"
-    assert result["delivery"] == "submitted"
+    assert result["code"] == "DELIVERY_UNKNOWN"
+    assert result["delivery"] == "unknown"
     assert result["retry_safe"] is False
     assert platform.submitted == [(7, 100, 200)]
 
 
 def test_focus_change_and_geometry_change_do_not_post() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings")]
     platform.sample_queue = [FocusSample(9, 9, 3, 3), FocusSample(11, 9, 3, 3)]
     assert tap_text(platform, "Settings")["code"] == "FOCUS_CHANGED"
@@ -159,7 +161,7 @@ def test_focus_change_and_geometry_change_do_not_post() -> None:
 def test_unknown_delivery_is_not_repeated() -> None:
     from quietphone.errors import DeliveryUnknownError, NotDeliveredError
 
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings")]
     platform.submit_error = DeliveryUnknownError("nope")
     result = tap_text(platform, "Settings")
@@ -173,7 +175,7 @@ def test_unknown_delivery_is_not_repeated() -> None:
 
 
 def test_label_in_the_chrome_is_not_tapped() -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings", x=2, y=4)]
     result = tap_text(platform, "Settings")
     assert result["code"] == "TARGET_NOT_FOUND"
@@ -181,7 +183,7 @@ def test_label_in_the_chrome_is_not_tapped() -> None:
 
 
 def test_cli_json_schema_and_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [token("Settings")]
     keys = {
         "ok",
@@ -260,11 +262,13 @@ def test_blank_title_does_not_become_a_device_model() -> None:
     platform.windows = [_phone(title="")]
     platform.tokens = [token("Settings")]
     result = tap_text(platform, "Settings")
-    assert result["ok"] is True
+    assert result["code"] == "DEVICE_IDENTITY_UNVERIFIED"
+    assert platform.submitted == []
     report = status(platform, show_title=False)
     assert report["data"]["device_model"] == "unverified"
-    assert report["data"]["title_class"] == "missing"
-    assert report["data"]["identity_verified"] is True
+    assert report["data"]["device_identity"] == "unverified"
+    assert report["data"]["window_identity"] == "unique"
+    assert report["data"]["identity_verified"] is False
 
 
 def test_status_hides_title_unless_asked() -> None:
@@ -273,7 +277,9 @@ def test_status_hides_title_unless_asked() -> None:
     platform = FakePlatform()
     hidden = status(platform, show_title=False)
     assert "title" not in hidden["data"]
-    assert hidden["data"]["identity_verified"] is True
+    assert hidden["data"]["identity_verified"] is False
+    assert hidden["data"]["window_identity"] == "unique"
+    assert hidden["data"]["device_identity"] == "unverified"
     shown = status(platform, show_title=True)
     assert shown["data"]["title"] == "QA Handset"
 

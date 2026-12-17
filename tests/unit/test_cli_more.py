@@ -2,7 +2,7 @@ import json
 import subprocess
 import sys
 
-from tests.support import FakePlatform
+from tests.support import FakePlatform, arm
 
 from quietphone import __version__
 from quietphone.cli import main
@@ -29,7 +29,7 @@ def test_doctor_and_permissions(capsys) -> None:
 def test_more_commands(capsys) -> None:
     from quietphone.models import Permissions
 
-    platform = FakePlatform()
+    platform = arm(FakePlatform())
     platform.tokens = [__import__("tests.support", fromlist=["token"]).token("General")]
     assert main(["find", "General", "--json"], platform=platform) == 0
     assert main(["verify", "--text", "Missing", "--json"], platform=platform) == 4

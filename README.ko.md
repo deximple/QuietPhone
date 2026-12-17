@@ -22,21 +22,27 @@ iPhone Mirroring을 다루는 데스크톱 자동화는 창을 활성화하고 �
 확인된 방법은 [uv](https://docs.astral.sh/uv/)와 Python 3.12로 체크아웃을 설치하는 것입니다. pipx와 Homebrew 설치는 아직 없습니다.
 
 ```bash
-uv sync
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
 uv run quietphone doctor
 uv run quietphone capabilities
 ```
+
+인터프리터는 이 저장소의 `.uv-python/` 아래를 씁니다. `/tmp`에 두면 안 됩니다. `docs/installation.md`에 있습니다.
 
 iPhone Mirroring은 사람이 직접 열고 연결합니다. QuietPhone은 앱을 실행하지 않습니다.
 
 ```bash
 uv run quietphone status
+uv run quietphone session confirm
 uv run quietphone find "설정"
 uv run quietphone tap --text "설정"
 uv run quietphone verify --text "일반"
 ```
 
-`--json`을 붙이면 같은 키를 가진 결과가 나옵니다. `tap`은 `delivery`가 `submitted`여도 `effect`가 `unverified`일 수 있습니다. 이벤트를 보냈다는 뜻이지, 아이폰이 바뀌었다는 뜻은 아닙니다.
+`session confirm`은 지금 창 번호만 이 세션의 대상으로 적습니다. 창 제목으로 기종을 정하지 않습니다. `tap`은 그 창을 agent-desktop이 다시 확인해야 합니다. 둘 중 하나라도 없으면 탭은 거절됩니다.
+
+`--json`을 붙이면 같은 키를 가진 결과가 나옵니다. `tap`은 `delivery`가 `submitted`여도 `effect`가 `unverified`일 수 있습니다. 보내는 도중에 포인터나 포커스가 바뀌면 `unknown`이고, 같은 탭을 다시 보내지 않습니다.
 
 ## 에이전트
 
@@ -51,13 +57,13 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## 포커스
 
-탭 전에는 미러 프로세스, 세로 창이 하나인지, 권한, 최근 입력, 앞 앱, 포인터, 문구가 한 곳인지를 봅니다. 그다음 그 창에만 마우스 다운과 업을 보냅니다. 프로세스를 앞으로 가져오는 비공개 호출은 하지 않습니다. 실패하면 전면 조작으로 넘어가지 않습니다.
+탭 전에는 미러 프로세스, 세로 창 하나, agent-desktop의 창 확인, 세션에서 고른 대상, 권한, 최근 입력, 앞 앱, 포인터를 봅니다. 문구를 읽고, 보내기 직전에 같은 문구와 위치와 화면을 다시 읽습니다. 보내기 전에 포커스를 여러 번 보고, 마우스 다운과 업 사이에도 한 번 봅니다. 그 창에만 다운과 업을 한 번씩 보냅니다. 프로세스를 앞으로 가져오는 호출은 하지 않습니다.
 
-포커스 표본은 증거일 뿐입니다. 결과의 `sampling_is_not_a_guarantee`는 항상 참입니다.
+표본 사이는 비어 있습니다. 그 사이의 변화는 놓칠 수 있습니다. `sampling_is_not_a_guarantee`는 항상 참입니다. 이미 내려간 입력은 다시 보내지 않습니다.
 
 ## v0.1.0에서 되는 것
 
-`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `tap --text`, `focus-test`, 스킬 설치의 dry-run.
+`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `session confirm`, `tap --text`, `focus-test`, 스킬 설치의 dry-run.
 
 타이핑, 스크롤, 스와이프, 드래그, 키 입력, 스크린샷 저장, 미러 실행, 잠금 해제, 클립보드는 `UNSUPPORTED_ACTION`으로 거절합니다. 성공한 척하지 않습니다.
 
@@ -72,8 +78,10 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 ## 한계
 
 - 탭이 아이폰에서 먹었는지는 이후 `verify`나 `wait`로만 봅니다.
-- 창 크기로 기종을 추정하지 않습니다. `device_model`은 `unverified`입니다.
-- OCR이 비면 좌표 탭으로 넘어가지 않습니다.
+- `window_identity`와 `device_identity`는 다릅니다. 창이 하나여도 기기가 확인된 것은 아니고, 제목은 기종이 아닙니다. `device_model`은 `unverified`입니다.
+- 입력은 `session confirm`과 agent-desktop 창 확인이 둘 다 있어야 합니다.
+- `doctor`는 관찰 가능, 입력 가능, 실기기 검증 완료를 나눠 보여 줍니다. `ready`는 입력에 필요한 의존성이 있다는 뜻입니다.
+- 보내기 직전 문구가 움직이거나 두 개가 되면 `TARGET_CHANGED`입니다.
 - 표본 사이의 포커스 변화는 놓칠 수 있습니다.
 - 실기기 효과 검증 기록은 이 저장소에 없습니다.
 

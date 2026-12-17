@@ -25,6 +25,20 @@ Separate observations from guesses:
 
 Do not store screenshots or the window title in git.
 
+## Synthetic page
+
+`tests/fixtures/synthetic_qa.html` is the page to open by hand. It has English `Settings`, Korean `설정`, two `OK` buttons, and a `Continue` button that later shows `완료`. It has no personal data.
+
+`src/quietphone/hardware_protocol.py` runs confirm, tap, verify, and wait against whatever platform the caller passes. Unit tests pass a fake. The hardware test does not.
+
 ## Current suite
 
-`tests/hardware/test_opt_in.py` is marked `hardware` and is excluded by default. Forcing the marker fails the test instead of touching the phone. A future authorized run replaces that failure with a scripted synthetic page.
+`tests/hardware/test_opt_in.py` is marked `hardware` and is excluded by default pytest and by CI.
+
+Running it requires both:
+
+```bash
+QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 uv run pytest -m hardware
+```
+
+Without both variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run that command until the person has authorized the window and the synthetic page is on screen.

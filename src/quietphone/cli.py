@@ -11,6 +11,7 @@ from quietphone.reporting import emit, exit_code
 from quietphone.results import refusal
 from quietphone.session import (
     capabilities,
+    confirm_session,
     find_text,
     focus_test,
     inspect,
@@ -60,6 +61,8 @@ def parser() -> QuietParser:
     wait = add("wait", "Wait until one label is visible")
     wait.add_argument("--text", required=True)
     wait.add_argument("--timeout", type=float, default=10)
+    session = add("session", "Record the current window as this session's target")
+    session.add_argument("action", choices=("confirm",))
     focus = add("focus-test", "Sample focus and the pointer without sending input")
     focus.add_argument("--samples", type=int, default=FOCUS_TEST_SAMPLES)
     for name in ("type", "scroll", "swipe", "drag", "key", "screenshot"):
@@ -95,6 +98,8 @@ def dispatch(args: argparse.Namespace, platform: object) -> dict[str, object]:
         return capabilities()
     if command == "find":
         return find_text(platform, args.text)  # type: ignore[arg-type]
+    if command == "session":
+        return confirm_session(platform)  # type: ignore[arg-type]
     if command == "tap":
         return tap_text(platform, args.text)  # type: ignore[arg-type]
     if command == "verify":

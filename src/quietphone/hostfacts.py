@@ -5,26 +5,66 @@ from typing import Any
 
 from quietphone.results import make_result
 
+_OBSERVE = (
+    "macos",
+    "python",
+    "pyobjc_importable",
+    "screen_capture",
+    "mirror_process_running",
+)
+_INPUT = _OBSERVE + (
+    "post_event",
+    "accessibility",
+    "skylight_library_present",
+    "agent_desktop_on_path",
+    "interpreter_stable",
+)
+
+
+def _flag(facts: dict[str, Any], name: str) -> bool:
+    if name == "python":
+        return str(facts.get("python", "")).startswith("3.")
+    if name == "macos":
+        return bool(facts.get("macos"))
+    if name == "interpreter_stable":
+        return bool(facts.get("interpreter_stable"))
+    if name == "agent_desktop_on_path":
+        return bool(facts.get("agent_desktop"))
+    return bool(facts.get(name))
+
 
 def collect(readers: dict[str, Callable[[], Any]]) -> dict[str, Any]:
     facts = {name: reader() for name, reader in readers.items()}
     checks = {
-        "macos": bool(facts.get("macos")),
+        "macos": _flag(facts, "macos"),
         "apple_silicon_or_known_arch": facts.get("arch") in {"arm64", "x86_64"},
-        "python": str(facts.get("python", "")).startswith("3."),
-        "pyobjc_importable": bool(facts.get("pyobjc_importable")),
-        "agent_desktop_on_path": bool(facts.get("agent_desktop")),
-        "screen_capture": bool(facts.get("screen_capture")),
-        "post_event": bool(facts.get("post_event")),
-        "accessibility": bool(facts.get("accessibility")),
-        "skylight_library_present": bool(facts.get("skylight_library_present")),
-        "mirror_process_running": bool(facts.get("mirror_process_running")),
+        "python": _flag(facts, "python"),
+        "pyobjc_importable": _flag(facts, "pyobjc_importable"),
+        "agent_desktop_on_path": _flag(facts, "agent_desktop"),
+        "screen_capture": _flag(facts, "screen_capture"),
+        "post_event": _flag(facts, "post_event"),
+        "accessibility": _flag(facts, "accessibility"),
+        "skylight_library_present": _flag(facts, "skylight_library_present"),
+        "mirror_process_running": _flag(facts, "mirror_process_running"),
+        "interpreter_stable": _flag(facts, "interpreter_stable"),
     }
-    ready = checks["macos"] and checks["python"] and checks["screen_capture"] and checks["post_event"]
+    observation = {name: checks[name] for name in _OBSERVE}
+    required_input = {name: checks[name] for name in _INPUT}
+    observation_ready = all(observation.values())
+    input_ready = all(required_input.values())
+    device_verified = bool(facts.get("hardware_verified"))
     return {
         "facts": facts,
         "checks": checks,
-        "ready": ready,
+        "dependencies": {
+            "required_for_observation": observation,
+            "required_for_input": required_input,
+            "optional": {"known_cpu_arch": checks["apple_silicon_or_known_arch"]},
+        },
+        "observation_ready": observation_ready,
+        "input_ready": input_ready,
+        "device_verified": device_verified,
+        "ready": input_ready,
         "symbols_proven": False,
         "permissions_changed": False,
     }
@@ -32,8 +72,11 @@ def collect(readers: dict[str, Callable[[], Any]]) -> dict[str, Any]:
 
 def doctor(readers: dict[str, Callable[[], Any]], *, strict: bool) -> dict[str, Any]:
     report = collect(readers)
-    message = "Doctor inspected the host. It did not grant permissions or connect a phone."
-    if strict and not report["ready"]:
+    message = (
+        "Doctor inspected the host. It did not grant permissions or connect a phone. "
+        "input_ready is not device verification."
+    )
+    if strict and not report["input_ready"]:
         from quietphone.errors import PERMISSION_REQUIRED
         from quietphone.results import refusal
 
@@ -41,7 +84,7 @@ def doctor(readers: dict[str, Callable[[], Any]], *, strict: bool) -> dict[str, 
             "doctor",
             PERMISSION_REQUIRED,
             message,
-            "Fix the failed checks in System Settings, then run doctor again.",
+            "Install the stable interpreter and grant only Screen Recording and Accessibility to it.",
             retry_safe=False,
             data=report,
         )

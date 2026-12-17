@@ -31,7 +31,13 @@ class UnsupportedPlatform:
     def confirm_window(self, window: Window) -> str:
         return "unavailable"
 
-    def submit_tap(self, window: Window, local_x: int, local_y: int) -> None:
+    def session_target(self) -> None:
+        return None
+
+    def accept_target(self, window: Window) -> None:
+        return None
+
+    def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         return None
 
     def try_lock(self) -> bool:

@@ -4,7 +4,13 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from quietphone import errors
-from quietphone.config import IDLE_SECONDS, MAX_WAIT_SECONDS, WAIT_POLL_SECONDS
+from quietphone.config import (
+    FOCUS_GUARD_INTERVAL_SECONDS,
+    FOCUS_GUARD_SAMPLES,
+    IDLE_SECONDS,
+    MAX_WAIT_SECONDS,
+    WAIT_POLL_SECONDS,
+)
 from quietphone.discovery import select_mirror, title_class
 from quietphone.focus import (
     focus_known,
@@ -35,7 +41,11 @@ class Platform(Protocol):
 
     def confirm_window(self, window: Window) -> str: ...
 
-    def submit_tap(self, window: Window, local_x: int, local_y: int) -> None: ...
+    def session_target(self) -> tuple[int, int, float, float, float, float] | None: ...
+
+    def accept_target(self, window: Window) -> None: ...
+
+    def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None: ...
 
     def try_lock(self) -> bool: ...
 
@@ -144,7 +154,25 @@ def _preface(platform: Platform, command: str, *, needs_input: bool) -> tuple[Wi
             focus=focus_report([sample], window.pid),
         )
     confirmation = platform.confirm_window(window)
-    if confirmation not in {"confirmed", "unavailable"}:
+    if needs_input and confirmation != "confirmed":
+        return None, None, refusal(
+            command,
+            errors.DEVICE_IDENTITY_UNVERIFIED,
+            "The mirror window is not confirmed, so input is refused.",
+            "agent-desktop must identify this window. A missing tool is not confirmation.",
+            retry_safe=False,
+            focus=focus_report([sample], window.pid),
+        )
+    if needs_input and not _session_matches(platform, window):
+        return None, None, refusal(
+            command,
+            errors.DEVICE_IDENTITY_UNVERIFIED,
+            "This session has no explicit target window.",
+            "Read status, then run quietphone session confirm. The window title is not a device model.",
+            retry_safe=False,
+            focus=focus_report([sample], window.pid),
+        )
+    if not needs_input and confirmation not in {"confirmed", "unavailable"}:
         return None, None, refusal(
             command,
             errors.DEVICE_IDENTITY_UNVERIFIED,
@@ -154,6 +182,14 @@ def _preface(platform: Platform, command: str, *, needs_input: bool) -> tuple[Wi
             focus=focus_report([sample], window.pid),
         )
     return window, sample, None
+
+
+def _target_key(window: Window) -> tuple[int, int, float, float, float, float]:
+    return (window.pid, window.window_id, window.x, window.y, window.width, window.height)
+
+
+def _session_matches(platform: Platform, window: Window) -> bool:
+    return platform.session_target() == _target_key(window)
 
 
 def _same_window(before: Window, after: Window) -> bool:
@@ -368,6 +404,99 @@ def wait_for_text(platform: Platform, query: str, timeout: float) -> dict[str, A
     return _locked(platform, "wait", body)
 
 
+def _recheck_screen(
+    platform: Platform,
+    window: Window,
+    query: str,
+    point: tuple[int, int],
+) -> dict[str, Any] | None:
+    tokens = platform.recognize(window)
+    if screen_blocks_input(tokens) is not None or len(candidates(tokens, query)) != 1:
+        return refusal(
+            "tap",
+            errors.TARGET_CHANGED,
+            "The label, screen, or match changed immediately before input.",
+            "Look again. The previous point was discarded and was not tapped.",
+            retry_safe=False,
+        )
+    fresh = safe_local_point(candidates(tokens, query)[0], window)
+    if fresh != point:
+        return refusal(
+            "tap",
+            errors.TARGET_CHANGED,
+            "The label moved immediately before input.",
+            "Look again. Nothing was tapped.",
+            retry_safe=False,
+        )
+    return None
+
+
+def _guard_focus(
+    platform: Platform,
+    baseline: FocusSample,
+    window: Window,
+    command: str,
+) -> tuple[list[FocusSample], dict[str, Any] | None]:
+    samples = [baseline]
+    for _ in range(FOCUS_GUARD_SAMPLES):
+        if platform.idle_seconds() < IDLE_SECONDS:
+            return samples, refusal(
+                command,
+                errors.HUMAN_ACTIVE,
+                "The Mac became active immediately before input.",
+                "QuietPhone did not send input.",
+                retry_safe=False,
+                focus=focus_report(samples, window.pid),
+            )
+        sample = platform.sample_focus()
+        samples.append(sample)
+        if not same_owner(baseline, sample) or mirror_has_focus(sample, window.pid):
+            return samples, refusal(
+                command,
+                errors.FOCUS_CHANGED,
+                "Focus changed immediately before input.",
+                "QuietPhone did not send input.",
+                retry_safe=False,
+                focus=focus_report(samples, window.pid),
+            )
+        if not same_pointer(baseline, sample):
+            return samples, refusal(
+                command,
+                errors.POINTER_CHANGED,
+                "The pointer moved immediately before input.",
+                "QuietPhone did not send input.",
+                retry_safe=False,
+                focus=focus_report(samples, window.pid),
+            )
+        platform.sleep(FOCUS_GUARD_INTERVAL_SECONDS)
+    return samples, None
+
+
+def confirm_session(platform: Platform) -> dict[str, Any]:
+    """Record the current window as this session's target. Does not send input."""
+
+    def body() -> dict[str, Any]:
+        window, failed = _require_window(platform, "session")
+        if failed is not None or window is None:
+            return failed or refusal(
+                "session", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False
+            )
+        platform.accept_target(window)
+        return make_result(
+            "session",
+            ok=True,
+            message="Session target recorded. The device model is still unverified.",
+            data={
+                "window_identity": "unique",
+                "device_identity": "session_confirmed",
+                "device_model": "unverified",
+                "window_id": window.window_id,
+            },
+        )
+
+    return _locked(platform, "session", body)
+
+
 def tap_text(platform: Platform, query: str) -> dict[str, Any]:
     def body() -> dict[str, Any]:
         window, baseline, failed = _preface(platform, "tap", needs_input=True)
@@ -408,8 +537,25 @@ def tap_text(platform: Platform, query: str) -> dict[str, Any]:
         drifted = _reread(platform, window, "tap", baseline)
         if drifted is not None:
             return drifted
+        restale = _recheck_screen(platform, window, query, point)
+        if restale is not None:
+            return restale
+        guarded, guard_failure = _guard_focus(platform, baseline, window, "tap")
+        if guard_failure is not None:
+            return guard_failure
+
+        def probe() -> None:
+            sample = platform.sample_focus()
+            if (
+                platform.idle_seconds() < IDLE_SECONDS
+                or not same_owner(baseline, sample)
+                or not same_pointer(baseline, sample)
+                or mirror_has_focus(sample, window.pid)
+            ):
+                raise errors.DeliveryUnknownError("activity during delivery")
+
         try:
-            platform.submit_tap(window, point[0], point[1])
+            platform.submit_tap(window, point[0], point[1], probe)
         except errors.DeliveryUnknownError:
             return refusal(
                 "tap",
@@ -429,7 +575,7 @@ def tap_text(platform: Platform, query: str) -> dict[str, Any]:
                 retry_safe=False,
             )
         after = platform.sample_focus()
-        report = focus_report([baseline, after], window.pid)
+        report = focus_report([*guarded, after], window.pid)
         if not same_owner(baseline, after) or mirror_has_focus(after, window.pid):
             return refusal(
                 "tap",
@@ -491,7 +637,12 @@ def focus_test(platform: Platform, samples: int) -> dict[str, Any]:
         ok=True,
         message="Focus samples only. No input was sent. Sampling cannot prove the gaps between samples.",
         focus=focus_report(taken, mirror_pid),
-        data={"identity_verified": window is not None, "device_model": "unverified"},
+        data={
+            "window_identity": "unique" if window is not None else "missing",
+            "device_identity": "session_confirmed" if window is not None and _session_matches(platform, window) else "unverified",
+            "device_model": "unverified",
+            "identity_verified": bool(window is not None and _session_matches(platform, window)),
+        },
     )
 
 
@@ -504,8 +655,10 @@ def status(platform: Platform, *, show_title: bool) -> dict[str, Any]:
         "mirror_running": running,
         "window_count": len([item for item in windows if item.bundle_id == "com.apple.ScreenContinuity"]),
         "window_id": window.window_id if window else None,
-        "identity_verified": window is not None and code is None,
+        "window_identity": _window_identity(window, code),
+        "device_identity": "session_confirmed" if window is not None and _session_matches(platform, window) else "unverified",
         "device_model": "unverified",
+        "identity_verified": bool(window is not None and code is None and _session_matches(platform, window)),
         "title_class": title_class(window.title) if window else "missing",
         "selection_code": code,
     }
@@ -539,6 +692,14 @@ def inspect(platform: Platform) -> dict[str, Any]:
     return report
 
 
+def _window_identity(window: Window | None, code: str | None) -> str:
+    if code == errors.WINDOW_AMBIGUOUS:
+        return "ambiguous"
+    if window is None or code is not None:
+        return "missing"
+    return "unique"
+
+
 def _permission_data(platform: Platform) -> dict[str, bool]:
     permissions = platform.permissions()
     return {
@@ -569,7 +730,7 @@ def capabilities() -> dict[str, Any]:
         ok=True,
         message="v0.1.0 supports observation and one background tap. Other gestures are refused.",
         data={
-            "supported": ["doctor", "status", "inspect", "permissions", "capabilities", "find", "verify", "wait", "tap", "focus-test", "skill"],
+            "supported": ["doctor", "status", "inspect", "permissions", "capabilities", "find", "verify", "wait", "session", "tap", "focus-test", "skill"],
             "unsupported": ["type", "scroll", "swipe", "drag", "key", "screenshot", "launch", "unlock", "clipboard"],
             "foreground_fallback": False,
             "effect_of_tap": "unverified until a later verify or wait",

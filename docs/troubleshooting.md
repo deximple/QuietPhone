@@ -11,9 +11,10 @@
 | `TARGET_AMBIGUOUS` | Use a label that appears once. |
 | `TARGET_NOT_FOUND` | The label was missing or sat in the window chrome. |
 | `SENSITIVE_SCREEN` | Leave that screen yourself. |
+| `DEVICE_IDENTITY_UNVERIFIED` | Run `session confirm` for the window you accept, and make sure agent-desktop can see that window. A title is not a model. |
 | `DEVICE_BUSY` | Another QuietPhone process holds the lock. |
 | `DELIVERY_UNKNOWN` | Do not tap again until `verify` explains the screen. |
 | `UNSUPPORTED_ACTION` | That gesture is not in v0.1.0. |
 | `UNSUPPORTED_OS` | This build only drives a Mac. |
 
-`doctor` exits 0 when the report prints. Read `data.ready`. `--strict` exits 3 when the host is not ready.
+`doctor` exits 0 when the report prints. Read `observation_ready`, `input_ready`, and `device_verified`. `ready` matches `input_ready`. `--strict` exits 3 when input dependencies are missing.

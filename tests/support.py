@@ -29,6 +29,7 @@ class FakePlatform:
         self.lock_attempts = 0
         self.release_count = 0
         self.held = False
+        self.accepted: tuple[int, int, float, float, float, float] | None = None
 
     def process_running(self) -> bool:
         return self.running
@@ -56,10 +57,18 @@ class FakePlatform:
     def confirm_window(self, window: Window) -> str:
         return self.confirmation
 
-    def submit_tap(self, window: Window, local_x: int, local_y: int) -> None:
+    def session_target(self) -> tuple[int, int, float, float, float, float] | None:
+        return self.accepted
+
+    def accept_target(self, window: Window) -> None:
+        self.accepted = (window.pid, window.window_id, window.x, window.y, window.width, window.height)
+
+    def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         if self.submit_error is not None:
             raise self.submit_error
         self.submitted.append((window.window_id, local_x, local_y))
+        if probe is not None:
+            probe()  # type: ignore[operator]
 
     def try_lock(self) -> bool:
         self.lock_attempts += 1
@@ -90,7 +99,16 @@ class FakePlatform:
             "accessibility": lambda: True,
             "skylight_library_present": lambda: True,
             "mirror_process_running": lambda: True,
+            "interpreter_stable": lambda: True,
+            "hardware_verified": lambda: False,
         }
+
+
+def arm(platform: FakePlatform) -> FakePlatform:
+    """Mark the current window as the explicit session target and confirm its id."""
+    platform.confirmation = "confirmed"
+    platform.accept_target(platform.windows[0])
+    return platform
 
 
 def token(text: str, x: float = 100, y: float = 200, confidence: float = 0.9) -> OcrToken:

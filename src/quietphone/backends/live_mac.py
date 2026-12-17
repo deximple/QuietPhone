@@ -131,11 +131,16 @@ def _live_services() -> MacServices:
             "accessibility": lambda: permissions().accessibility,
             "skylight_library_present": _skylight_present,
             "mirror_process_running": process_running,
+            "interpreter": _interpreter_path,
+            "interpreter_stable": _interpreter_stable,
+            "hardware_verified": lambda: False,
         }
 
     from quietphone.backends.skylight import load_poster
+    from quietphone.session_store import SessionStore
 
-    lock_path = Path.home() / "Library" / "Application Support" / "QuietPhone" / "device.lock"
+    support = Path.home() / "Library" / "Application Support" / "QuietPhone"
+    store = SessionStore(support / "session-target.json")
     return MacServices(
         process_running=process_running,
         list_windows=list_windows,
@@ -145,10 +150,12 @@ def _live_services() -> MacServices:
         recognize=recognize,
         confirm_window=confirm_window,
         open_poster=load_poster,
-        lock=FileLock(lock_path),
+        lock=FileLock(support / "device.lock"),
         monotonic=time.monotonic,
         sleep=time.sleep,
         doctor_readers=doctor_readers,
+        session_get=store.get,
+        session_accept=store.accept,
     )
 
 
@@ -170,6 +177,19 @@ def _pyobjc_importable() -> bool:
     except Exception:
         return False
     return True
+
+
+def _interpreter_path() -> str:
+    import os
+    import sys
+
+    return os.path.realpath(sys.executable)
+
+
+def _interpreter_stable() -> bool:
+    from quietphone.install_check import interpreter_is_stable
+
+    return interpreter_is_stable(_interpreter_path())
 
 
 def _skylight_present() -> bool:

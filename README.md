@@ -22,21 +22,27 @@ Desktop agents that drive iPhone Mirroring often activate its window, steal focu
 The verified install is a local checkout with [uv](https://docs.astral.sh/uv/) and Python 3.12. `pipx` and Homebrew installs are not implemented.
 
 ```bash
-uv sync
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
 uv run quietphone doctor
 uv run quietphone capabilities
 ```
+
+The interpreter must live under `.uv-python/` in this checkout, not under `/tmp`. Details are in `docs/installation.md`.
 
 Open iPhone Mirroring yourself and connect the phone. QuietPhone will not launch it.
 
 ```bash
 uv run quietphone status
+uv run quietphone session confirm
 uv run quietphone find "Settings"
 uv run quietphone tap --text "Settings"
 uv run quietphone verify --text "General"
 ```
 
-Add `--json` for a stable result object. `tap` can return `delivery: submitted` with `effect: unverified`. Submission is not proof the phone changed.
+`session confirm` records the current window id for this session. It does not read a phone model from the window title. `tap` also requires agent-desktop to confirm that same window. If either check is missing, the tap is refused.
+
+Add `--json` for a stable result object. `tap` can return `delivery: submitted` with `effect: unverified`. Submission is not proof the phone changed. A change seen while the click is in flight returns `delivery: unknown` and is not sent again.
 
 ## Agent integration
 
@@ -51,13 +57,13 @@ The first command writes nothing. This repository does not install the skill int
 
 ## Focus protection
 
-Before a tap, QuietPhone checks the mirror process, a single portrait window, a specific window title, permissions, recent human input, foreground ownership, pointer position, and a unique on-screen label. It posts a window-local mouse-down and mouse-up. It does not call the private API that brings a process to the front, and it has no foreground fallback.
+Before a tap, QuietPhone checks the mirror process, one portrait window, an agent-desktop snapshot of that window, an explicit session target, permissions, recent human input, foreground ownership, and pointer position. It reads the label, then reads it again immediately before posting. It samples focus several times before the post and once between mouse-down and mouse-up. It posts that pair to the window id only. It does not call the private API that brings a process to the front, and it has no foreground fallback.
 
-Sampled focus is evidence. The result field `sampling_is_not_a_guarantee` is always true.
+Samples are spaced, not continuous. Changes between samples can be missed. `sampling_is_not_a_guarantee` is always true. A gesture that already started is not repeated.
 
 ## Supported in v0.1.0
 
-`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `tap --text`, `focus-test`, and dry-run skill install.
+`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `session confirm`, `tap --text`, `focus-test`, and dry-run skill install.
 
 Refused, with `UNSUPPORTED_ACTION` rather than a fake success: typing, scrolling, swiping, dragging, key presses, screenshots, launching the mirror, unlocking the phone, and clipboard use.
 
@@ -72,9 +78,11 @@ No telemetry, no cloud OCR, and no model API key. Captures are processed in a pr
 ## Limitations
 
 - A tap's phone-side effect is unverified until a later `verify` or `wait`.
-- Device identity is the window title. Size is not treated as identity.
-- Empty OCR refuses sensitive-screen policy instead of allowing a coordinate tap.
-- Keyboard and foreground samples can miss changes between samples.
+- `window_identity` and `device_identity` are different. A unique window is not a confirmed phone, and a title is not a model. `device_model` stays `unverified`.
+- Input requires both `quietphone session confirm` and a confirmed agent-desktop snapshot.
+- `doctor` separates `observation_ready`, `input_ready`, and `device_verified`. `ready` means the input dependencies are present. It does not mean a phone was verified.
+- Empty OCR refuses the tap. A label that moves or becomes ambiguous on the second read returns `TARGET_CHANGED`.
+- Focus samples can miss changes between samples.
 - Real-device evidence is not in this repository yet. See `docs/hardware-verification.md`.
 
 ## Upstream

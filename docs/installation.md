@@ -1,23 +1,21 @@
 # Installation
 
-v0.1.0 has one checked path: uv, from a checkout, on Python 3.12.
+Use a project-local CPython 3.12. Do not point the virtualenv at `/tmp`.
 
 ```bash
-uv sync --all-groups
-uv run quietphone --version
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
 uv run quietphone doctor
 ```
 
-An isolated tool install was also run with `UV_TOOL_DIR` pointed at a temporary directory:
+`.uv-python/` and `.venv/` stay on the machine. They are gitignored.
 
-```bash
-uv tool install --from . quietphone
-quietphone --version
-uv tool uninstall quietphone
-```
+`quietphone doctor` prints `facts.interpreter`, the real path of the running binary. macOS attributes Screen Recording and Accessibility to that binary. A symlink under `.venv/bin` is not a second grant.
 
-That used uv 0.11.7 and Python 3.12.13. It is not a public package index install. `pipx install quietphone` and `brew install` are not available.
+Check the real path does not contain `/tmp` or `/private/tmp`. `facts.interpreter_stable` is false when it does.
 
-Uninstall a checkout by deleting the directory and the tool entry if you installed one. The skill installer only removes a `SKILL.md` that contains the QuietPhone marker, and only when you pass `--apply --dest`.
+An isolated `uv tool install --from . quietphone` into a temporary tool directory was used only as a packaging check. The supported layout for permission grants is the project virtualenv above.
 
-Screen Recording and Accessibility are granted to the Python executable that launches QuietPhone, not to the repo. Doctor does not open System Settings and does not edit the permission database.
+Uninstall the checkout by deleting the directory. `uv tool uninstall quietphone` removes a tool install. The skill installer removes a `SKILL.md` only when it contains the QuietPhone marker and you pass `--apply --dest`.
+
+This does not change macOS permissions.

@@ -156,6 +156,8 @@ def test_mac_platform_does_not_post_when_the_window_moves(tmp_path: Path) -> Non
         monotonic=lambda: 0,
         sleep=lambda _seconds: None,
         doctor_readers=lambda: {},
+        session_get=lambda: None,
+        session_accept=lambda _window: None,
     )
     platform = MacPlatform(services)
     with pytest.raises(NotDeliveredError):

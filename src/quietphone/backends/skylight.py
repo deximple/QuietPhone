@@ -38,15 +38,44 @@ def encode_mouse_record(kind: int, window_id: int, gx: float, gy: float, lx: flo
     return bytes(record)
 
 
-def post_tap(poster: RecordPoster, pid: int, window_id: int, gx: float, gy: float, lx: float, ly: float) -> None:
+def post_tap(
+    poster: RecordPoster,
+    pid: int,
+    window_id: int,
+    gx: float,
+    gy: float,
+    lx: float,
+    ly: float,
+    probe: object = None,
+) -> None:
+    """Post one down and one up. A probe between them never causes a second tap."""
     serial = poster.process_serial(pid)
     poster.post_record(serial, encode_mouse_record(MOUSE_DOWN, window_id, gx, gy, lx, ly))
     try:
-        poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
+        if probe is not None:
+            probe()  # type: ignore[operator]
     except DeliveryUnknownError:
+        _complete_up(poster, serial, window_id, gx, gy, lx, ly)
         raise
     except Exception as exc:
+        _complete_up(poster, serial, window_id, gx, gy, lx, ly)
         raise DeliveryUnknownError("mouse-up result is unknown") from exc
+    poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
+
+
+def _complete_up(
+    poster: RecordPoster,
+    serial: object,
+    window_id: int,
+    gx: float,
+    gy: float,
+    lx: float,
+    ly: float,
+) -> None:
+    try:
+        poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
+    except Exception:
+        return
 
 
 def read_focus_pids() -> tuple[int, int] | None:  # pragma: no cover

@@ -24,6 +24,8 @@ class MacServices:
     monotonic: Callable[[], float]
     sleep: Callable[[float], None]
     doctor_readers: Callable[[], dict[str, Callable[[], Any]]]
+    session_get: Callable[[], tuple[int, int, float, float, float, float] | None]
+    session_accept: Callable[[Window], None]
 
 
 class MacPlatform:
@@ -70,7 +72,13 @@ class MacPlatform:
     def doctor_readers(self) -> dict[str, Callable[[], Any]]:
         return self._services.doctor_readers()
 
-    def submit_tap(self, window: Window, local_x: int, local_y: int) -> None:
+    def session_target(self) -> tuple[int, int, float, float, float, float] | None:
+        return self._services.session_get()
+
+    def accept_target(self, window: Window) -> None:
+        self._services.session_accept(window)
+
+    def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         current = next((item for item in self.list_windows() if item.window_id == window.window_id), None)
         if current is None or (current.x, current.y, current.width, current.height) != (
             window.x,
@@ -87,4 +95,5 @@ class MacPlatform:
             window.y + local_y,
             float(local_x),
             float(local_y),
+            probe,
         )

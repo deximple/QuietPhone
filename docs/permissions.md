@@ -1,15 +1,22 @@
 # Permissions
 
-Doctor and `permissions` call preflight checks only.
+Doctor reads preflights. It does not prompt and it does not edit the permission database.
 
-| Check | Used for |
+Minimum grants, both on the real interpreter from `facts.interpreter`:
+
+| Permission | Why |
 | --- | --- |
-| Screen Recording | OCR of the mirror window |
-| Post event / Accessibility | Sending a window-local tap |
-| Accessibility | Optional agent-desktop snapshot |
+| Screen Recording | Capture one mirror window for OCR |
+| Accessibility | agent-desktop snapshot, and the post-event preflight on this OS |
 
-On the development host, the project Python reported all three as missing. iPhone Mirroring itself was running. QuietPhone did not ask macOS to grant anything.
+Nothing else is required for v0.1.0. Full Disk Access, Input Monitoring, and Automation prompts are not requested.
 
-Grant the permission to the interpreter you actually run (`uv run` uses the project virtualenv). A grant on Terminal does not automatically cover a different Python binary.
+`observation_ready` needs macOS, Python 3, PyObjC, Screen Recording, and a running mirror process.
 
-The background library can load while these permissions are still denied. Loading it is not proof that a tap will land.
+`input_ready` also needs Accessibility, the post-event preflight, a loadable SkyLight tap symbol, agent-desktop on `PATH`, and an interpreter path outside temporary directories.
+
+`device_verified` stays false until a separate hardware run records it. Doctor does not set it.
+
+`ready` is the same boolean as `input_ready`. It is not proof of a device.
+
+On an unsupported host, or when SkyLight, agent-desktop, or the mirror process is missing, `input_ready` is false.
