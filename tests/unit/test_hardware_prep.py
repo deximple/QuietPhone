@@ -1,0 +1,138 @@
+"""Hardware-prep regressions. Post-tap identity and the hardware mode switch."""
+
+from pathlib import Path
+
+import pytest
+from tests.support import FakePlatform, arm, token
+
+from quietphone.config import FIXTURE_MARKER
+from quietphone.hardware_protocol import (
+    hardware_mode,
+    public_hardware_record,
+    run_fixture_check,
+)
+from quietphone.models import Window
+
+RUN = "QP-RUN-AABBCCDD"
+
+
+def _ready() -> list:
+    return [
+        token(FIXTURE_MARKER, y=40),
+        token(RUN, y=80),
+        token("Settings"),
+        token("taps 0", y=120),
+    ]
+
+
+def _passed() -> list:
+    return [
+        token(FIXTURE_MARKER, y=40),
+        token(RUN, y=80),
+        token("English Passed"),
+        token("taps 1", y=120),
+    ]
+
+
+def _after_tap(platform: FakePlatform, mutate) -> dict:
+    platform.tokens = _ready()
+
+    def submit(window: Window, local_x: int, local_y: int, probe: object = None) -> None:
+        platform.submitted.append((window.window_id, local_x, local_y))
+        platform.tokens = _passed()
+        if probe is not None:
+            probe()  # type: ignore[operator]
+        mutate(platform)
+
+    platform.submit_tap = submit  # type: ignore[method-assign]
+    return run_fixture_check(platform, RUN, mode=platform.mode)  # type: ignore[attr-defined]
+
+
+def _replace_window(platform: FakePlatform) -> None:
+    platform.windows = [Window(42, 99, "QA Handset", 10, 20, 200, 500)]
+
+
+def _restart_process(platform: FakePlatform) -> None:
+    platform.process_epoch += 1
+
+
+def _expire_session(platform: FakePlatform) -> None:
+    platform.now = 900
+
+
+@pytest.mark.parametrize("mode", ["strict", "parallel"])
+@pytest.mark.parametrize(
+    ("mutate", "reason"),
+    [
+        (_replace_window, "window_changed"),
+        (_restart_process, "process_restart"),
+        (_expire_session, "expired"),
+    ],
+)
+def test_post_tap_target_change_is_not_a_pass(mode: str, mutate, reason: str) -> None:
+    platform = arm(FakePlatform())
+    platform.mode = mode  # type: ignore[attr-defined]
+    report = _after_tap(platform, mutate)
+    assert platform.submitted == [(7, 100, 200)]
+    assert report["verify"]["effect"] == "unverified"
+    assert report["verify"]["data"]["target"] == reason
+    assert report["verdict"]["ok"] is False
+    assert report["verdict"]["state"] == "unverified"
+
+
+def test_hardware_mode_defaults_to_strict_and_rejects_other_values() -> None:
+    assert hardware_mode(None) == "strict"
+    assert hardware_mode("strict") == "strict"
+    assert hardware_mode("parallel") == "parallel"
+    with pytest.raises(ValueError):
+        hardware_mode("")
+    with pytest.raises(ValueError):
+        hardware_mode("STRICT")
+    with pytest.raises(ValueError):
+        hardware_mode("loose")
+
+
+def test_public_record_keeps_mode_and_conflict_without_screen_text() -> None:
+    report = {
+        "mode": "parallel",
+        "verdict": {"ok": False, "state": "unverified"},
+        "submitted": 1,
+        "tap": {
+            "delivery": "submitted",
+            "code": None,
+            "data": {"label": "Settings", "x": 100},
+            "focus": {
+                "conflict_detected": False,
+                "attribution_unknown": False,
+                "mirror_received_system_focus": False,
+                "pointer_changed": True,
+                "foreground_changed": True,
+                "pointer_x": 12,
+            },
+        },
+        "verify": {
+            "effect": "unverified",
+            "code": "EFFECT_UNVERIFIED",
+            "data": {"target": "window_changed", "after": {"text": "QA Handset"}},
+        },
+    }
+    record = public_hardware_record(report)
+    blob = str(record)
+    assert record["mode"] == "parallel"
+    assert record["verdict"] == {"ok": False, "state": "unverified"}
+    assert record["submitted"] == 1
+    assert record["effect"] == "unverified"
+    assert record["target"] == "window_changed"
+    assert record["conflict"]["conflict_detected"] is False
+    assert record["conflict"]["pointer_changed"] is True
+    assert "Settings" not in blob
+    assert "QA Handset" not in blob
+    assert "pointer_x" not in blob
+
+
+def test_hardware_opt_in_selects_mode_before_the_live_platform() -> None:
+    text = Path("tests/hardware/test_opt_in.py").read_text(encoding="utf-8")
+    assert "QUIETPHONE_HARDWARE_MODE" in text
+    assert text.index("QUIETPHONE_HARDWARE_MODE") < text.index("live_platform")
+    assert "confirm_session" not in text
+    assert "retry_safe" not in text

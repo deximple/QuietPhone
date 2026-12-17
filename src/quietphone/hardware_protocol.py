@@ -5,6 +5,7 @@ from typing import Any
 
 from quietphone import errors
 from quietphone.config import FIXTURE_OBSERVE_ATTEMPTS, WAIT_POLL_SECONDS
+from quietphone.discovery import select_mirror
 from quietphone.matching import (
     fixture_after_ok,
     fixture_settings_point,
@@ -102,11 +103,13 @@ def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     verify = report.get("verify") or {}
     delivery = tap.get("delivery")
     effect = verify.get("effect")
+    verify_data = verify.get("data") if isinstance(verify.get("data"), dict) else {}
     passed = (
         tap.get("ok") is True
         and delivery == "submitted"
         and verify.get("ok") is True
         and effect == "verified"
+        and not verify_data.get("target")
         and _before_ok(report.get("before"))
         and _after_ok(report.get("after"))
         and report.get("submitted") == 1
@@ -119,11 +122,106 @@ def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     return {"ok": False, "state": "failed"}
 
 
-def _watch_after(platform: Any, run_id: str, *, mode: str = "strict") -> dict[str, Any]:
+_MODES = frozenset({"strict", "parallel"})
+_CONFLICT_KEYS = (
+    "human_activity_observed",
+    "mirror_interaction_detected",
+    "mirror_received_system_focus",
+    "foreground_changed",
+    "pointer_changed",
+    "automation_requested_activation",
+    "automation_requested_pointer_movement",
+    "input_target_verified",
+    "conflict_detected",
+    "attribution_unknown",
+)
+_TARGET_REASONS = frozenset(
+    {
+        "missing",
+        "expired",
+        "process_restart",
+        "mirror_reconnected",
+        "window_changed",
+        "unapproved",
+        "MIRROR_NOT_RUNNING",
+        "MIRROR_NOT_CONNECTED",
+        "WINDOW_AMBIGUOUS",
+        "ACTIVITY_UNKNOWN",
+    }
+)
+_DELIVERIES = frozenset({"submitted", "refused", "not_attempted", "unknown"})
+_EFFECTS = frozenset({"verified", "unverified", "contradicted", "not_checked"})
+_VERDICT_STATES = frozenset({"passed", "failed", "unverified"})
+
+
+def hardware_mode(raw: str | None) -> str:
+    """Return strict or parallel. None means the default, strict. Anything else is refused."""
+    if raw is None:
+        return "strict"
+    if raw not in _MODES:
+        raise ValueError(raw)
+    return raw
+
+
+def _flag(value: object) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    return None
+
+
+def _conflict_fields(tap: dict[str, Any]) -> dict[str, bool | None]:
+    focus = tap.get("focus")
+    if not isinstance(focus, dict):
+        focus = {}
+    return {key: _flag(focus.get(key)) for key in _CONFLICT_KEYS}
+
+
+def _target_drift(platform: Any, anchor: tuple[Any, ...]) -> str | None:
+    """Why this observation is no longer the target approved before the tap."""
+    try:
+        window, code = select_mirror(platform.list_windows(), process_running=bool(platform.process_running()))
+    except Exception:
+        return "missing"
+    if code is not None or window is None:
+        return code or "missing"
+    reason = platform.session_block_reason(window)
+    if reason is not None:
+        return str(reason)
+    current = (window.pid, window.window_id, window.x, window.y, window.width, window.height)
+    if current != anchor or platform.session_target() != anchor:
+        return "window_changed"
+    return None
+
+
+def _unverified_target(reason: str) -> dict[str, Any]:
+    return refusal(
+        "verify",
+        errors.EFFECT_UNVERIFIED,
+        "The approved mirror changed before the effect could be checked.",
+        "Look at the phone. The tap was not sent again.",
+        retry_safe=False,
+        effect="unverified",
+        data={"target": reason},
+    )
+
+
+def _watch_after(
+    platform: Any,
+    run_id: str,
+    anchor: tuple[Any, ...],
+    *,
+    mode: str = "strict",
+) -> dict[str, Any]:
     """Read the fixture again. Never submits another tap."""
     last: dict[str, object] | None = None
     for attempt in range(FIXTURE_OBSERVE_ATTEMPTS):
+        drift = _target_drift(platform, anchor)
+        if drift is not None:
+            return _unverified_target(drift)
         tokens, failed = read_screen_tokens(platform, mode=mode)
+        drift = _target_drift(platform, anchor)
+        if drift is not None:
+            return _unverified_target(drift)
         if failed is not None:
             return failed
         if tokens is not None and fixture_after_ok(tokens, run_id):
@@ -162,6 +260,31 @@ def _empty_screen() -> dict[str, object]:
     return {"marker": False, "run_id": False, "settings": False, "english_passed": False, "taps": None}
 
 
+def public_hardware_record(report: dict[str, Any]) -> dict[str, Any]:
+    """Mode and conflict flags only. No screen text, titles, or coordinates."""
+    tap = report.get("tap") if isinstance(report.get("tap"), dict) else {}
+    verify = report.get("verify") if isinstance(report.get("verify"), dict) else {}
+    verdict = report.get("verdict") if isinstance(report.get("verdict"), dict) else {}
+    data = verify.get("data") if isinstance(verify.get("data"), dict) else {}
+    target = data.get("target")
+    mode = report.get("mode")
+    submitted = report.get("submitted")
+    state = verdict.get("state")
+    return {
+        "mode": mode if mode in _MODES else None,
+        "verdict": {
+            "ok": verdict.get("ok") if isinstance(verdict.get("ok"), bool) else None,
+            "state": state if state in _VERDICT_STATES else None,
+        },
+        "submitted": submitted if isinstance(submitted, int) and not isinstance(submitted, bool) else None,
+        "delivery": tap.get("delivery") if tap.get("delivery") in _DELIVERIES else None,
+        "effect": verify.get("effect") if verify.get("effect") in _EFFECTS else None,
+        "code": verify.get("code") if isinstance(verify.get("code"), str) else None,
+        "target": target if isinstance(target, str) and target in _TARGET_REASONS else None,
+        "conflict": _conflict_fields(tap),
+    }
+
+
 def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> dict[str, Any]:
     """Tap Settings only when one reading is this run's untouched fixture."""
     before_count = _posted(platform)
@@ -171,7 +294,16 @@ def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> di
         seen.append(fixture_snapshot(tokens, run_id))
         return fixture_settings_point(tokens, run_id, window)
 
-    if not is_fixture_run_id(run_id):
+    anchor = platform.session_target() if is_fixture_run_id(run_id) else None
+    if mode not in _MODES:
+        tap = refusal(
+            "tap",
+            errors.USAGE,
+            "Mode must be strict or parallel.",
+            "Pass strict or parallel. Nothing was tapped.",
+            retry_safe=False,
+        )
+    elif not is_fixture_run_id(run_id):
         tap = refusal(
             "tap",
             errors.TARGET_CHANGED,
@@ -183,14 +315,18 @@ def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> di
         tap = tap_text(platform, "Settings", require=require, mode=mode)
     verify: dict[str, Any]
     after: dict[str, object] | None
-    if tap.get("delivery") == "submitted":
-        verify = _watch_after(platform, run_id, mode=mode)
+    if tap.get("delivery") == "submitted" and isinstance(anchor, tuple):
+        verify = _watch_after(platform, run_id, anchor, mode=mode)
         after = (verify.get("data") or {}).get("after")
+    elif tap.get("delivery") == "submitted":
+        verify = _unverified_target("missing")
+        after = None
     else:
         verify = {"ok": False, "effect": "not_checked", "delivery": "not_attempted"}
         after = None
     before = seen[0] if seen else _empty_screen()
     report = {
+        "mode": mode if mode in _MODES else None,
         "marker_before": before.get("marker") is True,
         "marker_after": bool(after and after.get("marker") is True),
         "run_id_before": before.get("run_id") is True,
@@ -200,6 +336,7 @@ def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> di
         "submitted": _posted(platform) - before_count,
         "tap": tap,
         "verify": verify,
+        "conflict": _conflict_fields(tap),
     }
     report["verdict"] = hardware_verdict(report)
     return report

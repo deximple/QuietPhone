@@ -12,7 +12,9 @@ Do not run this during ordinary tests, install, or import.
 
 ## Allowed actions
 
-One unique harmless label. Then `verify` or `wait`. The checked-in hardware test uses strict mode. In that mode, typing or moving the pointer still cancels the tap. `--mode parallel` is not part of this test. Do not repeat a tap whose delivery is unknown.
+One unique harmless label. Then `verify` or `wait`. The default hardware mode is strict. In that mode, typing or moving the pointer still cancels the tap. `QUIETPHONE_HARDWARE_MODE=parallel` runs the same fixture in parallel mode. Any other value fails before the live platform is imported. Do not repeat a tap whose delivery is unknown.
+
+While the effect is read, the approved pid, window id, geometry, process launch, mirror generation, and expiry must still match. A change there is `effect: unverified`. The tap is not sent again.
 
 ## Record
 
@@ -51,10 +53,21 @@ After the last OCR, the window, session, and activity rule are checked with no e
 
 `tests/hardware/test_opt_in.py` is marked `hardware` and is excluded by default pytest and by CI. A hardware-only run does not apply the unit coverage gate. The unit gate stays at 80.
 
-Running it requires the two environment variables and the run id printed on the page:
+Running it requires the two environment variables and the run id printed on the page. `QUIETPHONE_HARDWARE_MODE` defaults to strict.
 
 ```bash
-QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 QUIETPHONE_FIXTURE_RUN=QP-RUN-... uv run pytest -m hardware --no-cov
+QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 \
+  QUIETPHONE_FIXTURE_RUN=QP-RUN-... \
+  uv run pytest -m hardware --no-cov
 ```
 
-Without the hardware variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run that command until the person has already confirmed the window and the synthetic page is on screen.
+```bash
+QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 \
+  QUIETPHONE_HARDWARE_MODE=parallel \
+  QUIETPHONE_FIXTURE_RUN=QP-RUN-... \
+  uv run pytest -m hardware --no-cov
+```
+
+A passing run writes `tests/fixtures/runs/hardware-result.json`. That file is gitignored. It stores the mode, verdict, submission count, effect, and conflict flags. It does not store screen text, the window title, or coordinates.
+
+Without the hardware variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run either command until the person has already confirmed the window and the synthetic page is on screen. Parallel mode is still not hardware-verified.

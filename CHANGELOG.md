@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The hardware opt-in reads `QUIETPHONE_HARDWARE_MODE`. The default is strict. Any other value is refused before the live platform loads.
+- A fixture effect is verified only while the pre-tap approval still matches. A later window, process restart, or expiry is unverified and is not tapped again.
 - The default mode remains strict: global idle, pointer motion, and focus changes still cancel input.
 - A fixture reading may contain only one valid run id, and it must be the requested id.
 - After the last fixture OCR, the window, session, and activity rule are checked again before mouse-down.
