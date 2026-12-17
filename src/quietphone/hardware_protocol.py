@@ -4,9 +4,21 @@ from collections.abc import Callable
 from typing import Any
 
 from quietphone import errors
-from quietphone.config import FIXTURE_MARKER
-from quietphone.results import refusal
-from quietphone.session import confirm_session, find_text, tap_text, verify_text, wait_for_text
+from quietphone.config import FIXTURE_OBSERVE_ATTEMPTS, WAIT_POLL_SECONDS
+from quietphone.matching import (
+    fixture_after_ok,
+    fixture_settings_point,
+    fixture_snapshot,
+    is_fixture_run_id,
+)
+from quietphone.results import make_result, refusal
+from quietphone.session import (
+    confirm_session,
+    read_screen_tokens,
+    tap_text,
+    verify_text,
+    wait_for_text,
+)
 
 
 def run_synthetic_cases(platform: Any, cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -40,30 +52,51 @@ def _posted(platform: Any) -> int:
     return int(getattr(platform, "submitted_count", 0))
 
 
-def _one_label(platform: Any, text: str) -> bool:
-    result = find_text(platform, text)
-    matches = (result.get("data") or {}).get("matches") or []
-    return bool(result.get("ok")) and len(matches) == 1
+def _focus_kept(tap: dict[str, Any]) -> bool:
+    focus = tap.get("focus") or {}
+    return (
+        focus.get("foreground_preserved") is True
+        and focus.get("keyboard_preserved") is True
+        and focus.get("pointer_unchanged_at_samples") is True
+    )
+
+
+def _before_ok(state: object) -> bool:
+    if not isinstance(state, dict):
+        return False
+    return (
+        state.get("marker") is True
+        and state.get("run_id") is True
+        and state.get("settings") is True
+        and state.get("english_passed") is False
+        and state.get("taps") == 0
+    )
+
+
+def _after_ok(state: object) -> bool:
+    if not isinstance(state, dict):
+        return False
+    return (
+        state.get("marker") is True
+        and state.get("run_id") is True
+        and state.get("settings") is False
+        and state.get("english_passed") is True
+        and state.get("taps") == 1
+    )
 
 
 def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     """Score a fixture run. retry_safe is not evidence of success."""
     tap = report.get("tap") or {}
     verify = report.get("verify") or {}
-    focus = tap.get("focus") or {}
     delivery = tap.get("delivery")
     effect = verify.get("effect")
     passed = (
-        report.get("marker_before") is True
-        and report.get("marker_after") is True
-        and report.get("run_id_before") is True
-        and report.get("run_id_after") is True
+        _before_ok(report.get("before"))
+        and _after_ok(report.get("after"))
         and report.get("submitted") == 1
         and delivery == "submitted"
-        and effect == "verified"
-        and focus.get("foreground_preserved") is True
-        and focus.get("keyboard_preserved") is True
-        and focus.get("pointer_unchanged_at_samples") is True
+        and _focus_kept(tap)
     )
     if passed:
         return {"ok": True, "state": "passed"}
@@ -72,33 +105,85 @@ def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     return {"ok": False, "state": "failed"}
 
 
+def _watch_after(platform: Any, run_id: str) -> dict[str, Any]:
+    """Read the fixture again. Never submits another tap."""
+    last: dict[str, object] | None = None
+    for attempt in range(FIXTURE_OBSERVE_ATTEMPTS):
+        tokens, failed = read_screen_tokens(platform)
+        if failed is not None:
+            return failed
+        if tokens is not None and fixture_after_ok(tokens, run_id):
+            return make_result(
+                "verify",
+                ok=True,
+                message="The fixture shows one tap and the expected label.",
+                effect="verified",
+                data={"after": fixture_snapshot(tokens, run_id)},
+            )
+        last = fixture_snapshot(tokens or [], run_id)
+        if attempt + 1 < FIXTURE_OBSERVE_ATTEMPTS:
+            platform.sleep(WAIT_POLL_SECONDS)
+    if not last or last.get("taps") is None:
+        return refusal(
+            "verify",
+            errors.EFFECT_UNVERIFIED,
+            "The fixture counter was not readable after the tap.",
+            "Look at the page. The tap was not sent again.",
+            retry_safe=False,
+            effect="unverified",
+            data={"after": last},
+        )
+    return refusal(
+        "verify",
+        errors.EFFECT_UNVERIFIED,
+        "The fixture did not show exactly one new tap.",
+        "Do not tap again. The screen counter disagrees with a success.",
+        retry_safe=False,
+        effect="contradicted",
+        data={"after": last},
+    )
+
+
+def _empty_screen() -> dict[str, object]:
+    return {"marker": False, "run_id": False, "settings": False, "english_passed": False, "taps": None}
+
+
 def run_fixture_check(platform: Any, run_id: str) -> dict[str, Any]:
-    """Tap Settings only on this run's synthetic page. Does not confirm a session."""
-    before = _posted(platform)
-    marker_before = _one_label(platform, FIXTURE_MARKER)
-    run_before = _one_label(platform, run_id)
-    if marker_before and run_before:
-        tap = tap_text(platform, "Settings")
-    else:
+    """Tap Settings only when one reading is this run's untouched fixture."""
+    before_count = _posted(platform)
+    seen: list[dict[str, object]] = []
+
+    def require(tokens: list[Any], window: Any) -> tuple[int, int] | None:
+        seen.append(fixture_snapshot(tokens, run_id))
+        return fixture_settings_point(tokens, run_id, window)
+
+    if not is_fixture_run_id(run_id):
         tap = refusal(
             "tap",
-            errors.DEVICE_IDENTITY_UNVERIFIED,
-            "The screen is not the synthetic QA page for this run.",
-            "Open the prepared fixture. A same-named button in another app is not a target.",
+            errors.TARGET_CHANGED,
+            "The run id is not an 8-digit fixture id.",
+            "Use the id printed by the prepared synthetic page.",
             retry_safe=False,
         )
-    marker_after = _one_label(platform, FIXTURE_MARKER)
-    run_after = _one_label(platform, run_id)
+    else:
+        tap = tap_text(platform, "Settings", require=require)
+    verify: dict[str, Any]
+    after: dict[str, object] | None
     if tap.get("delivery") == "submitted":
-        verify = verify_text(platform, "English Passed")
+        verify = _watch_after(platform, run_id)
+        after = (verify.get("data") or {}).get("after")
     else:
         verify = {"ok": False, "effect": "not_checked", "delivery": "not_attempted"}
+        after = None
+    before = seen[0] if seen else _empty_screen()
     report = {
-        "marker_before": marker_before,
-        "marker_after": marker_after,
-        "run_id_before": run_before,
-        "run_id_after": run_after,
-        "submitted": _posted(platform) - before,
+        "marker_before": before.get("marker") is True,
+        "marker_after": bool(after and after.get("marker") is True),
+        "run_id_before": before.get("run_id") is True,
+        "run_id_after": bool(after and after.get("run_id") is True),
+        "before": before,
+        "after": after,
+        "submitted": _posted(platform) - before_count,
         "tap": tap,
         "verify": verify,
     }

@@ -37,11 +37,13 @@ uv run python scripts/prepare_synthetic_qa.py
 
 Copy that file to the iPhone with AirDrop or a cable, open it from Files in Safari, and leave that page on the mirrored screen. Do not use a personal site and do not publish the file.
 
-The hardware check reads the marker and the run id before and after one `Settings` tap. It does not call `session confirm`. A screen that only has a same-named button is not tapped.
+The hardware check does not call `session confirm`. A normal `tap` is unchanged. The fixture tap is separate: one OCR reading must contain `QP-SYNTHETIC-QA`, the exact run id `QP-RUN-` plus eight uppercase hex digits, `Settings`, no `English Passed`, and `taps 0`. The same reading is required again immediately before the post. A different screen is `TARGET_CHANGED` and submits nothing.
 
 ## Success
 
-A pass requires the marker and the same run id before and after, exactly one submitted tap, `verify` effect `verified` for `English Passed`, and preserved focus and pointer samples. `retry_safe: false` is not a pass. Unknown delivery or an unverified effect is `unverified`, not success.
+A pass requires that untouched reading, then the same marker and run id with `Settings` gone, `English Passed` visible, and `taps 1`. The program's submission count must be 1. Focus and pointer samples must be preserved. `retry_safe: false` is not a pass. `taps 0`, `taps 2`, `taps 10`, a missing counter, or a success label that was already there is not a pass. Unknown delivery or an unreadable counter is `unverified`. The observation may be repeated a few times while the page updates. The tap is not repeated.
+
+The final OCR and the mouse-down are still two steps. A change in that gap can make delivery unknown. That result is not replayed.
 
 ## Current suite
 

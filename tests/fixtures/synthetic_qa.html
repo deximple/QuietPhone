@@ -78,7 +78,9 @@
             body += alphabet[bytes[i] >> 4] + alphabet[bytes[i] & 15];
           }
         } else {
-          body = String(Date.now());
+          for (var j = 0; j < 8; j += 1) {
+            body += alphabet[Math.floor(Math.random() * 16)];
+          }
         }
         run = "QP-RUN-" + body;
       }

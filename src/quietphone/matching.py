@@ -3,6 +3,7 @@
 import re
 
 from quietphone.config import (
+    FIXTURE_MARKER,
     MIN_CONFIDENCE,
     MIN_QUERY_LENGTH,
     SAFE_BOTTOM,
@@ -49,6 +50,67 @@ def candidates(tokens: list[OcrToken], query: str) -> list[OcrToken]:
         for token in tokens
         if token.confidence >= MIN_CONFIDENCE and needle in token.text.casefold()
     ]
+
+
+_RUN_ID = re.compile(r"\AQP-RUN-[0-9A-F]{8}\Z")
+_TAP_COUNT = re.compile(r"\Ataps (\d+)\Z")
+
+
+def is_fixture_run_id(value: str) -> bool:
+    """True only for the id produced by scripts/prepare_synthetic_qa.py."""
+    return _RUN_ID.fullmatch(value) is not None
+
+
+def _exact(tokens: list[OcrToken], text: str) -> list[OcrToken]:
+    return [item for item in tokens if item.text == text]
+
+
+def _one_sure(tokens: list[OcrToken], text: str) -> OcrToken | None:
+    found = _exact(tokens, text)
+    if len(found) != 1 or found[0].confidence < MIN_CONFIDENCE:
+        return None
+    return found[0]
+
+
+def fixture_tap_count(tokens: list[OcrToken]) -> int | None:
+    found = [item for item in tokens if _TAP_COUNT.fullmatch(item.text)]
+    if len(found) != 1 or found[0].confidence < MIN_CONFIDENCE:
+        return None
+    matched = _TAP_COUNT.fullmatch(found[0].text)
+    if matched is None:
+        return None
+    return int(matched.group(1))
+
+
+def fixture_snapshot(tokens: list[OcrToken], run_id: str) -> dict[str, object]:
+    return {
+        "marker": _one_sure(tokens, FIXTURE_MARKER) is not None,
+        "run_id": is_fixture_run_id(run_id) and _one_sure(tokens, run_id) is not None,
+        "settings": _one_sure(tokens, "Settings") is not None,
+        "english_passed": bool(_exact(tokens, "English Passed")),
+        "taps": fixture_tap_count(tokens),
+    }
+
+
+def fixture_settings_point(tokens: list[OcrToken], run_id: str, window: Window) -> tuple[int, int] | None:
+    """Point of Settings only when this single reading is the untouched fixture."""
+    if not is_fixture_run_id(run_id):
+        return None
+    if _one_sure(tokens, FIXTURE_MARKER) is None or _one_sure(tokens, run_id) is None:
+        return None
+    settings = _one_sure(tokens, "Settings")
+    if settings is None or _exact(tokens, "English Passed") or fixture_tap_count(tokens) != 0:
+        return None
+    return safe_local_point(settings, window)
+
+
+def fixture_after_ok(tokens: list[OcrToken], run_id: str) -> bool:
+    if _exact(tokens, "Settings"):
+        return False
+    if _one_sure(tokens, "English Passed") is None:
+        return False
+    snapshot = fixture_snapshot(tokens, run_id)
+    return snapshot["marker"] is True and snapshot["run_id"] is True and snapshot["taps"] == 1
 
 
 def safe_local_point(token: OcrToken, window: Window) -> tuple[int, int] | None:

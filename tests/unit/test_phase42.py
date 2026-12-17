@@ -107,6 +107,20 @@ def test_retry_safe_false_is_not_hardware_success() -> None:
             "marker_after": True,
             "run_id_before": True,
             "run_id_after": True,
+            "before": {
+                "marker": True,
+                "run_id": True,
+                "settings": True,
+                "english_passed": False,
+                "taps": 0,
+            },
+            "after": {
+                "marker": True,
+                "run_id": True,
+                "settings": False,
+                "english_passed": True,
+                "taps": 1,
+            },
             "submitted": 1,
             "tap": {
                 "ok": True,
@@ -196,12 +210,22 @@ def test_fixture_check_refuses_a_normal_settings_button() -> None:
 
 def test_fixture_check_requires_one_verified_change() -> None:
     platform = arm(FakePlatform())
-    run_id = "QP-RUN-7"
-    platform.tokens = [token(FIXTURE_MARKER, y=40), token(run_id, y=80), token("Settings")]
+    run_id = "QP-RUN-AABBCCDD"
+    platform.tokens = [
+        token(FIXTURE_MARKER, y=40),
+        token(run_id, y=80),
+        token("Settings"),
+        token("taps 0", y=120),
+    ]
 
     def submit(window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         platform.submitted.append((window.window_id, local_x, local_y))
-        platform.tokens = [token(FIXTURE_MARKER, y=40), token(run_id, y=80), token("English Passed")]
+        platform.tokens = [
+            token(FIXTURE_MARKER, y=40),
+            token(run_id, y=80),
+            token("English Passed"),
+            token("taps 1", y=120),
+        ]
         if probe is not None:
             probe()  # type: ignore[operator]
 

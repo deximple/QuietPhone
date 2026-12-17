@@ -11,6 +11,7 @@
 - The focus guard checks again after its last wait, before mouse-down.
 - Session approval expires and drops on a window change, process restart, or mirror generation change.
 - The hardware check requires the synthetic page, one submitted tap, and a verified label change.
+- A fixture tap requires the marker, exact run id, `Settings`, and `taps 0` in one reading, and again immediately before the post.
 
 ### Added
 

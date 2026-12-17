@@ -425,23 +425,25 @@ def _recheck_screen(
     window: Window,
     query: str,
     point: tuple[int, int],
+    require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None = None,
 ) -> dict[str, Any] | None:
     tokens = platform.recognize(window)
-    if screen_blocks_input(tokens) is not None or len(candidates(tokens, query)) != 1:
+    if require is None:
+        if screen_blocks_input(tokens) is not None or len(candidates(tokens, query)) != 1:
+            fresh = None
+        else:
+            fresh = safe_local_point(candidates(tokens, query)[0], window)
+    else:
+        blocked = _classify("tap", tokens)
+        if blocked is not None:
+            return blocked
+        fresh = require(tokens, window)
+    if fresh is None or fresh != point:
         return refusal(
             "tap",
             errors.TARGET_CHANGED,
             "The label, screen, or match changed immediately before input.",
             "Look again. The previous point was discarded and was not tapped.",
-            retry_safe=False,
-        )
-    fresh = safe_local_point(candidates(tokens, query)[0], window)
-    if fresh != point:
-        return refusal(
-            "tap",
-            errors.TARGET_CHANGED,
-            "The label moved immediately before input.",
-            "Look again. Nothing was tapped.",
             retry_safe=False,
         )
     return None
@@ -595,7 +597,12 @@ def clear_session(platform: Platform) -> dict[str, Any]:
     return _locked(platform, "session", body)
 
 
-def tap_text(platform: Platform, query: str) -> dict[str, Any]:
+def tap_text(
+    platform: Platform,
+    query: str,
+    *,
+    require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None = None,
+) -> dict[str, Any]:
     def body() -> dict[str, Any]:
         window, baseline, failed = _preface(platform, "tap", needs_input=True)
         if failed is not None or window is None or baseline is None:
@@ -604,43 +611,67 @@ def tap_text(platform: Platform, query: str) -> dict[str, Any]:
         blocked = _classify("tap", tokens)
         if blocked is not None:
             return blocked
-        found = candidates(tokens, query)
-        if not found:
-            return refusal(
-                "tap",
-                errors.TARGET_NOT_FOUND,
-                "No unique confident label matches.",
-                "Run quietphone find with a more specific label. Coordinates are not accepted.",
-                retry_safe=True,
-            )
-        if len(found) > 1:
-            return refusal(
-                "tap",
-                errors.TARGET_AMBIGUOUS,
-                "More than one label matches. QuietPhone did not choose one.",
-                "Pass a label that appears once.",
-                retry_safe=True,
-                ocr_text_returned=True,
-                data={"matches": [_public_match(token) for token in found]},
-            )
-        point = safe_local_point(found[0], window)
-        if point is None:
-            return refusal(
-                "tap",
-                errors.TARGET_NOT_FOUND,
-                "The label is outside the safe window region.",
-                "Scrolling is not supported. Move to the control on the phone yourself.",
-                retry_safe=True,
-            )
+        if require is None:
+            found = candidates(tokens, query)
+            if not found:
+                return refusal(
+                    "tap",
+                    errors.TARGET_NOT_FOUND,
+                    "No unique confident label matches.",
+                    "Run quietphone find with a more specific label. Coordinates are not accepted.",
+                    retry_safe=True,
+                )
+            if len(found) > 1:
+                return refusal(
+                    "tap",
+                    errors.TARGET_AMBIGUOUS,
+                    "More than one label matches. QuietPhone did not choose one.",
+                    "Pass a label that appears once.",
+                    retry_safe=True,
+                    ocr_text_returned=True,
+                    data={"matches": [_public_match(token) for token in found]},
+                )
+            point = safe_local_point(found[0], window)
+            if point is None:
+                return refusal(
+                    "tap",
+                    errors.TARGET_NOT_FOUND,
+                    "The label is outside the safe window region.",
+                    "Scrolling is not supported. Move to the control on the phone yourself.",
+                    retry_safe=True,
+                )
+        else:
+            point = require(tokens, window)
+            if point is None:
+                return refusal(
+                    "tap",
+                    errors.TARGET_CHANGED,
+                    "This reading is not the untouched synthetic fixture.",
+                    "Open the prepared page. A same-named button on another screen was not tapped.",
+                    retry_safe=False,
+                )
         drifted = _reread(platform, window, "tap", baseline)
         if drifted is not None:
             return drifted
-        restale = _recheck_screen(platform, window, query, point)
+        restale = _recheck_screen(platform, window, query, point, require)
         if restale is not None:
             return restale
         guarded, guard_failure = _guard_focus(platform, baseline, window, "tap")
         if guard_failure is not None:
             return guard_failure
+        if require is not None:
+            final_tokens = platform.recognize(window)
+            final_block = _classify("tap", final_tokens)
+            if final_block is not None:
+                return final_block
+            if require(final_tokens, window) != point:
+                return refusal(
+                    "tap",
+                    errors.TARGET_CHANGED,
+                    "The fixture changed immediately before input.",
+                    "Nothing was tapped. Look again before any other action.",
+                    retry_safe=False,
+                )
 
         def probe() -> None:
             sample = platform.sample_focus()
@@ -708,6 +739,28 @@ def tap_text(platform: Platform, query: str) -> dict[str, Any]:
         )
 
     return _locked(platform, "tap", body)
+
+
+def read_screen_tokens(platform: Platform) -> tuple[list[OcrToken] | None, dict[str, Any] | None]:
+    """One locked reading for in-process checks. Does not submit input."""
+
+    found: list[OcrToken] = []
+
+    def body() -> dict[str, Any]:
+        window, _baseline, failed = _preface(platform, "verify", needs_input=False)
+        if failed is not None or window is None:
+            return failed or refusal("verify", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
+        tokens = platform.recognize(window)
+        blocked = _classify("verify", tokens)
+        if blocked is not None:
+            return blocked
+        found.extend(tokens)
+        return make_result("verify", ok=True, message="One screen reading.", effect="not_checked")
+
+    result = _locked(platform, "verify", body)
+    if not result["ok"]:
+        return None, result
+    return found, None
 
 
 def focus_test(platform: Platform, samples: int) -> dict[str, Any]:

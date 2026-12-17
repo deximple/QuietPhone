@@ -49,6 +49,8 @@ quietphone tap --text "Settings" --json
 
 There is no coordinate tap. The label is read again immediately before the post. A moved or ambiguous label returns `TARGET_CHANGED`. `delivery: submitted` with `effect: unverified` means one pair was handed to the window and the phone has not been checked yet. `delivery: unknown` must not be repeated. Run `verify` or `wait`. `retry_safe: false` is not evidence that the tap succeeded. Do not send the tap again until the screen shows the expected change.
 
+A synthetic-page check is stricter than `tap`. The marker, the exact `QP-RUN-` id, `Settings`, and `taps 0` must be in the same reading, and again immediately before the post. Do not treat `taps 2` or a label that was already on screen as success.
+
 ## Focus
 
 `focus.sampling_is_not_a_guarantee` is always true. Stop when `foreground_preserved`, `keyboard_preserved`, or `pointer_unchanged_at_samples` is false, or when the code is `HUMAN_ACTIVE`, `FOCUS_CHANGED`, or `POINTER_CHANGED`. The user being active outranks the task.

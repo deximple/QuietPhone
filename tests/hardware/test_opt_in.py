@@ -13,9 +13,11 @@ def live_input_allowed() -> bool:
 def test_approved_synthetic_protocol() -> None:
     if not live_input_allowed():
         pytest.skip("set QUIETPHONE_HARDWARE=1 and QUIETPHONE_HARDWARE_ALLOW=1 inside an authorized window")
+    from quietphone.matching import is_fixture_run_id
+
     run_id = os.environ.get("QUIETPHONE_FIXTURE_RUN", "")
-    if not run_id.startswith("QP-RUN-"):
-        pytest.skip("set QUIETPHONE_FIXTURE_RUN to the id shown on the synthetic page")
+    if not is_fixture_run_id(run_id):
+        pytest.skip("set QUIETPHONE_FIXTURE_RUN to the eight-digit id on the synthetic page")
     from quietphone.backends.live_mac import live_platform
     from quietphone.hardware_protocol import run_fixture_check
 
