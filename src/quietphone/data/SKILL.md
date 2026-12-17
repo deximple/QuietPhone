@@ -27,8 +27,8 @@ The first command writes nothing. Do not install this skill into an existing glo
 1. The user has opened iPhone Mirroring and connected the phone. Do not launch the app, reconnect, or unlock the device.
 2. Run `quietphone doctor --json`. Read `observation_ready`, `input_ready`, and `device_verified` separately. `ready` follows `input_ready` and does not mean the phone was verified. A zero exit code only means the report was printed.
 3. Run `quietphone status --json`. `window_identity: unique` is not device confirmation. `device_model` stays `unverified`. Do not invent a model from the title or the window size.
-4. Run `quietphone session confirm` only after the person has accepted that window for this session. Then require `device_identity: session_confirmed`.
-5. Run `quietphone capabilities --json`. Do not attempt a command listed as unsupported. A tap also needs agent-desktop to confirm the window. `unavailable` is a refusal.
+4. Run `quietphone session confirm` only after the person has accepted that window for this session. Then require `device_identity: session_confirmed`. Run `quietphone session status` before input. A window change, mirror process restart, mirror generation change, or a 15-minute expiry makes `valid` false. Run `quietphone session clear` to drop a stale approval. Do not confirm a different window over an existing approval unless the person asks.
+5. Run `quietphone capabilities --json`. Do not attempt a command listed as unsupported. A tap also needs agent-desktop to confirm the window. `unavailable` is a refusal. `doctor` `input_ready` and `tap` use the same dependency set.
 
 ## Observation
 
@@ -47,7 +47,7 @@ quietphone wait --text "Done" --timeout 10 --json
 quietphone tap --text "Settings" --json
 ```
 
-There is no coordinate tap. The label is read again immediately before the post. A moved or ambiguous label returns `TARGET_CHANGED`. `delivery: submitted` with `effect: unverified` means one pair was handed to the window and the phone has not been checked yet. `delivery: unknown` must not be repeated. Run `verify` or `wait`. If `retry_safe` is false, do not send the tap again.
+There is no coordinate tap. The label is read again immediately before the post. A moved or ambiguous label returns `TARGET_CHANGED`. `delivery: submitted` with `effect: unverified` means one pair was handed to the window and the phone has not been checked yet. `delivery: unknown` must not be repeated. Run `verify` or `wait`. `retry_safe: false` is not evidence that the tap succeeded. Do not send the tap again until the screen shows the expected change.
 
 ## Focus
 

@@ -2,30 +2,133 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="quietphone-run" content="">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QuietPhone synthetic QA</title>
   <style>
-    body { font-family: sans-serif; background: #f4f1ea; color: #1c1915; margin: 0; }
-    main { width: 320px; margin: 24px auto; display: grid; gap: 12px; }
-    button { font-size: 18px; padding: 12px; }
+    :root { color-scheme: light; }
+    body {
+      margin: 0;
+      background: #f3ecdf;
+      color: #1d1914;
+      font-family: "Iowan Old Style", Palatino, "Palatino Linotype", serif;
+    }
+    main { width: min(100%, 390px); margin: 0 auto; padding: 28px 20px 48px; }
+    .mark {
+      margin: 0;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+    #run-id { margin: 8px 0 0; font-size: 22px; }
+    #tap-count { margin: 12px 0 20px; font-size: 15px; }
+    button {
+      display: block;
+      width: 100%;
+      margin: 0 0 12px;
+      padding: 16px 14px;
+      border: 1px solid #1d1914;
+      background: #fffaf3;
+      color: inherit;
+      font: inherit;
+      font-size: 20px;
+      text-align: left;
+    }
+    button.shift { margin-left: 72px; width: calc(100% - 72px); }
+    #other { display: none; }
+    #other.show { display: block; }
+    #primary.hide { display: none; }
+    p.note { font-size: 14px; line-height: 1.4; }
   </style>
 </head>
 <body>
   <main>
-    <p>Synthetic fixture. No personal data.</p>
-    <button type="button" id="settings">Settings</button>
-    <button type="button" id="seoljeong">설정</button>
-    <button type="button">OK</button>
-    <button type="button">OK</button>
-    <button type="button" id="continue">Continue</button>
-    <p id="state">Idle</p>
+    <p class="mark" id="marker">QP-SYNTHETIC-QA</p>
+    <p id="run-id"></p>
+    <p id="tap-count">taps 0</p>
+    <section id="primary">
+      <p class="note">Synthetic fixture. No personal data.</p>
+      <button type="button" id="settings">Settings</button>
+      <button type="button" id="korean">설정</button>
+      <button type="button" id="ok-a">OK</button>
+      <button type="button" id="ok-b">OK</button>
+      <button type="button" id="continue">Continue</button>
+      <button type="button" id="move">Move</button>
+      <button type="button" id="change">Change screen</button>
+      <p id="state">Idle</p>
+    </section>
+    <section id="other">
+      <p class="note">Screen changed. The fixture id is still on this page.</p>
+      <button type="button" id="back">Back</button>
+    </section>
   </main>
   <script>
-    document.getElementById("continue").addEventListener("click", function () {
-      document.getElementById("state").textContent = "Working";
-      setTimeout(function () {
-        document.getElementById("state").textContent = "완료";
-      }, 400);
-    });
+    (function () {
+      var taps = 0;
+      var params = new URLSearchParams(window.location.search);
+      var baked = document.querySelector('meta[name="quietphone-run"]').content.trim();
+      var run = params.get("run") || baked;
+      if (!run) {
+        var alphabet = "0123456789ABCDEF";
+        var body = "";
+        var bytes = new Uint8Array(4);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(bytes);
+          for (var i = 0; i < bytes.length; i += 1) {
+            body += alphabet[bytes[i] >> 4] + alphabet[bytes[i] & 15];
+          }
+        } else {
+          body = String(Date.now());
+        }
+        run = "QP-RUN-" + body;
+      }
+      document.getElementById("run-id").textContent = run;
+
+      function count() {
+        taps += 1;
+        document.getElementById("tap-count").textContent = "taps " + taps;
+      }
+
+      document.getElementById("settings").addEventListener("click", function (event) {
+        event.currentTarget.textContent = "English Passed";
+        count();
+      });
+      document.getElementById("korean").addEventListener("click", function (event) {
+        event.currentTarget.textContent = "한국어 확인 완료";
+        count();
+      });
+      function reject(event) {
+        event.preventDefault();
+        document.getElementById("state").textContent = "OK rejected";
+      }
+      document.getElementById("ok-a").addEventListener("click", reject);
+      document.getElementById("ok-b").addEventListener("click", reject);
+      document.getElementById("continue").addEventListener("click", function (event) {
+        var button = event.currentTarget;
+        button.textContent = "Working";
+        count();
+        window.setTimeout(function () {
+          button.textContent = "완료";
+          document.getElementById("state").textContent = "완료";
+        }, 400);
+      });
+      document.getElementById("move").addEventListener("click", function () {
+        document.getElementById("settings").classList.toggle("shift");
+        document.getElementById("state").textContent = "Moved";
+        count();
+      });
+      document.getElementById("change").addEventListener("click", function () {
+        document.getElementById("primary").classList.add("hide");
+        document.getElementById("other").classList.add("show");
+        count();
+      });
+      document.getElementById("back").addEventListener("click", function () {
+        document.getElementById("primary").classList.remove("hide");
+        document.getElementById("other").classList.remove("show");
+        document.getElementById("state").textContent = "Screen changed";
+        count();
+      });
+    }());
   </script>
 </body>
 </html>

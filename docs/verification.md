@@ -8,16 +8,16 @@ Status words: planned, implemented, locally tested, hardware verified, release r
 | Second OCR immediately before a tap | Implemented, locally tested |
 | Doctor splits observation, input, and device verification | Implemented, locally tested |
 | Stable interpreter outside `/tmp` | Implemented in the install path; rechecked when the virtualenv is recreated |
-| Phone-side effect of a tap | Not hardware verified |
+| Phone-side effect of a tap | Not hardware verified. The synthetic page and verdict exist; a real device has not been run. |
 | Public release | Not release ready, not published |
 
 ## Automated
 
 Command: `uv run pytest`
 
-- 53 passed
+- 64 passed
 - 1 hardware test deselected
-- Coverage 83.42%. `src/quietphone/backends/live_mac.py` is the only omitted module, because it captures and posts on a real desktop. Policy, second OCR, session target, doctor gates, and SkyLight record encoding are measured.
+- Coverage 84.59%. `src/quietphone/backends/live_mac.py` is the only omitted module, because it captures and posts on a real desktop. Policy, second OCR, session target, doctor gates, and SkyLight record encoding are measured.
 - Importing the CLI does not import `live_mac`.
 - `pytest` addopts exclude the `hardware` marker. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - `uv run ruff check src tests` is part of the same check.

@@ -27,18 +27,30 @@ Do not store screenshots or the window title in git.
 
 ## Synthetic page
 
-`tests/fixtures/synthetic_qa.html` is the page to open by hand. It has English `Settings`, Korean `설정`, two `OK` buttons, and a `Continue` button that later shows `완료`. It has no personal data.
+`tests/fixtures/synthetic_qa.html` is a local file. It shows `QP-SYNTHETIC-QA`, a run id, and a tap counter. `Settings` becomes `English Passed`. `설정` becomes `한국어 확인 완료`. `Continue` becomes `Working`, then `완료`. Two `OK` buttons change nothing that counts as a tap. `Move` shifts `Settings`. `Change screen` leaves the marker on a different panel. There is no personal data and no remote asset.
 
-`src/quietphone/hardware_protocol.py` runs confirm, tap, verify, and wait against whatever platform the caller passes. Unit tests pass a fake. The hardware test does not.
+Prepare a copy with a fresh run id. This writes under `tests/fixtures/runs/`, which is gitignored. It does not open a port.
+
+```bash
+uv run python scripts/prepare_synthetic_qa.py
+```
+
+Copy that file to the iPhone with AirDrop or a cable, open it from Files in Safari, and leave that page on the mirrored screen. Do not use a personal site and do not publish the file.
+
+The hardware check reads the marker and the run id before and after one `Settings` tap. It does not call `session confirm`. A screen that only has a same-named button is not tapped.
+
+## Success
+
+A pass requires the marker and the same run id before and after, exactly one submitted tap, `verify` effect `verified` for `English Passed`, and preserved focus and pointer samples. `retry_safe: false` is not a pass. Unknown delivery or an unverified effect is `unverified`, not success.
 
 ## Current suite
 
-`tests/hardware/test_opt_in.py` is marked `hardware` and is excluded by default pytest and by CI.
+`tests/hardware/test_opt_in.py` is marked `hardware` and is excluded by default pytest and by CI. A hardware-only run does not apply the unit coverage gate. The unit gate stays at 80.
 
-Running it requires both:
+Running it requires the two environment variables and the run id printed on the page:
 
 ```bash
-QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 uv run pytest -m hardware
+QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 QUIETPHONE_FIXTURE_RUN=QP-RUN-... uv run pytest -m hardware --no-cov
 ```
 
-Without both variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run that command until the person has authorized the window and the synthetic page is on screen.
+Without the hardware variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run that command until the person has already confirmed the window and the synthetic page is on screen.

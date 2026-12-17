@@ -11,7 +11,7 @@
 | `TARGET_AMBIGUOUS` | Use a label that appears once. |
 | `TARGET_NOT_FOUND` | The label was missing or sat in the window chrome. |
 | `SENSITIVE_SCREEN` | Leave that screen yourself. |
-| `DEVICE_IDENTITY_UNVERIFIED` | Run `session confirm` for the window you accept, and make sure agent-desktop can see that window. A title is not a model. |
+| `DEVICE_IDENTITY_UNVERIFIED` | Run `session status`. Confirm again only for the window you accept. A moved window, a restarted mirror process, an expired approval, or a changed mirror generation drops the old approval. A title is not a model. |
 | `DEVICE_BUSY` | Another QuietPhone process holds the lock. |
 | `DELIVERY_UNKNOWN` | Do not tap again until `verify` explains the screen. |
 | `UNSUPPORTED_ACTION` | That gesture is not in v0.1.0. |

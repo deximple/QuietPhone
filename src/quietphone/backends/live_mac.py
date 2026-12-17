@@ -11,7 +11,7 @@ from quietphone.backends.locking import FileLock
 from quietphone.backends.macos import MacPlatform, MacServices
 from quietphone.backends.windows import window_from_record
 from quietphone.capture import process_private_capture
-from quietphone.config import BUNDLE_ID
+from quietphone.config import BUNDLE_ID, SESSION_TTL_SECONDS
 from quietphone.errors import NotDeliveredError
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
 
@@ -141,6 +141,34 @@ def _live_services() -> MacServices:
 
     support = Path.home() / "Library" / "Application Support" / "QuietPhone"
     store = SessionStore(support / "session-target.json")
+
+    def session_get() -> tuple[int, int, float, float, float, float] | None:
+        return store.geometry_if_current(
+            process_epoch=_process_epoch(),
+            mirror_generation=_mirror_generation(),
+            now=time.time(),
+        )
+
+    def session_accept(window: Window) -> None:
+        now = time.time()
+        store.accept(
+            window,
+            process_epoch=_process_epoch(),
+            mirror_generation=_mirror_generation(),
+            expires_at=now + SESSION_TTL_SECONDS,
+        )
+
+    def session_clear() -> None:
+        store.clear()
+
+    def session_reason(window: Window | None) -> str | None:
+        return store.reason(
+            process_epoch=_process_epoch(),
+            mirror_generation=_mirror_generation(),
+            now=time.time(),
+            window=window,
+        )
+
     return MacServices(
         process_running=process_running,
         list_windows=list_windows,
@@ -154,8 +182,10 @@ def _live_services() -> MacServices:
         monotonic=time.monotonic,
         sleep=time.sleep,
         doctor_readers=doctor_readers,
-        session_get=store.get,
-        session_accept=store.accept,
+        session_get=session_get,
+        session_accept=session_accept,
+        session_clear=session_clear,
+        session_reason=session_reason,
     )
 
 
@@ -177,6 +207,26 @@ def _pyobjc_importable() -> bool:
     except Exception:
         return False
     return True
+
+
+def _process_epoch() -> float:
+    """Launch time of iPhone Mirroring. A restart changes it. Wall clock, not monotonic."""
+    apps = _appkit().NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE_ID)
+    if not apps:
+        return 0.0
+    launched = apps[0].launchDate()
+    if launched is None:
+        return 0.0
+    return float(launched.timeIntervalSince1970())
+
+
+def _mirror_generation() -> int:
+    """Whole seconds of the mirror process launch.
+
+    A reconnect that keeps the pid, this launch time, and the window id is not
+    visible here. `quietphone session clear` drops that approval.
+    """
+    return int(_process_epoch())
 
 
 def _interpreter_path() -> str:

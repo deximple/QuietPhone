@@ -33,6 +33,21 @@ def _flag(facts: dict[str, Any], name: str) -> bool:
     return bool(facts.get(name))
 
 
+def required_input_met(checks: dict[str, bool]) -> bool:
+    """Same predicate doctor uses for input_ready and tap uses before any post."""
+    return all(checks.get(name) is True for name in _INPUT)
+
+
+def input_failed_without_mirror(checks: dict[str, bool]) -> bool:
+    """True when a dependency other than the mirror process is missing.
+
+    The mirror process keeps its own refusal code from window selection.
+    """
+    adjusted = dict(checks)
+    adjusted["mirror_process_running"] = True
+    return not required_input_met(adjusted)
+
+
 def collect(readers: dict[str, Callable[[], Any]]) -> dict[str, Any]:
     facts = {name: reader() for name, reader in readers.items()}
     checks = {
@@ -51,7 +66,7 @@ def collect(readers: dict[str, Callable[[], Any]]) -> dict[str, Any]:
     observation = {name: checks[name] for name in _OBSERVE}
     required_input = {name: checks[name] for name in _INPUT}
     observation_ready = all(observation.values())
-    input_ready = all(required_input.values())
+    input_ready = required_input_met(required_input)
     device_verified = bool(facts.get("hardware_verified"))
     return {
         "facts": facts,

@@ -6,8 +6,16 @@ from typing import Any
 
 from quietphone.backends.locking import FileLock
 from quietphone.backends.skylight import RecordPoster, post_tap
-from quietphone.errors import TARGET_CHANGED, NotDeliveredError
+from quietphone.errors import TARGET_CHANGED, DeliveryUnknownError, NotDeliveredError
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
+
+
+def _no_session_clear() -> None:
+    return None
+
+
+def _no_session_reason(_window: Window | None) -> str | None:
+    return "missing"
 
 
 @dataclass
@@ -26,6 +34,8 @@ class MacServices:
     doctor_readers: Callable[[], dict[str, Callable[[], Any]]]
     session_get: Callable[[], tuple[int, int, float, float, float, float] | None]
     session_accept: Callable[[Window], None]
+    session_clear: Callable[[], None] = _no_session_clear
+    session_reason: Callable[[Window | None], str | None] = _no_session_reason
 
 
 class MacPlatform:
@@ -35,6 +45,7 @@ class MacPlatform:
 
     def __init__(self, services: MacServices) -> None:
         self._services = services
+        self.submitted_count = 0
 
     def process_running(self) -> bool:
         return self._services.process_running()
@@ -72,11 +83,23 @@ class MacPlatform:
     def doctor_readers(self) -> dict[str, Callable[[], Any]]:
         return self._services.doctor_readers()
 
+    def input_checks(self) -> dict[str, bool]:
+        from quietphone.hostfacts import collect
+
+        report = collect(self.doctor_readers())
+        return dict(report["dependencies"]["required_for_input"])
+
     def session_target(self) -> tuple[int, int, float, float, float, float] | None:
         return self._services.session_get()
 
     def accept_target(self, window: Window) -> None:
         self._services.session_accept(window)
+
+    def clear_target(self) -> None:
+        self._services.session_clear()
+
+    def session_block_reason(self, window: Window | None) -> str | None:
+        return self._services.session_reason(window)
 
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         current = next((item for item in self.list_windows() if item.window_id == window.window_id), None)
@@ -87,13 +110,19 @@ class MacPlatform:
             window.height,
         ):
             raise NotDeliveredError(TARGET_CHANGED, "The mirror moved before posting")
-        post_tap(
-            self._services.open_poster(),
-            window.pid,
-            window.window_id,
-            window.x + local_x,
-            window.y + local_y,
-            float(local_x),
-            float(local_y),
-            probe,
-        )
+        try:
+            post_tap(
+                self._services.open_poster(),
+                window.pid,
+                window.window_id,
+                window.x + local_x,
+                window.y + local_y,
+                float(local_x),
+                float(local_y),
+                probe,
+            )
+        except DeliveryUnknownError:
+            self.submitted_count += 1
+            raise
+        else:
+            self.submitted_count += 1

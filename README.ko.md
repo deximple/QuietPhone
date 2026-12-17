@@ -63,7 +63,7 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## v0.1.0에서 되는 것
 
-`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `session confirm`, `tap --text`, `focus-test`, 스킬 설치의 dry-run.
+`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `session confirm`, `session status`, `session clear`, `tap --text`, `focus-test`, 스킬 설치의 dry-run.
 
 타이핑, 스크롤, 스와이프, 드래그, 키 입력, 스크린샷 저장, 미러 실행, 잠금 해제, 클립보드는 `UNSUPPORTED_ACTION`으로 거절합니다. 성공한 척하지 않습니다.
 
@@ -79,7 +79,8 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 - 탭이 아이폰에서 먹었는지는 이후 `verify`나 `wait`로만 봅니다.
 - `window_identity`와 `device_identity`는 다릅니다. 창이 하나여도 기기가 확인된 것은 아니고, 제목은 기종이 아닙니다. `device_model`은 `unverified`입니다.
-- 입력은 `session confirm`과 agent-desktop 창 확인이 둘 다 있어야 합니다.
+- 입력은 `session confirm`과 agent-desktop 창 확인이 둘 다 있어야 합니다. 승인은 15분 뒤 만료되고, 창이나 미러 프로세스 시작 시각이나 미러 세대가 바뀌면 사라집니다. `session status`로 보고, `session clear`로 지웁니다.
+- `tap`과 `doctor`는 같은 입력 조건을 봅니다. Accessibility가 없으면 탭을 보내지 않습니다.
 - `doctor`는 관찰 가능, 입력 가능, 실기기 검증 완료를 나눠 보여 줍니다. `ready`는 입력에 필요한 의존성이 있다는 뜻입니다.
 - 보내기 직전 문구가 움직이거나 두 개가 되면 `TARGET_CHANGED`입니다.
 - 표본 사이의 포커스 변화는 놓칠 수 있습니다.

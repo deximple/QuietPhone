@@ -4,7 +4,7 @@ QuietPhone is the command line. Do not drive iPhone Mirroring with a desktop cli
 
 1. Run `quietphone doctor --json` and `quietphone status --json`.
 2. `window_identity` is the mirror window. `device_identity` is the session target. `device_model` stays `unverified`.
-3. Run `quietphone session confirm` only for the window the person accepted. A tap also needs agent-desktop confirmation of that window.
+3. Run `quietphone session confirm` only for the window the person accepted. Check `quietphone session status` before input. Use `quietphone session clear` when that approval is stale. A tap also needs agent-desktop confirmation of that window, and the same input dependencies `doctor` reports as `input_ready`.
 4. Use `find`, `verify`, `wait`, and `tap --text`.
 5. If `retry_safe` is false, or `delivery` is `unknown`, do not repeat the action.
 6. Stop when the person is using the Mac.

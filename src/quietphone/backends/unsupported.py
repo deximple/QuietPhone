@@ -37,6 +37,18 @@ class UnsupportedPlatform:
     def accept_target(self, window: Window) -> None:
         return None
 
+    def clear_target(self) -> None:
+        return None
+
+    def session_block_reason(self, window: Window | None) -> str | None:
+        return "missing"
+
+    def input_checks(self) -> dict[str, bool]:
+        from quietphone.hostfacts import collect
+
+        report = collect(self.doctor_readers())
+        return dict(report["dependencies"]["required_for_input"])
+
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         return None
 

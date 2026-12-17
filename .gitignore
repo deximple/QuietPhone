@@ -25,3 +25,4 @@ build/
 .tool-install/
 *.lock.json
 /captures/
+tests/fixtures/runs/

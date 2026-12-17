@@ -63,7 +63,7 @@ Samples are spaced, not continuous. Changes between samples can be missed. `samp
 
 ## Supported in v0.1.0
 
-`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `session confirm`, `tap --text`, `focus-test`, and dry-run skill install.
+`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `session confirm`, `session status`, `session clear`, `tap --text`, `focus-test`, and dry-run skill install.
 
 Refused, with `UNSUPPORTED_ACTION` rather than a fake success: typing, scrolling, swiping, dragging, key presses, screenshots, launching the mirror, unlocking the phone, and clipboard use.
 
@@ -79,7 +79,8 @@ No telemetry, no cloud OCR, and no model API key. Captures are processed in a pr
 
 - A tap's phone-side effect is unverified until a later `verify` or `wait`.
 - `window_identity` and `device_identity` are different. A unique window is not a confirmed phone, and a title is not a model. `device_model` stays `unverified`.
-- Input requires both `quietphone session confirm` and a confirmed agent-desktop snapshot.
+- Input requires both `quietphone session confirm` and a confirmed agent-desktop snapshot. The approval expires after 15 minutes and is dropped when the window, mirror process launch, or mirror generation changes. `session status` reports that. `session clear` deletes it.
+- `tap` and `doctor` share one input-dependency check. Missing Accessibility submits nothing.
 - `doctor` separates `observation_ready`, `input_ready`, and `device_verified`. `ready` means the input dependencies are present. It does not mean a phone was verified.
 - Empty OCR refuses the tap. A label that moves or becomes ambiguous on the second read returns `TARGET_CHANGED`.
 - Focus samples can miss changes between samples.

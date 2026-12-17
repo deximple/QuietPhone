@@ -3,8 +3,10 @@
 from collections.abc import Callable
 from typing import Any
 
+from quietphone.config import SESSION_TTL_SECONDS
 from quietphone.errors import DeliveryUnknownError, NotDeliveredError
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
+from quietphone.session_store import block_reason, stale_reason
 
 
 class FakePlatform:
@@ -29,7 +31,9 @@ class FakePlatform:
         self.lock_attempts = 0
         self.release_count = 0
         self.held = False
-        self.accepted: tuple[int, int, float, float, float, float] | None = None
+        self.process_epoch = 1.0
+        self.mirror_generation = 1
+        self._record: dict[str, object] | None = None
 
     def process_running(self) -> bool:
         return self.running
@@ -57,11 +61,59 @@ class FakePlatform:
     def confirm_window(self, window: Window) -> str:
         return self.confirmation
 
+    def wall_time(self) -> float:
+        return self.now
+
     def session_target(self) -> tuple[int, int, float, float, float, float] | None:
-        return self.accepted
+        record = self._record
+        if stale_reason(
+            record,
+            process_epoch=self.process_epoch,
+            mirror_generation=self.mirror_generation,
+            now=self.wall_time(),
+        ):
+            return None
+        if record is None:
+            return None
+        return (
+            int(record["pid"]),
+            int(record["window_id"]),
+            float(record["x"]),
+            float(record["y"]),
+            float(record["width"]),
+            float(record["height"]),
+        )
 
     def accept_target(self, window: Window) -> None:
-        self.accepted = (window.pid, window.window_id, window.x, window.y, window.width, window.height)
+        self._record = {
+            "pid": window.pid,
+            "window_id": window.window_id,
+            "x": window.x,
+            "y": window.y,
+            "width": window.width,
+            "height": window.height,
+            "process_epoch": self.process_epoch,
+            "mirror_generation": self.mirror_generation,
+            "expires_at": self.wall_time() + SESSION_TTL_SECONDS,
+        }
+
+    def clear_target(self) -> None:
+        self._record = None
+
+    def session_block_reason(self, window: Window | None) -> str | None:
+        return block_reason(
+            self._record,
+            process_epoch=self.process_epoch,
+            mirror_generation=self.mirror_generation,
+            now=self.wall_time(),
+            window=window,
+        )
+
+    def input_checks(self) -> dict[str, bool]:
+        from quietphone.hostfacts import collect
+
+        report = collect(self.doctor_readers())
+        return dict(report["dependencies"]["required_for_input"])
 
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         if self.submit_error is not None:
@@ -94,11 +146,11 @@ class FakePlatform:
             "python": lambda: "3.12.0",
             "pyobjc_importable": lambda: True,
             "agent_desktop": lambda: True,
-            "screen_capture": lambda: True,
-            "post_event": lambda: True,
-            "accessibility": lambda: True,
+            "screen_capture": lambda: self.permissions_state.screen_capture,
+            "post_event": lambda: self.permissions_state.post_event,
+            "accessibility": lambda: self.permissions_state.accessibility,
             "skylight_library_present": lambda: True,
-            "mirror_process_running": lambda: True,
+            "mirror_process_running": lambda: self.running,
             "interpreter_stable": lambda: True,
             "hardware_verified": lambda: False,
         }

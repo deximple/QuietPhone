@@ -130,8 +130,15 @@ def test_session_confirm_allows_one_tap_without_naming_a_model(tmp_path) -> None
     assert result["delivery"] == "submitted"
     assert result["data"]["label"] == "Settings"
     store = SessionStore(tmp_path / "session-target.json")
-    store.accept(_handset(title="ignored model text"))
-    assert "title" not in store.path.read_text(encoding="utf-8")
+    store.accept(
+        _handset(title="ignored model text"),
+        process_epoch=1.0,
+        mirror_generation=1,
+        expires_at=1_000_000.0,
+    )
+    stored = store.path.read_text(encoding="utf-8")
+    assert "title" not in stored
+    assert "process_epoch" in stored
     assert interpreter_is_stable("/opt/quietphone/bin/python") is True
     assert interpreter_is_stable("/tmp/uv-quietphone-pythons/bin/python") is False
 

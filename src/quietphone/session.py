@@ -19,6 +19,7 @@ from quietphone.focus import (
     same_owner,
     same_pointer,
 )
+from quietphone.hostfacts import input_failed_without_mirror, required_input_met
 from quietphone.matching import candidates, safe_local_point, screen_blocks_input
 from quietphone.models import FocusSample, OcrToken, Window
 from quietphone.results import make_result, refusal
@@ -44,6 +45,12 @@ class Platform(Protocol):
     def session_target(self) -> tuple[int, int, float, float, float, float] | None: ...
 
     def accept_target(self, window: Window) -> None: ...
+
+    def clear_target(self) -> None: ...
+
+    def session_block_reason(self, window: Window | None) -> str | None: ...
+
+    def input_checks(self) -> dict[str, bool]: ...
 
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None: ...
 
@@ -116,12 +123,13 @@ def _preface(platform: Platform, command: str, *, needs_input: bool) -> tuple[Wi
             retry_safe=False,
         )
     permissions = platform.permissions()
-    if needs_input and not permissions.input_ready:
+    input_checks = platform.input_checks() if needs_input else {}
+    if needs_input and input_failed_without_mirror(input_checks):
         return None, None, refusal(
             command,
             errors.PERMISSION_REQUIRED,
-            "Screen capture or input permission is missing.",
-            "Grant Screen Recording and the input permission in System Settings. QuietPhone will not change them.",
+            "Input dependencies are missing. Doctor would report input_ready false.",
+            "Grant Screen Recording and Accessibility to the stable interpreter. QuietPhone will not change them.",
             retry_safe=False,
         )
     if not needs_input and not permissions.capture_ready:
@@ -135,6 +143,14 @@ def _preface(platform: Platform, command: str, *, needs_input: bool) -> tuple[Wi
     window, failed = _require_window(platform, command)
     if failed is not None or window is None:
         return None, None, failed
+    if needs_input and not required_input_met(platform.input_checks()):
+        return None, None, refusal(
+            command,
+            errors.PERMISSION_REQUIRED,
+            "Input dependencies are missing. Doctor would report input_ready false.",
+            "Grant Screen Recording and Accessibility to the stable interpreter. QuietPhone will not change them.",
+            retry_safe=False,
+        )
     if platform.idle_seconds() < IDLE_SECONDS:
         return None, None, refusal(
             command,
@@ -431,6 +447,45 @@ def _recheck_screen(
     return None
 
 
+def _observe_guard(
+    platform: Platform,
+    baseline: FocusSample,
+    window: Window,
+    command: str,
+    samples: list[FocusSample],
+) -> dict[str, Any] | None:
+    if platform.idle_seconds() < IDLE_SECONDS:
+        return refusal(
+            command,
+            errors.HUMAN_ACTIVE,
+            "The Mac became active immediately before input.",
+            "QuietPhone did not send input.",
+            retry_safe=False,
+            focus=focus_report(samples, window.pid),
+        )
+    sample = platform.sample_focus()
+    samples.append(sample)
+    if not same_owner(baseline, sample) or mirror_has_focus(sample, window.pid):
+        return refusal(
+            command,
+            errors.FOCUS_CHANGED,
+            "Focus changed immediately before input.",
+            "QuietPhone did not send input.",
+            retry_safe=False,
+            focus=focus_report(samples, window.pid),
+        )
+    if not same_pointer(baseline, sample):
+        return refusal(
+            command,
+            errors.POINTER_CHANGED,
+            "The pointer moved immediately before input.",
+            "QuietPhone did not send input.",
+            retry_safe=False,
+            focus=focus_report(samples, window.pid),
+        )
+    return None
+
+
 def _guard_focus(
     platform: Platform,
     baseline: FocusSample,
@@ -439,36 +494,33 @@ def _guard_focus(
 ) -> tuple[list[FocusSample], dict[str, Any] | None]:
     samples = [baseline]
     for _ in range(FOCUS_GUARD_SAMPLES):
-        if platform.idle_seconds() < IDLE_SECONDS:
-            return samples, refusal(
-                command,
-                errors.HUMAN_ACTIVE,
-                "The Mac became active immediately before input.",
-                "QuietPhone did not send input.",
-                retry_safe=False,
-                focus=focus_report(samples, window.pid),
-            )
-        sample = platform.sample_focus()
-        samples.append(sample)
-        if not same_owner(baseline, sample) or mirror_has_focus(sample, window.pid):
-            return samples, refusal(
-                command,
-                errors.FOCUS_CHANGED,
-                "Focus changed immediately before input.",
-                "QuietPhone did not send input.",
-                retry_safe=False,
-                focus=focus_report(samples, window.pid),
-            )
-        if not same_pointer(baseline, sample):
-            return samples, refusal(
-                command,
-                errors.POINTER_CHANGED,
-                "The pointer moved immediately before input.",
-                "QuietPhone did not send input.",
-                retry_safe=False,
-                focus=focus_report(samples, window.pid),
-            )
+        failed = _observe_guard(platform, baseline, window, command, samples)
+        if failed is not None:
+            return samples, failed
         platform.sleep(FOCUS_GUARD_INTERVAL_SECONDS)
+    # The last sleep is not proof. Recheck with no further wait, before mouse-down.
+    failed = _observe_guard(platform, baseline, window, command, samples)
+    if failed is not None:
+        return samples, failed
+    current, code = select_mirror(platform.list_windows(), process_running=platform.process_running())
+    if current is None or code is not None or not _same_window(window, current):
+        return samples, refusal(
+            command,
+            errors.TARGET_CHANGED,
+            "The mirror changed immediately before input.",
+            "QuietPhone did not send input.",
+            retry_safe=False,
+            focus=focus_report(samples, window.pid),
+        )
+    if not _session_matches(platform, window):
+        return samples, refusal(
+            command,
+            errors.DEVICE_IDENTITY_UNVERIFIED,
+            "The approved target changed immediately before input.",
+            "Run quietphone session status. The previous approval was not used.",
+            retry_safe=False,
+            focus=focus_report(samples, window.pid),
+        )
     return samples, None
 
 
@@ -492,6 +544,52 @@ def confirm_session(platform: Platform) -> dict[str, Any]:
                 "device_model": "unverified",
                 "window_id": window.window_id,
             },
+        )
+
+    return _locked(platform, "session", body)
+
+
+def session_status(platform: Platform) -> dict[str, Any]:
+    """Report whether the stored approval still matches this window. Does not confirm one."""
+
+    def body() -> dict[str, Any]:
+        if not platform.supported:
+            return refusal(
+                "session",
+                errors.UNSUPPORTED_OS,
+                "This operating system cannot host iPhone Mirroring.",
+                "Run QuietPhone on a Mac.",
+                retry_safe=False,
+            )
+        window, code = select_mirror(platform.list_windows(), process_running=platform.process_running())
+        current = window if code is None else None
+        reason = platform.session_block_reason(current)
+        valid = reason is None
+        return make_result(
+            "session",
+            ok=True,
+            message="Session status does not approve a window.",
+            data={
+                "valid": valid,
+                "reason": reason,
+                "device_identity": "session_confirmed" if valid else "unverified",
+                "device_model": "unverified",
+            },
+        )
+
+    return _locked(platform, "session", body)
+
+
+def clear_session(platform: Platform) -> dict[str, Any]:
+    """Drop the stored approval. Does not send input."""
+
+    def body() -> dict[str, Any]:
+        platform.clear_target()
+        return make_result(
+            "session",
+            ok=True,
+            message="Session target cleared.",
+            data={"valid": False, "reason": "cleared", "device_model": "unverified"},
         )
 
     return _locked(platform, "session", body)
