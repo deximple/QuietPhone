@@ -63,6 +63,8 @@ def parser() -> QuietParser:
     wait = add("wait", "Wait until one label is visible")
     wait.add_argument("--text", required=True)
     wait.add_argument("--timeout", type=float, default=10)
+    for item in (find, tap, verify, wait):
+        item.add_argument("--mode", choices=("strict", "parallel"), default="strict")
     session = add("session", "Confirm, inspect, or clear the approved mirror window")
     session.add_argument("action", choices=("confirm", "status", "clear"))
     focus = add("focus-test", "Sample focus and the pointer without sending input")
@@ -99,7 +101,7 @@ def dispatch(args: argparse.Namespace, platform: object) -> dict[str, object]:
     if command == "capabilities":
         return capabilities()
     if command == "find":
-        return find_text(platform, args.text)  # type: ignore[arg-type]
+        return find_text(platform, args.text, mode=args.mode)  # type: ignore[arg-type]
     if command == "session":
         if args.action == "status":
             return session_status(platform)  # type: ignore[arg-type]
@@ -107,11 +109,11 @@ def dispatch(args: argparse.Namespace, platform: object) -> dict[str, object]:
             return clear_session(platform)  # type: ignore[arg-type]
         return confirm_session(platform)  # type: ignore[arg-type]
     if command == "tap":
-        return tap_text(platform, args.text)  # type: ignore[arg-type]
+        return tap_text(platform, args.text, mode=args.mode)  # type: ignore[arg-type]
     if command == "verify":
-        return verify_text(platform, args.text)  # type: ignore[arg-type]
+        return verify_text(platform, args.text, mode=args.mode)  # type: ignore[arg-type]
     if command == "wait":
-        return wait_for_text(platform, args.text, args.timeout)  # type: ignore[arg-type]
+        return wait_for_text(platform, args.text, args.timeout, mode=args.mode)  # type: ignore[arg-type]
     if command == "focus-test":
         return focus_test(platform, args.samples)  # type: ignore[arg-type]
     if command == "skill":

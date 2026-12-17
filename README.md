@@ -6,12 +6,12 @@ QuietPhone lets a local AI agent read and tap a manually connected iPhone Mirror
 
 ```text
 Editor stays in front                 iPhone Mirroring stays back
-user keeps typing                     agent reads one label
-                                      agent taps only while the Mac is idle
-user moves the pointer                agent stops and does not tap again
+user keeps typing                     strict mode waits until the Mac is idle
+                                      parallel mode is experimental
+user points at the phone window       both modes stop and do not tap
 ```
 
-This drawing describes the intended behavior. It is not a recording, and v0.1.0 has not been hardware-verified in the public tree.
+This drawing describes the intended behavior. It is not a recording. The default mode is strict. Parallel mode has not been hardware-verified.
 
 ## The problem
 
@@ -37,8 +37,11 @@ uv run quietphone status
 uv run quietphone session confirm
 uv run quietphone find "Settings"
 uv run quietphone tap --text "Settings"
+uv run quietphone tap --text "Settings" --mode parallel
 uv run quietphone verify --text "General"
 ```
+
+`--mode` is `strict` or `parallel`. Omitting it selects strict.
 
 `session confirm` records the current window id for this session. It does not read a phone model from the window title. `tap` also requires agent-desktop to confirm that same window. If either check is missing, the tap is refused.
 
@@ -57,9 +60,13 @@ The first command writes nothing. This repository does not install the skill int
 
 ## Focus protection
 
-Before a tap, QuietPhone checks the mirror process, one portrait window, an agent-desktop snapshot of that window, an explicit session target, permissions, recent human input, foreground ownership, and pointer position. It reads the label, then reads it again immediately before posting. It samples focus several times before the post and once between mouse-down and mouse-up. It posts that pair to the window id only. It does not call the private API that brings a process to the front, and it has no foreground fallback.
+Before a tap, QuietPhone checks the mirror process, one portrait window, an agent-desktop snapshot of that window, an explicit session target, and permissions. Strict mode also requires 1.5 seconds without keyboard or pointer input, a stable foreground app, and a stable pointer. Parallel mode does not use that global idle timer. It asks AppKit which window is topmost under the pointer, in the same coordinate space as the mouse. A rectangle around the phone is not enough, because another window can cover it.
 
-Samples are spaced, not continuous. Changes between samples can be missed. `sampling_is_not_a_guarantee` is always true. A gesture that already started is not repeated.
+Parallel mode refuses when the mirror is frontmost, when its process has the keyboard, when the topmost window is the mirror, when the mirror is off the current Space, or when that judgment fails. Other apps may be typed in, scrolled, and switched. Parallel mode is experimental. A host that cannot hit-test returns `ACTIVITY_UNKNOWN`.
+
+The label is read again immediately before posting. A fixture tap is read once more after the focus wait, and the window, session, and activity rule are checked again with no extra sleep. It samples focus several times before the post and once between mouse-down and mouse-up. It posts that pair to the window id only. It does not call the private API that brings a process to the front, move the pointer, or use the clipboard.
+
+Samples are spaced, not continuous. Changes between samples can be missed. `sampling_is_not_a_guarantee` is always true. A gesture that already started is not repeated. `foreground_preserved` and `pointer_unchanged_at_samples` stay in the report. In parallel mode they are observations. `conflict_detected`, `mirror_received_system_focus`, and `attribution_unknown` are failures.
 
 ## Supported in v0.1.0
 
@@ -83,7 +90,8 @@ No telemetry, no cloud OCR, and no model API key. Captures are processed in a pr
 - `tap` and `doctor` share one input-dependency check. Missing Accessibility submits nothing.
 - `doctor` separates `observation_ready`, `input_ready`, and `device_verified`. `ready` means the input dependencies are present. It does not mean a phone was verified.
 - Empty OCR refuses the tap. A label that moves or becomes ambiguous on the second read returns `TARGET_CHANGED`.
-- Focus samples can miss changes between samples.
+- Focus samples can miss changes between samples. The last check and the mouse-down are still two steps.
+- `--mode parallel` is experimental. The default stays strict until a real parallel tap is hardware-verified.
 - Real-device evidence is not in this repository yet. See `docs/hardware-verification.md`.
 
 ## Upstream

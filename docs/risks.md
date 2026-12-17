@@ -9,7 +9,9 @@
 | Permission is on the wrong binary | Doctor reports the interpreter that is running. |
 | Two agents tap one phone | File lock returns `DEVICE_BUSY`. |
 | A post lands and the tool is unsure | `DELIVERY_UNKNOWN`. No automatic replay. `retry_safe: false` is not proof of success. |
-| The phone changes between the last OCR and mouse-down | The fixture is re-read after the focus wait, immediately before the post. The gap that remains cannot be closed from this process. A mismatch there is unknown delivery, not a second tap. |
+| The phone changes between the last OCR and mouse-down | After the last OCR, the window, session, and activity rule are checked with no extra sleep. The gap between that check and the SkyLight mouse-down remains. A mismatch there is unknown delivery, not a second tap. |
+| Parallel mode mis-reads the window under the pointer | The live call asks AppKit for the topmost window number. A failed call, a non-integer, or a mirror that is off the current Space refuses the command. A plausible but wrong window number cannot be detected here. |
+| Parallel mode is treated as the shipped default | The default remains strict. Parallel is experimental until a real parallel tap is hardware-verified. |
 | Approval outlives the window | Window geometry, process launch time, mirror generation, and a 15-minute wall clock all have to match. `session clear` drops a record that those signals cannot see, including a reconnect that keeps the pid, launch time, and window id. |
 | agent-desktop JSON shape drifts | Mismatch refuses the tap. |
 | Private API is required for the tap | Isolated in `live_mac.py` and `skylight.py`. |

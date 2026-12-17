@@ -72,6 +72,37 @@ def _live_services() -> MacServices:
             post_event=bool(quartz.CGPreflightPostEventAccess()),
         )
 
+    def pointer_window_id() -> int | None:
+        """Topmost window under the pointer, in AppKit's own coordinate space."""
+        try:
+            appkit = _appkit()
+            point = appkit.NSEvent.mouseLocation()
+            number = appkit.NSWindow.windowNumberAtPoint_belowWindowWithWindowNumber_(point, 0)
+        except Exception:
+            return None
+        from quietphone.hit_test import interpret_window_number
+
+        return interpret_window_number(number)
+
+    def hit_testing_available() -> bool:
+        return True
+
+    def mirror_on_screen(window: Window) -> bool | None:
+        """True when this window id is on the current Space. Occlusion is separate."""
+        try:
+            quartz = _quartz()
+            raw = quartz.CGWindowListCopyWindowInfo(quartz.kCGWindowListOptionOnScreenOnly, 0) or []
+        except Exception:
+            return None
+        for item in raw:
+            try:
+                number = int(item.get("kCGWindowNumber", -1))
+            except (TypeError, ValueError):
+                continue
+            if number == window.window_id:
+                return True
+        return False
+
     def idle_seconds() -> float:
         quartz = _quartz()
         return float(
@@ -186,6 +217,9 @@ def _live_services() -> MacServices:
         session_accept=session_accept,
         session_clear=session_clear,
         session_reason=session_reason,
+        pointer_window_id=pointer_window_id,
+        hit_testing_available=hit_testing_available,
+        mirror_on_screen=mirror_on_screen,
     )
 
 

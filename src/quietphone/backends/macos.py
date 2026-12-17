@@ -18,6 +18,18 @@ def _no_session_reason(_window: Window | None) -> str | None:
     return "missing"
 
 
+def _hit_testing_unavailable() -> bool:
+    return False
+
+
+def _pointer_window_unknown() -> int | None:
+    return None
+
+
+def _mirror_visibility_unknown(_window: Window) -> bool | None:
+    return None
+
+
 @dataclass
 class MacServices:
     process_running: Callable[[], bool]
@@ -36,6 +48,9 @@ class MacServices:
     session_accept: Callable[[Window], None]
     session_clear: Callable[[], None] = _no_session_clear
     session_reason: Callable[[Window | None], str | None] = _no_session_reason
+    pointer_window_id: Callable[[], int | None] = _pointer_window_unknown
+    hit_testing_available: Callable[[], bool] = _hit_testing_unavailable
+    mirror_on_screen: Callable[[Window], bool | None] = _mirror_visibility_unknown
 
 
 class MacPlatform:
@@ -100,6 +115,15 @@ class MacPlatform:
 
     def session_block_reason(self, window: Window | None) -> str | None:
         return self._services.session_reason(window)
+
+    def hit_testing_available(self) -> bool:
+        return self._services.hit_testing_available()
+
+    def pointer_window_id(self) -> int | None:
+        return self._services.pointer_window_id()
+
+    def mirror_on_screen(self, window: Window) -> bool | None:
+        return self._services.mirror_on_screen(window)
 
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         current = next((item for item in self.list_windows() if item.window_id == window.window_id), None)

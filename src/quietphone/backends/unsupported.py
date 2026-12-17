@@ -64,6 +64,15 @@ class UnsupportedPlatform:
     def sleep(self, seconds: float) -> None:
         return None
 
+    def hit_testing_available(self) -> bool:
+        return False
+
+    def pointer_window_id(self) -> int | None:
+        return None
+
+    def mirror_on_screen(self, window: Window) -> bool | None:
+        return None
+
     def doctor_readers(self) -> dict[str, Callable[[], Any]]:
         return {
             "macos": lambda: platform.mac_ver()[0],

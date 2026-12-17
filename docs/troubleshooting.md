@@ -6,8 +6,9 @@
 | `MIRROR_NOT_CONNECTED` | Connect the phone yourself. Do not dismiss the system screen with this tool. |
 | `WINDOW_AMBIGUOUS` | Leave one portrait mirror window. |
 | `PERMISSION_REQUIRED` | Grant Screen Recording and Accessibility to the Python you run. |
-| `HUMAN_ACTIVE` | Stop using the keyboard and pointer, then look again. |
-| `FOCUS_CHANGED` / `POINTER_CHANGED` | The Mac changed. If `delivery` is `submitted`, look at the phone before any new tap. |
+| `HUMAN_ACTIVE` | Strict mode: pause keyboard and pointer use. Parallel mode: the pointer's topmost window is the mirror. Move it onto another app. |
+| `FOCUS_CHANGED` / `POINTER_CHANGED` | Strict mode: the Mac changed. Parallel `FOCUS_CHANGED`: the mirror took focus. If `delivery` is `submitted`, look at the phone before any new tap. |
+| `ACTIVITY_UNKNOWN` | Parallel mode could not tell which window is under the pointer, or this host cannot hit-test. Nothing was sent. |
 | `TARGET_AMBIGUOUS` | Use a label that appears once. |
 | `TARGET_NOT_FOUND` | The label was missing or sat in the window chrome. |
 | `SENSITIVE_SCREEN` | Leave that screen yourself. |

@@ -65,6 +65,18 @@ def _exact(tokens: list[OcrToken], text: str) -> list[OcrToken]:
     return [item for item in tokens if item.text == text]
 
 
+def _run_tokens(tokens: list[OcrToken]) -> list[OcrToken]:
+    return [item for item in tokens if is_fixture_run_id(item.text)]
+
+
+def _requested_run(tokens: list[OcrToken], run_id: str) -> OcrToken | None:
+    """Exactly one valid run id on the whole reading, and it is the requested one."""
+    found = _run_tokens(tokens)
+    if len(found) != 1 or found[0].confidence < MIN_CONFIDENCE or found[0].text != run_id:
+        return None
+    return found[0]
+
+
 def _one_sure(tokens: list[OcrToken], text: str) -> OcrToken | None:
     found = _exact(tokens, text)
     if len(found) != 1 or found[0].confidence < MIN_CONFIDENCE:
@@ -85,9 +97,12 @@ def fixture_tap_count(tokens: list[OcrToken]) -> int | None:
 def fixture_snapshot(tokens: list[OcrToken], run_id: str) -> dict[str, object]:
     return {
         "marker": _one_sure(tokens, FIXTURE_MARKER) is not None,
-        "run_id": is_fixture_run_id(run_id) and _one_sure(tokens, run_id) is not None,
+        "run_id": _requested_run(tokens, run_id) is not None,
+        "run_id_count": len(_run_tokens(tokens)),
         "settings": _one_sure(tokens, "Settings") is not None,
         "english_passed": bool(_exact(tokens, "English Passed")),
+        "english_passed_sure": _one_sure(tokens, "English Passed") is not None,
+        "english_passed_count": len(_exact(tokens, "English Passed")),
         "taps": fixture_tap_count(tokens),
     }
 
@@ -96,7 +111,7 @@ def fixture_settings_point(tokens: list[OcrToken], run_id: str, window: Window) 
     """Point of Settings only when this single reading is the untouched fixture."""
     if not is_fixture_run_id(run_id):
         return None
-    if _one_sure(tokens, FIXTURE_MARKER) is None or _one_sure(tokens, run_id) is None:
+    if _one_sure(tokens, FIXTURE_MARKER) is None or _requested_run(tokens, run_id) is None:
         return None
     settings = _one_sure(tokens, "Settings")
     if settings is None or _exact(tokens, "English Passed") or fixture_tap_count(tokens) != 0:
@@ -110,7 +125,14 @@ def fixture_after_ok(tokens: list[OcrToken], run_id: str) -> bool:
     if _one_sure(tokens, "English Passed") is None:
         return False
     snapshot = fixture_snapshot(tokens, run_id)
-    return snapshot["marker"] is True and snapshot["run_id"] is True and snapshot["taps"] == 1
+    return (
+        snapshot["marker"] is True
+        and snapshot["run_id"] is True
+        and snapshot["run_id_count"] == 1
+        and snapshot["english_passed_sure"] is True
+        and snapshot["english_passed_count"] == 1
+        and snapshot["taps"] == 1
+    )
 
 
 def safe_local_point(token: OcrToken, window: Window) -> tuple[int, int] | None:

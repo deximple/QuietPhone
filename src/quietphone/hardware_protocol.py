@@ -53,12 +53,19 @@ def _posted(platform: Any) -> int:
 
 
 def _focus_kept(tap: dict[str, Any]) -> bool:
-    focus = tap.get("focus") or {}
-    return (
-        focus.get("foreground_preserved") is True
-        and focus.get("keyboard_preserved") is True
-        and focus.get("pointer_unchanged_at_samples") is True
-    )
+    """Other-app pointer and focus changes are metrics, not failures."""
+    focus = tap.get("focus")
+    if not isinstance(focus, dict):
+        return False
+    if focus.get("conflict_detected") is True or focus.get("attribution_unknown") is True:
+        return False
+    if focus.get("mirror_received_system_focus") is True:
+        return False
+    if focus.get("automation_requested_activation") is True:
+        return False
+    if focus.get("automation_requested_pointer_movement") is True:
+        return False
+    return True
 
 
 def _before_ok(state: object) -> bool:
@@ -69,6 +76,7 @@ def _before_ok(state: object) -> bool:
         and state.get("run_id") is True
         and state.get("settings") is True
         and state.get("english_passed") is False
+        and state.get("run_id_count") in (None, 1)
         and state.get("taps") == 0
     )
 
@@ -81,6 +89,9 @@ def _after_ok(state: object) -> bool:
         and state.get("run_id") is True
         and state.get("settings") is False
         and state.get("english_passed") is True
+        and state.get("english_passed_sure") is not False
+        and state.get("english_passed_count") in (None, 1)
+        and state.get("run_id_count") in (None, 1)
         and state.get("taps") == 1
     )
 
@@ -92,10 +103,13 @@ def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     delivery = tap.get("delivery")
     effect = verify.get("effect")
     passed = (
-        _before_ok(report.get("before"))
+        tap.get("ok") is True
+        and delivery == "submitted"
+        and verify.get("ok") is True
+        and effect == "verified"
+        and _before_ok(report.get("before"))
         and _after_ok(report.get("after"))
         and report.get("submitted") == 1
-        and delivery == "submitted"
         and _focus_kept(tap)
     )
     if passed:
@@ -105,11 +119,11 @@ def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     return {"ok": False, "state": "failed"}
 
 
-def _watch_after(platform: Any, run_id: str) -> dict[str, Any]:
+def _watch_after(platform: Any, run_id: str, *, mode: str = "strict") -> dict[str, Any]:
     """Read the fixture again. Never submits another tap."""
     last: dict[str, object] | None = None
     for attempt in range(FIXTURE_OBSERVE_ATTEMPTS):
-        tokens, failed = read_screen_tokens(platform)
+        tokens, failed = read_screen_tokens(platform, mode=mode)
         if failed is not None:
             return failed
         if tokens is not None and fixture_after_ok(tokens, run_id):
@@ -148,7 +162,7 @@ def _empty_screen() -> dict[str, object]:
     return {"marker": False, "run_id": False, "settings": False, "english_passed": False, "taps": None}
 
 
-def run_fixture_check(platform: Any, run_id: str) -> dict[str, Any]:
+def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> dict[str, Any]:
     """Tap Settings only when one reading is this run's untouched fixture."""
     before_count = _posted(platform)
     seen: list[dict[str, object]] = []
@@ -166,11 +180,11 @@ def run_fixture_check(platform: Any, run_id: str) -> dict[str, Any]:
             retry_safe=False,
         )
     else:
-        tap = tap_text(platform, "Settings", require=require)
+        tap = tap_text(platform, "Settings", require=require, mode=mode)
     verify: dict[str, Any]
     after: dict[str, object] | None
     if tap.get("delivery") == "submitted":
-        verify = _watch_after(platform, run_id)
+        verify = _watch_after(platform, run_id, mode=mode)
         after = (verify.get("data") or {}).get("after")
     else:
         verify = {"ok": False, "effect": "not_checked", "delivery": "not_attempted"}

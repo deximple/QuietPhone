@@ -2,9 +2,9 @@
 
 ## v0.1.0 alpha, in this tree
 
-Implemented locally: CLI, structured results, unique-window selection, OCR matching, human-idle and focus checks, one background tap, doctor, and a dry-run skill install.
+Implemented locally: CLI, structured results, unique-window selection, OCR matching, strict human-idle and focus checks, an experimental parallel mode, one background tap, doctor, and a dry-run skill install.
 
-Not done: real-device effect verification, permission grant for the project Python, publication.
+Not done: real-device effect verification, a hardware-verified parallel tap, permission grant for the project Python, publication.
 
 ## Later
 

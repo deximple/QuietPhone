@@ -5,6 +5,7 @@ import sys
 from typing import Any, TextIO
 
 from quietphone.errors import (
+    ACTIVITY_UNKNOWN,
     DELIVERY_UNKNOWN,
     EFFECT_UNVERIFIED,
     MIRROR_NOT_CONNECTED,
@@ -17,7 +18,7 @@ from quietphone.errors import (
 
 _NOT_FOUND = {TARGET_NOT_FOUND, MIRROR_NOT_RUNNING, MIRROR_NOT_CONNECTED}
 _AMBIGUOUS = {TARGET_AMBIGUOUS, WINDOW_AMBIGUOUS}
-_UNKNOWN = {DELIVERY_UNKNOWN, EFFECT_UNVERIFIED}
+_UNKNOWN = {DELIVERY_UNKNOWN, EFFECT_UNVERIFIED, ACTIVITY_UNKNOWN}
 
 
 def exit_code(result: dict[str, Any]) -> int:

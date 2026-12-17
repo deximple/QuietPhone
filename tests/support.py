@@ -33,6 +33,9 @@ class FakePlatform:
         self.held = False
         self.process_epoch = 1.0
         self.mirror_generation = 1
+        self.hit_testing = True
+        self.pointer_window: int | None = 99
+        self.on_screen: bool | None = True
         self._record: dict[str, object] | None = None
 
     def process_running(self) -> bool:
@@ -138,6 +141,15 @@ class FakePlatform:
 
     def sleep(self, seconds: float) -> None:
         self.now += seconds
+
+    def hit_testing_available(self) -> bool:
+        return self.hit_testing
+
+    def pointer_window_id(self) -> int | None:
+        return self.pointer_window
+
+    def mirror_on_screen(self, window: Window) -> bool | None:
+        return self.on_screen
 
     def doctor_readers(self) -> dict[str, Callable[[], Any]]:
         return {

@@ -45,7 +45,11 @@ quietphone wait --text "Done" --timeout 10 --json
 
 ```bash
 quietphone tap --text "Settings" --json
+quietphone tap --text "Settings" --mode strict --json
+quietphone tap --text "Settings" --mode parallel --json
 ```
+
+The default mode is strict. `--mode parallel` is experimental and is not hardware-verified. Do not switch the default yourself.
 
 There is no coordinate tap. The label is read again immediately before the post. A moved or ambiguous label returns `TARGET_CHANGED`. `delivery: submitted` with `effect: unverified` means one pair was handed to the window and the phone has not been checked yet. `delivery: unknown` must not be repeated. Run `verify` or `wait`. `retry_safe: false` is not evidence that the tap succeeded. Do not send the tap again until the screen shows the expected change.
 
@@ -53,7 +57,11 @@ A synthetic-page check is stricter than `tap`. The marker, the exact `QP-RUN-` i
 
 ## Focus
 
-`focus.sampling_is_not_a_guarantee` is always true. Stop when `foreground_preserved`, `keyboard_preserved`, or `pointer_unchanged_at_samples` is false, or when the code is `HUMAN_ACTIVE`, `FOCUS_CHANGED`, or `POINTER_CHANGED`. The user being active outranks the task.
+`focus.sampling_is_not_a_guarantee` is always true. In strict mode, stop when `foreground_preserved`, `keyboard_preserved`, or `pointer_unchanged_at_samples` is false, or when the code is `HUMAN_ACTIVE`, `FOCUS_CHANGED`, or `POINTER_CHANGED`.
+
+In parallel mode, other Mac apps may stay in use. Stop when `conflict_detected`, `mirror_received_system_focus`, or `attribution_unknown` is true, or when the code is `FOCUS_CHANGED`, `HUMAN_ACTIVE`, or `ACTIVITY_UNKNOWN`. `foreground_changed` and `pointer_changed` are reports. They are not, by themselves, a reason to stop.
+
+`automation_requested_activation` and `automation_requested_pointer_movement` stay false. Do not pass a mode the tool rejected.
 
 ## Do not
 

@@ -12,7 +12,7 @@ Do not run this during ordinary tests, install, or import.
 
 ## Allowed actions
 
-One unique harmless label. Then `verify` or `wait`. If the person types or moves the pointer, stop. Do not repeat a tap whose delivery is unknown.
+One unique harmless label. Then `verify` or `wait`. The checked-in hardware test uses strict mode. In that mode, typing or moving the pointer still cancels the tap. `--mode parallel` is not part of this test. Do not repeat a tap whose delivery is unknown.
 
 ## Record
 
@@ -41,9 +41,11 @@ The hardware check does not call `session confirm`. A normal `tap` is unchanged.
 
 ## Success
 
-A pass requires that untouched reading, then the same marker and run id with `Settings` gone, `English Passed` visible, and `taps 1`. The program's submission count must be 1. Focus and pointer samples must be preserved. `retry_safe: false` is not a pass. `taps 0`, `taps 2`, `taps 10`, a missing counter, or a success label that was already there is not a pass. Unknown delivery or an unreadable counter is `unverified`. The observation may be repeated a few times while the page updates. The tap is not repeated.
+A pass requires `tap.ok`, `delivery: submitted`, `verify.ok`, `effect: verified`, the untouched reading, and the same marker and run id with `Settings` gone, one confident `English Passed`, and `taps 1`. The program's submission count must be 1. Exactly one valid `QP-RUN-` id may be on the reading. A second valid id, a low-confidence extra id, or two success labels is not a pass.
 
-The final OCR and the mouse-down are still two steps. A change in that gap can make delivery unknown. That result is not replayed.
+The verdict fails when the mirror received focus, attribution is unknown, or the tool reports that it asked to activate a window or move the pointer. Those automation flags stay false. A pointer change by itself is not the definition of success. `retry_safe: false` is not a pass. `taps 0`, `taps 2`, `taps 10`, a missing counter, or a success label that was already there is not a pass. Unknown delivery or an unreadable counter is `unverified`. The observation may be repeated a few times while the page updates. The tap is not repeated.
+
+After the last OCR, the window, session, and activity rule are checked with no extra sleep. The mouse-down is still a later step. A change in that gap can make delivery unknown. That result is not replayed. Parallel mode is not hardware-verified.
 
 ## Current suite
 
