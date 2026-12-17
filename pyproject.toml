@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "quietphone"
+version = "0.1.0"
+description = "Background iPhone Mirroring control for local AI agents. The Mac stays in the foreground."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Industrial Movement" }]
+keywords = [
+    "iphone",
+    "iphone-mirroring",
+    "macos",
+    "automation",
+    "ai-agents",
+    "accessibility",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: MacOS X",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "pyobjc-framework-ApplicationServices>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-Cocoa>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-Quartz>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-Vision>=11; sys_platform == 'darwin'",
+]
+
+[project.urls]
+Homepage = "https://github.com/deximple/quietphone"
+Repository = "https://github.com/deximple/quietphone"
+Changelog = "https://github.com/deximple/quietphone/blob/main/CHANGELOG.md"
+
+[project.scripts]
+quietphone = "quietphone.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-cov>=6.0", "ruff>=0.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/quietphone"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-m 'not hardware' --cov=quietphone --cov-report=term-missing --cov-fail-under=80"
+markers = [
+    "hardware: opt-in tests that require a manually connected iPhone",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["quietphone"]
+omit = ["src/quietphone/backends/live_mac.py"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501", "UP047"]

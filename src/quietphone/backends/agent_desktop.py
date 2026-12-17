@@ -1,0 +1,80 @@
+"""Headless agent-desktop commands. Tracing, screenshots, and headed delivery are absent."""
+
+import json
+from collections.abc import Callable, Mapping, Sequence
+
+ALLOWED_APP_NAMES = frozenset({"iPhone Mirroring", "iPhone 미러링"})
+
+
+def sanitized_env(base: Mapping[str, str]) -> dict[str, str]:
+    return {key: value for key, value in base.items() if not key.startswith("AGENT_DESKTOP_")}
+
+
+def session_start(binary: str) -> list[str]:
+    return [binary, "session", "start", "--name", "quietphone-observe", "--no-trace"]
+
+
+def session_end(binary: str, session_id: str) -> list[str]:
+    return [binary, "session", "end", "--session", session_id]
+
+
+def snapshot(binary: str, session_id: str, window_id: int) -> list[str]:
+    return [
+        binary,
+        "--session",
+        session_id,
+        "snapshot",
+        "--window-id",
+        f"w-{window_id}",
+        "--interactive-only",
+        "--compact",
+    ]
+
+
+def interpret(payload: Mapping[str, object], window_id: int) -> str:
+    """Return confirmed, or rejected. Missing fields are rejected."""
+    if payload.get("ok") is not True:
+        return "rejected"
+    data = payload.get("data")
+    if not isinstance(data, Mapping):
+        return "rejected"
+    app = data.get("app")
+    window = data.get("window")
+    if app not in ALLOWED_APP_NAMES or not isinstance(window, Mapping):
+        return "rejected"
+    if window.get("id") != f"w-{window_id}":
+        return "rejected"
+    ref_count = data.get("ref_count")
+    if ref_count != 0:
+        return "rejected"
+    return "confirmed"
+
+
+Runner = Callable[[Sequence[str], Mapping[str, str]], tuple[int, str]]
+
+
+def confirm(binary: str, window_id: int, run: Runner, env: Mapping[str, str]) -> str:
+    clean = sanitized_env(env)
+    code, out = run(session_start(binary), clean)
+    if code != 0:
+        return "rejected"
+    try:
+        started = json.loads(out)
+    except json.JSONDecodeError:
+        return "rejected"
+    session_id = (started.get("data") or {}).get("session_id") if isinstance(started, dict) else None
+    if not isinstance(session_id, str) or not session_id:
+        return "rejected"
+    try:
+        code, out = run(snapshot(binary, session_id, window_id), clean)
+        if code != 0:
+            return "rejected"
+        try:
+            payload = json.loads(out)
+        except json.JSONDecodeError:
+            return "rejected"
+        if not isinstance(payload, dict):
+            return "rejected"
+        return interpret(payload, window_id)
+    finally:
+        run(session_end(binary, session_id), clean)

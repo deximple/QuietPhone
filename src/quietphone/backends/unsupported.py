@@ -1,0 +1,61 @@
+"""Host that cannot drive iPhone Mirroring. Observation of this fact still works."""
+
+import platform
+from collections.abc import Callable
+from typing import Any
+
+from quietphone.models import FocusSample, OcrToken, Permissions, Window
+
+
+class UnsupportedPlatform:
+    supported = False
+
+    def process_running(self) -> bool:
+        return False
+
+    def list_windows(self) -> list[Window]:
+        return []
+
+    def permissions(self) -> Permissions:
+        return Permissions(False, False, False)
+
+    def idle_seconds(self) -> float:
+        return 0.0
+
+    def sample_focus(self) -> FocusSample:
+        return FocusSample(0, 0, 0, 0)
+
+    def recognize(self, window: Window) -> list[OcrToken]:
+        return []
+
+    def confirm_window(self, window: Window) -> str:
+        return "unavailable"
+
+    def submit_tap(self, window: Window, local_x: int, local_y: int) -> None:
+        return None
+
+    def try_lock(self) -> bool:
+        return True
+
+    def release_lock(self) -> None:
+        return None
+
+    def monotonic(self) -> float:
+        return 0.0
+
+    def sleep(self, seconds: float) -> None:
+        return None
+
+    def doctor_readers(self) -> dict[str, Callable[[], Any]]:
+        return {
+            "macos": lambda: platform.mac_ver()[0],
+            "arch": platform.machine,
+            "python": platform.python_version,
+            "pyobjc_importable": lambda: False,
+            "agent_desktop": lambda: False,
+            "screen_capture": lambda: False,
+            "post_event": lambda: False,
+            "accessibility": lambda: False,
+            "skylight_library_present": lambda: False,
+            "mirror_process_running": lambda: False,
+        }

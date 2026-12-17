@@ -1,0 +1,75 @@
+QuietPhone
+Copyright (c) 2026 Industrial Movement
+
+This product includes an independent reimplementation of a window-local
+SkyLight event-record layout. The layout was described in MIT-licensed
+code from the projects below. QuietPhone does not copy their control flow,
+does not call _SLPSSetFrontProcessWithOptions, and does not include their
+keyboard, scroll, clipboard, or cloud paths.
+
+phone-harness
+https://github.com/phone-harness/phone-harness
+Revision reviewed locally: 8f1e0ffb6adbceab5c869fb0e8922cbfbf7319a0
+Copyright (c) 2026 shawn pana
+That project attributes the event-record flag byte to yabai
+(https://github.com/koekeishiya/yabai). QuietPhone does not vendor yabai.
+
+iphone-mirror-mcp
+https://github.com/Vist233/iphone-mirror-mcp
+Revision reviewed locally: babe7048e63142437e3ac06438af3b755654e0c2
+Copyright (c) 2026 iPhone Mirror MCP contributors
+
+agent-desktop is an optional external CLI, not bundled.
+https://github.com/vercel-labs/agent-desktop
+Apache License 2.0. QuietPhone does not copy its source.
+
+The MIT license text follows for the two projects whose event-record
+layout informed this repository.
+
+---
+
+MIT License
+
+Copyright (c) 2026 shawn pana
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+MIT License
+
+Copyright (c) 2026 iPhone Mirror MCP contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,0 +1,25 @@
+"""Fixed product limits. These are policy, not tuning knobs."""
+
+BUNDLE_ID = "com.apple.ScreenContinuity"
+MIRROR_APP_NAMES = frozenset({"iPhone Mirroring", "iPhone 미러링"})
+GENERIC_TITLES = frozenset({"", "iphone", "iphone mirroring", "iphone 미러링"})
+
+MIN_CONFIDENCE = 0.5
+MIN_QUERY_LENGTH = 2
+SAFE_MARGIN_X = 8
+SAFE_TOP = 36
+SAFE_BOTTOM = 8
+MIN_PORTRAIT_HEIGHT = 400
+PORTRAIT_RATIO = 1.3
+MIN_PORTRAIT_WIDTH = 80
+
+IDLE_SECONDS = 1.5
+FOCUS_TEST_SAMPLES = 20
+MAX_FOCUS_SAMPLES = 200
+WAIT_POLL_SECONDS = 0.2
+MAX_WAIT_SECONDS = 30
+SKILL_MARKER = "quietphone-skill-marker: v0.1.0"
+
+EVENT_RECORD_LENGTH = 0xF8
+MOUSE_DOWN = 1
+MOUSE_UP = 2

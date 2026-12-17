@@ -1,0 +1,47 @@
+"""Immutable values shared by policy and backends."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Window:
+    pid: int
+    window_id: int
+    title: str
+    x: float
+    y: float
+    width: float
+    height: float
+    layer: int = 0
+    bundle_id: str = "com.apple.ScreenContinuity"
+
+
+@dataclass(frozen=True)
+class OcrToken:
+    text: str
+    confidence: float
+    x: float
+    y: float
+
+
+@dataclass(frozen=True)
+class FocusSample:
+    front_pid: int
+    keyboard_pid: int
+    pointer_x: int
+    pointer_y: int
+
+
+@dataclass(frozen=True)
+class Permissions:
+    accessibility: bool
+    screen_capture: bool
+    post_event: bool
+
+    @property
+    def capture_ready(self) -> bool:
+        return self.screen_capture
+
+    @property
+    def input_ready(self) -> bool:
+        return self.screen_capture and self.post_event

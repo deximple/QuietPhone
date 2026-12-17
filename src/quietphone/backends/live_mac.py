@@ -1,0 +1,217 @@
+"""Live macOS adapters. Unit tests do not call these functions."""
+
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from quietphone.backends.locking import FileLock
+from quietphone.backends.macos import MacPlatform, MacServices
+from quietphone.backends.windows import window_from_record
+from quietphone.capture import process_private_capture
+from quietphone.config import BUNDLE_ID
+from quietphone.errors import NotDeliveredError
+from quietphone.models import FocusSample, OcrToken, Permissions, Window
+
+
+def live_platform() -> MacPlatform:
+    if sys.platform != "darwin":
+        raise NotDeliveredError("UNSUPPORTED_OS", "macOS is required")
+    return MacPlatform(_live_services())
+
+
+def _live_services() -> MacServices:
+    import time
+
+    def process_running() -> bool:
+        apps = _appkit().NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE_ID)
+        return bool(apps)
+
+    def list_windows() -> list[Window]:
+        quartz = _quartz()
+        apps = _appkit().NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE_ID)
+        pid = int(apps[0].processIdentifier()) if apps else -1
+        raw = quartz.CGWindowListCopyWindowInfo(quartz.kCGWindowListOptionAll, 0) or []
+        windows: list[Window] = []
+        for item in raw:
+            if int(item.get("kCGWindowOwnerPID", -1)) != pid:
+                continue
+            bounds = item.get("kCGWindowBounds") or {}
+            parsed = window_from_record(
+                {
+                    "pid": pid,
+                    "window_id": item.get("kCGWindowNumber"),
+                    "title": item.get("kCGWindowName") or "",
+                    "layer": item.get("kCGWindowLayer") or 0,
+                    "bundle_id": BUNDLE_ID,
+                    "bounds": {
+                        "x": bounds.get("X", 0),
+                        "y": bounds.get("Y", 0),
+                        "width": bounds.get("Width", 0),
+                        "height": bounds.get("Height", 0),
+                    },
+                }
+            )
+            if parsed is not None:
+                windows.append(parsed)
+        return windows
+
+    def permissions() -> Permissions:
+        quartz = _quartz()
+        trusted = False
+        try:
+            services = __import__("ApplicationServices")
+            trusted = bool(services.AXIsProcessTrusted())
+        except Exception:
+            trusted = False
+        return Permissions(
+            accessibility=trusted,
+            screen_capture=bool(quartz.CGPreflightScreenCaptureAccess()),
+            post_event=bool(quartz.CGPreflightPostEventAccess()),
+        )
+
+    def idle_seconds() -> float:
+        quartz = _quartz()
+        return float(
+            quartz.CGEventSourceSecondsSinceLastEventType(
+                quartz.kCGEventSourceStateCombinedSessionState,
+                quartz.kCGAnyInputEventType,
+            )
+        )
+
+    def sample_focus() -> FocusSample:
+        from quietphone.backends.skylight import read_focus_pids
+
+        pids = read_focus_pids()
+        front_pid, keyboard_pid = pids if pids is not None else (0, 0)
+        point = _quartz().CGEventGetLocation(_quartz().CGEventCreate(None))
+        return FocusSample(front_pid, keyboard_pid, int(point.x), int(point.y))
+
+    def recognize(window: Window) -> list[OcrToken]:
+        def writer(path: Path) -> None:
+            subprocess.run(
+                ["/usr/sbin/screencapture", "-l", str(window.window_id), "-x", "-o", "-t", "png", str(path)],
+                check=True,
+                timeout=10,
+                capture_output=True,
+            )
+
+        def reader(path: Path) -> list[OcrToken]:
+            return _read_vision(path, window.width, window.height)
+
+        return process_private_capture(writer, reader)
+
+    def confirm_window(window: Window) -> str:
+        binary = shutil.which("agent-desktop")
+        if not binary:
+            return "unavailable"
+        from quietphone.backends.agent_desktop import confirm
+
+        def run(args: list[str], env: dict[str, str]) -> tuple[int, str]:
+            completed = subprocess.run(
+                list(args), capture_output=True, text=True, timeout=8, env=dict(env), check=False
+            )
+            return completed.returncode, completed.stdout
+
+        return confirm(binary, window.window_id, run, dict(**__import__("os").environ))
+
+    def doctor_readers() -> dict[str, Callable[[], Any]]:
+        import platform
+
+        return {
+            "macos": lambda: platform.mac_ver()[0],
+            "arch": platform.machine,
+            "python": platform.python_version,
+            "pyobjc_importable": _pyobjc_importable,
+            "agent_desktop": lambda: bool(shutil.which("agent-desktop")),
+            "screen_capture": lambda: permissions().screen_capture,
+            "post_event": lambda: permissions().post_event,
+            "accessibility": lambda: permissions().accessibility,
+            "skylight_library_present": _skylight_present,
+            "mirror_process_running": process_running,
+        }
+
+    from quietphone.backends.skylight import load_poster
+
+    lock_path = Path.home() / "Library" / "Application Support" / "QuietPhone" / "device.lock"
+    return MacServices(
+        process_running=process_running,
+        list_windows=list_windows,
+        permissions=permissions,
+        idle_seconds=idle_seconds,
+        sample_focus=sample_focus,
+        recognize=recognize,
+        confirm_window=confirm_window,
+        open_poster=load_poster,
+        lock=FileLock(lock_path),
+        monotonic=time.monotonic,
+        sleep=time.sleep,
+        doctor_readers=doctor_readers,
+    )
+
+
+def _appkit() -> Any:
+    import AppKit
+
+    return AppKit
+
+
+def _quartz() -> Any:
+    import Quartz
+
+    return Quartz
+
+
+def _pyobjc_importable() -> bool:
+    try:
+        import Quartz  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
+def _skylight_present() -> bool:
+    """The framework binary may live in the dyld cache, so a broken symlink is not absence."""
+    import ctypes
+
+    try:
+        library = ctypes.CDLL("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight")
+    except OSError:
+        return False
+    return hasattr(library, "SLPSPostEventRecordTo")
+
+
+def _read_vision(path: Path, width: float, height: float) -> list[OcrToken]:
+    import Vision
+    from Foundation import NSURL
+
+    request = Vision.VNRecognizeTextRequest.alloc().init()
+    request.setRecognitionLanguages_(["ko-KR", "en-US"])
+    request.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate)
+    handler = Vision.VNImageRequestHandler.alloc().initWithURL_options_(
+        NSURL.fileURLWithPath_(str(path)), None
+    )
+    ok, _error = handler.performRequests_error_([request], None)
+    if not ok:
+        return []
+    rows: list[tuple[str, float, float, float, float, float]] = []
+    for observation in request.results() or []:
+        top = observation.topCandidates_(1)
+        if not top:
+            continue
+        box = observation.boundingBox()
+        rows.append(
+            (
+                str(top[0].string()),
+                float(top[0].confidence()),
+                float(box.origin.x),
+                float(box.origin.y),
+                float(box.size.width),
+                float(box.size.height),
+            )
+        )
+    from quietphone.backends.vision_tokens import tokens_from_normalized
+
+    return tokens_from_normalized(rows, width, height)
