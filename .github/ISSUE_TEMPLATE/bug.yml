@@ -1,0 +1,14 @@
+name: Bug
+description: A refusal, crash, or wrong target. Do not attach phone screenshots.
+body:
+  - type: textarea
+    attributes:
+      label: Command and JSON code
+      description: Paste the command and the code field. Remove window titles and screen text.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: macOS version
+    validations:
+      required: true

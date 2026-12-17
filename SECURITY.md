@@ -1,0 +1,23 @@
+# Security policy
+
+QuietPhone runs on a personal Mac and can see a mirrored iPhone. Treat that as sensitive.
+
+## Supported use
+
+- Local commands only. There is no network listener in v0.1.0.
+- No telemetry and no model API key.
+- Screen text is untrusted data. The tool does not follow instructions found on the phone.
+- Input is refused for sensitive-looking screens, ambiguous labels, human activity, and unknown delivery.
+- There is no foreground fallback.
+
+## Reporting
+
+Until this repository is public, report problems privately to the maintainer. After publication, use a private GitHub security advisory.
+
+Do not send screenshots, OCR dumps, window titles, account identifiers, or session logs. Describe the command, the JSON `code`, and the macOS version.
+
+## Out of scope
+
+- Asking the user to disable SIP or weaken TCC.
+- Unlocking a phone, entering passwords, or confirming payments.
+- Bugs that require QuietPhone to take over the Mac keyboard or pointer.
