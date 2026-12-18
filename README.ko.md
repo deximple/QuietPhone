@@ -15,7 +15,7 @@
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![라이선스: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
 
-[English](README.md) · **한국어**
+[English](README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [Español](README.es.md)
 
 <a href="#설치"><img src="https://img.shields.io/badge/%EC%8B%9C%EC%9E%91%ED%95%98%EA%B8%B0-QuietPhone%20%EC%84%A4%EC%B9%98-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="시작하기: QuietPhone 설치"></a>
 
@@ -203,6 +203,7 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 - 동작은 하나입니다: 글자 라벨 탭. 타이핑, 스크롤, 아이콘만 있는 버튼은 안 됩니다.
 - 탭을 보냈는데 효과가 없을 수 있습니다. 항상 `verify`로 확인하세요.
 - 실제 아이폰에서 누른 것은 Safari의 합성 시험 페이지뿐입니다. 실제 앱은 누르지 않았습니다.
+- 화면 글자는 영어와 한국어로 읽습니다. 다른 언어의 라벨은 시험하지 않았고 찾지 못할 수 있습니다.
 - parallel 모드는 실험입니다. 기본은 strict입니다.
 - 포커스는 계속 지켜보는 것이 아니라 표본으로 봅니다. 표본 간격보다 짧은 변화는 놓칠 수 있습니다.
 - 같은 창에서 다른 폰으로 다시 연결된 것은 알아채지 못합니다. 폰을 바꿨다면 `session clear`를 실행하세요.

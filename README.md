@@ -15,7 +15,7 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
 
-**English** · [한국어](README.ko.md)
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [Español](README.es.md)
 
 <a href="#install"><img src="https://img.shields.io/badge/Get%20started-Install%20QuietPhone-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Get started: install QuietPhone"></a>
 
@@ -203,6 +203,7 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 - One gesture: a tap on a text label. No typing, scrolling, or icon-only buttons.
 - A tap can be submitted and have no effect. Always `verify`.
 - Only synthetic test pages in Safari have been tapped on a real phone. Real apps have not.
+- Screen text is read as English and Korean. Labels in other languages have not been tried and may not be found.
 - Parallel mode is experimental. Strict is the default.
 - Focus is sampled, not watched continuously. A change shorter than the gap between samples can be missed.
 - A different phone that reconnects in the same window is not detected. Run `session clear` after changing phones.

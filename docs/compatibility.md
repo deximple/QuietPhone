@@ -7,7 +7,8 @@
 | Python | 3.12.13 via uv | 3.13, 3.14 as the project runtime |
 | PyObjC | 13.1 | Other major versions |
 | agent-desktop | 1.0.2 help text checked | Future CLIs with different snapshot JSON |
-| iPhone | One strict tap verified. Model and iOS version not recorded | Every other model and iOS version |
+| iPhone | Seventeen taps on synthetic Safari pages, strict and parallel. Model and iOS version not recorded | Real apps, and every other model and iOS version |
+| Screen text | Read by Vision as English and Korean | Labels in any other language |
 
 iPhone Mirroring is an Apple feature with its own regional and account limits. QuietPhone does not restate those as its own support matrix.
 
