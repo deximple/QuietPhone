@@ -1,0 +1,47 @@
+{
+  "conflict": {
+    "case": "E4-conflict",
+    "input_sent": 0,
+    "pointer_on_mirror_before": true,
+    "mirror_had_focus": false,
+    "find_parallel": {
+      "ok": false,
+      "code": "HUMAN_ACTIVE",
+      "delivery": "refused",
+      "exit": 3
+    },
+    "verify_parallel": {
+      "ok": false,
+      "code": "HUMAN_ACTIVE",
+      "delivery": "refused",
+      "exit": 3
+    },
+    "tap_precheck_parallel": {
+      "code": "HUMAN_ACTIVE",
+      "delivery": "refused"
+    },
+    "tap_precheck_strict_pointer": {
+      "code": "HUMAN_ACTIVE",
+      "delivery": "refused"
+    },
+    "pointer_on_mirror_after": true
+  },
+  "after": {
+    "case": "E5-recovery-read",
+    "input_sent": 0,
+    "pointer_left": true,
+    "find_parallel": {
+      "ok": true,
+      "code": null,
+      "delivery": "not_attempted",
+      "exit": 0
+    },
+    "verify_parallel": {
+      "ok": true,
+      "code": null,
+      "delivery": "not_attempted",
+      "exit": 0
+    }
+  },
+  "tap_sequence": "no input sent"
+}

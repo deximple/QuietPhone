@@ -1,0 +1,70 @@
+{
+  "case": "E1-strict",
+  "run_id": "QP-RUN-6CE55737",
+  "quietphone_record": {
+    "code": null,
+    "commit": "b88856b-dirty",
+    "conflict": {
+      "attribution_unknown": null,
+      "automation_requested_activation": null,
+      "automation_requested_pointer_movement": null,
+      "conflict_detected": null,
+      "foreground_changed": null,
+      "human_activity_observed": null,
+      "input_target_verified": null,
+      "mirror_interaction_detected": null,
+      "mirror_received_system_focus": false,
+      "pointer_changed": null
+    },
+    "delivery": "submitted",
+    "device_model": "UNKNOWN",
+    "effect": "verified",
+    "ios": "UNKNOWN",
+    "macos": "27.2.1",
+    "mode": "strict",
+    "ocr_ms": [
+      594,
+      259,
+      222,
+      226
+    ],
+    "started_at": "2026-12-18T04:58:46+0900",
+    "submitted": 1,
+    "tap_code": null,
+    "target": null,
+    "total_ms": 4052,
+    "verdict": {
+      "ok": true,
+      "state": "passed"
+    }
+  },
+  "independent_observer": {
+    "seconds": 5.99,
+    "samples": 904,
+    "gap_ms_p50": 5.8,
+    "gap_ms_max": 42.0,
+    "mirror_front_samples": 0,
+    "mirror_keyboard_samples": 0,
+    "distinct_front": 1,
+    "distinct_keyboard": 1,
+    "distinct_pointer_positions": 1,
+    "pointer_on_mirror_samples": 0,
+    "idle_resets_at": []
+  },
+  "screen_after_seen_by_qa": {
+    "taps": 1,
+    "label": "English Passed"
+  },
+  "attempts": 1,
+  "refusals_before_input": 0,
+  "duplicate_input": false,
+  "sample_size": 1,
+  "setup": "The page was opened with Claude desktop control. The single test tap was sent by QuietPhone only.",
+  "not_observed": [
+    "iOS version",
+    "phone model as reported by the device",
+    "behaviour while the person uses the Mac",
+    "gaps between observer samples (largest 42 ms)"
+  ],
+  "tap_sequence": "before the prepare step"
+}

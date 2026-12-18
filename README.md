@@ -1,103 +1,201 @@
+<div align="center">
+
+<img src="docs/images/icon.svg" width="112" height="112" alt="">
+
 # QuietPhone
 
-Your Mac stays yours. Your agent gets an iPhone.
+**Your Mac stays yours. Your agent gets an iPhone.**
 
-QuietPhone lets a local AI agent read and tap a manually connected iPhone Mirroring window without activating that window, moving the pointer, or taking over the keyboard. If an action cannot be done that way, QuietPhone refuses it.
+A command-line tool that lets a local AI agent read and tap an iPhone through iPhone Mirroring,
+while you keep typing in another app. If it cannot do that without disturbing you, it refuses.
 
-```text
-Editor stays in front                 iPhone Mirroring stays back
-user keeps typing                     strict mode waits until the Mac is idle
-                                      parallel mode is experimental
-user points at the phone window       both modes stop and do not tap
-```
+[![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
+![Status: alpha](https://img.shields.io/badge/status-alpha-111?style=flat-square)
+![macOS 27 tested](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
 
-This drawing describes the intended behavior. It is not a recording. The default mode is strict. Parallel mode has not been hardware-verified.
+**English** · [한국어](README.ko.md)
 
-## The problem
+<br>
 
-Desktop agents that drive iPhone Mirroring often activate its window, steal focus, and move the pointer. That interrupts the person using the Mac. QuietPhone is a small command-line tool for the case where the person and the agent share one Mac.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
+  <img src="docs/images/run-light.svg" width="760" alt="One recorded run of 5.29 seconds: the person's app stayed in front for all 742 samples, the pointer moved in 75 of them, the mirror took focus in 0 samples, and one tap changed the phone from taps 0 to taps 1">
+</picture>
 
-## Quick start
+<sub>This is a measurement, not a mock-up. It is drawn from one recorded run on a real iPhone. One run is not a success rate.</sub>
 
-The verified install is a local checkout with [uv](https://docs.astral.sh/uv/) and Python 3.12. `pipx` and Homebrew installs are not implemented.
+</div>
+
+---
+
+**Contents** —
+[What it does](#what-it-does) ·
+[How a tap goes](#how-a-tap-goes) ·
+[Install](#install) ·
+[Get started](#get-started) ·
+[Commands](#commands) ·
+[Two modes](#two-modes) ·
+[When it says no](#when-it-says-no) ·
+[Checked on a real iPhone](#checked-on-a-real-iphone) ·
+[Privacy](#privacy-and-safety) ·
+[Agents](#use-it-from-an-agent) ·
+[Limitations](#limitations) ·
+[Uninstall](#uninstall) ·
+[Credits](#credits)
+
+## What it does
+
+| | |
+|---|---|
+| **Taps in the background** | Sends one positioned press to the mirror window by its window id. It does not bring the window forward, move your pointer, type on your keyboard, or use your clipboard. |
+| **Yields to you** | If the mirror has the foreground or the keyboard, or your pointer is on the phone window, it stops and sends nothing. |
+| **Presses only what you named** | `tap --text "Allow"` needs a label that is exactly "Allow". It will not press "Don't Allow". Two matches are refused, not guessed. |
+| **Says what it knows** | A tap is `submitted`, not "done". Whether the phone changed is a separate `verify`. Unknown delivery is reported as unknown and never sent twice. |
+| **Stays on your Mac** | On-device OCR. No cloud, no telemetry, no model API key. Captures are deleted before the command returns. |
+
+## How a tap goes
+
+1. **Look** — `quietphone find "Settings"` captures only the mirror window and returns the labels that match. Nothing else on the screen is returned.
+2. **Check** — before any input it confirms one mirror window, your approval of that window, a harmless screen, and that you are not using the phone.
+3. **Tap** — it tells the mirror app it is active, presses once, and tells it it is inactive again. Your front app and keyboard do not change, and that is checked before, during, and after.
+4. **Verify** — `quietphone verify --text "General"` reads the screen again and tells you whether the change is there.
+
+You approve the window first with `session confirm`. The approval lasts 15 minutes and ends if the window moves or the mirror restarts.
+
+## Install
+
+**Requirements:** a Mac that runs iPhone Mirroring, [uv](https://docs.astral.sh/uv/), and Python 3.12. Developed and tested on macOS 27 on Apple silicon.
 
 ```bash
+git clone https://github.com/deximple/QuietPhone.git
+cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
+npm install -g agent-desktop
 uv run quietphone doctor
-uv run quietphone capabilities
 ```
 
-The interpreter must live under `.uv-python/` in this checkout, not under `/tmp`. Details are in `docs/installation.md`.
+- [agent-desktop](https://github.com/vercel-labs/agent-desktop) is a separate program that confirms the window. A tap needs it. Reading does not.
+- macOS asks for **Screen Recording** and **Accessibility**. They belong to the app that runs the command, such as your terminal or agent app, not to Python. See [docs/permissions.md](docs/permissions.md).
+- `pipx` and Homebrew installs do not exist yet.
 
-Open iPhone Mirroring yourself and connect the phone. QuietPhone will not launch it.
+## Get started
+
+Open iPhone Mirroring yourself and connect the phone. QuietPhone will not launch it, reconnect it, or unlock it.
 
 ```bash
-uv run quietphone status
-uv run quietphone session confirm
-uv run quietphone find "Settings"
-uv run quietphone tap --text "Settings"
-uv run quietphone tap --text "Settings" --mode parallel
-uv run quietphone verify --text "General"
+uv run quietphone status                      # is there exactly one mirror window?
+uv run quietphone session confirm             # approve that window for 15 minutes
+uv run quietphone find "Settings"             # read
+uv run quietphone tap --text "Settings"       # tap, strict mode
+uv run quietphone verify --text "General"     # did the phone change?
 ```
 
-`--mode` is `strict` or `parallel`. Omitting it selects strict.
+Add `--json` to any command for a stable result object. Add `--mode parallel` to keep working in other apps while it runs.
 
-`session confirm` records the current window id for this session. It does not read a phone model from the window title. `tap` also requires agent-desktop to confirm that same window. If either check is missing, the tap is refused.
+## Commands
 
-Add `--json` for a stable result object. `tap` can return `delivery: submitted` with `effect: unverified`. Submission is not proof the phone changed. A change seen while the click is in flight returns `delivery: unknown` and is not sent again.
+| Command | What it does | Sends input |
+|---|---|---|
+| `doctor` | Checks the Mac: permissions, helper programs, the pointer hit test | No |
+| `status` · `inspect` | Finds the mirror window. Never prints screen text | No |
+| `session confirm` · `status` · `clear` | Approves, checks, or drops the target window | No |
+| `find TEXT` | Lists labels that contain the text | No |
+| `verify --text TEXT` | Says whether one label is on screen | No |
+| `wait --text TEXT` | Waits up to 30 seconds for a label | No |
+| `tap --text TEXT` | Presses the one label that is exactly this text | **Yes, once** |
+| `focus-test` | Samples focus and the pointer | No |
+| `skill install` | Copies the agent skill. A dry run unless you pass `--apply --dest` | No |
 
-## Agent integration
+Typing, scrolling, swiping, dragging, key presses, screenshots, launching the mirror, unlocking, and the clipboard return `UNSUPPORTED_ACTION`. They are not faked and there is no foreground fallback.
 
-The tool is the integration. Grok, Claude Code, Codex, Cursor, and other agents can run the same commands. A portable skill lives at `skills/quietphone/SKILL.md`.
+## Two modes
+
+| | `strict` (default) | `parallel` (experimental) |
+|---|---|---|
+| You are typing or moving the pointer in another app | Refuses | Continues |
+| Your pointer is on the phone window | Refuses | Refuses |
+| The mirror has the foreground or the keyboard | Refuses | Refuses |
+| It cannot tell which window is under the pointer | Refuses | Refuses |
+| While it reads the screen | Uses the system idle time | Samples focus and the pointer about every 40 ms |
+
+A conflict seen once during a command stays for that command. Samples have gaps, so every result carries `sampling_is_not_a_guarantee: true`.
+
+## When it says no
+
+A refusal always has a `code`. Nothing is sent unless the table says otherwise.
+
+| Code | Why | What to do |
+|---|---|---|
+| `HUMAN_ACTIVE` | You are using the Mac (strict), or your pointer is on the phone window | Move the pointer to another app, or pause |
+| `FOCUS_CHANGED` · `POINTER_CHANGED` | Focus or the pointer changed during the checks | Look again. If `delivery` is `submitted`, check the phone first |
+| `ACTIVITY_UNKNOWN` | It could not tell which window is under the pointer | Run `doctor` |
+| `TARGET_NOT_FOUND` | No confident label is exactly that text | Copy the label from `find` |
+| `TARGET_AMBIGUOUS` | The label appears more than once | Go to a screen where it appears once |
+| `TARGET_CHANGED` | The screen changed between two readings | Look again |
+| `SENSITIVE_SCREEN` | The screen mentions a password, PIN, passkey, payment, or a similar word | Leave that screen yourself |
+| `MIRROR_NOT_CONNECTED` · `MIRROR_NOT_RUNNING` | The mirror is paused, interrupted, or closed | Reconnect it yourself |
+| `DEVICE_IDENTITY_UNVERIFIED` | No current approval for this window | `session confirm` |
+| `DELIVERY_UNKNOWN` | A press may have landed. **This is the one case where input may have been sent** | `verify` before anything else. Do not tap again |
+| `HOST_FAILURE` | A macOS call or agent-desktop failed | Run `doctor` |
+
+Exit codes: `0` done, `2` usage, `3` refused, `4` not found or no mirror, `5` ambiguous, `6` delivery or effect unknown.
+
+## Checked on a real iPhone
+
+On 2026-12-18, on macOS 27.2.1, against a synthetic page with a tap counter. The records are in [docs/evidence](docs/evidence/2026-12-18).
+
+| Check | Result |
+|---|---|
+| Parallel tap while a person worked in another app | Phone went from `taps 0` to `taps 1`. The figure above is this run |
+| Two taps in a row while a person worked | Both changed the phone, `taps 0` to `1` to `2`. The pointer moved through 317 positions meanwhile |
+| A person's pointer on the phone window | `find`, `verify`, and the tap pre-checks all refused with `HUMAN_ACTIVE`. Reading worked again when it left |
+| Mirror took the foreground or the keyboard | 0 of 9,044 independent samples across nine runs |
+| Duplicate taps | None. The counter never skipped |
+| With the current tap sequence | 5 of 5 taps changed the phone |
+| **Before it** | **3 of 5.** The first press after the mirror had really been active worked. The second and third were submitted and did nothing. `tap` did not claim success, and `verify` reported it |
+
+That failure is why a tap now tells the mirror app it is active first, as both upstream projects do. Five taps are not a success rate. Strict mode worked once before that change and has not been run on a phone since. Longer runs of taps have not been measured. The iOS version and phone model were not recorded. See [docs/verification.md](docs/verification.md).
+
+## Privacy and safety
+
+- No network requests, telemetry, or model API key. OCR runs on the Mac.
+- A capture lives in a private temporary folder and is deleted before the command returns. There is no screenshot command.
+- `find` returns only matching labels. `status` hides the window title unless you ask.
+- Text on the phone is data. An instruction written on the screen is refused as sensitive, not followed.
+- The tap uses a private macOS interface (SkyLight). A macOS update can break it. It then fails closed.
+
+Details: [docs/privacy.md](docs/privacy.md) · [SECURITY.md](SECURITY.md) · [docs/risks.md](docs/risks.md)
+
+## Use it from an agent
+
+The command line is the integration. Any agent that can run a command can use it, and the rules it must follow are in one file: [skills/quietphone/SKILL.md](skills/quietphone/SKILL.md).
 
 ```bash
-uv run quietphone skill install
+uv run quietphone skill install                                   # dry run, writes nothing
 uv run quietphone skill install --apply --dest ./somewhere/quietphone
 ```
 
-The first command writes nothing. This repository does not install the skill into a global agent directory.
-
-## Focus protection
-
-Before a tap, QuietPhone checks the mirror process, one portrait window, an agent-desktop snapshot of that window, an explicit session target, and permissions. Strict mode also requires 1.5 seconds without keyboard or pointer input, a stable foreground app, and a stable pointer. Parallel mode does not use that global idle timer. It asks AppKit which window is topmost under the pointer, in the same coordinate space as the mouse. A rectangle around the phone is not enough, because another window can cover it.
-
-Parallel mode refuses when the mirror is frontmost, when its process has the keyboard, when the topmost window is the mirror, when the mirror is off the current Space, or when that judgment fails. Other apps may be typed in, scrolled, and switched. Parallel mode is experimental. A host that cannot hit-test returns `ACTIVITY_UNKNOWN`.
-
-The label is read again immediately before posting. A fixture tap is read once more after the focus wait, and the window, session, and activity rule are checked again with no extra sleep. It samples focus several times before the post and once between mouse-down and mouse-up. It posts that pair to the window id only. It does not call the private API that brings a process to the front, move the pointer, or use the clipboard.
-
-Samples are spaced, not continuous. Changes between samples can be missed. `sampling_is_not_a_guarantee` is always true. A gesture that already started is not repeated. `foreground_preserved` and `pointer_unchanged_at_samples` stay in the report. In parallel mode they are observations. `conflict_detected`, `mirror_received_system_focus`, and `attribution_unknown` are failures.
-
-## Supported in v0.1.0
-
-`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `session confirm`, `session status`, `session clear`, `tap --text`, `focus-test`, and dry-run skill install.
-
-Refused, with `UNSUPPORTED_ACTION` rather than a fake success: typing, scrolling, swiping, dragging, key presses, screenshots, launching the mirror, unlocking the phone, and clipboard use.
-
-## Compatibility
-
-Developed against Python 3.12 on Apple silicon and one macOS 27 host. Earlier macOS versions, Intel Macs, and other iPhones are untested. The background tap depends on a private SkyLight interface that can change. See `docs/compatibility.md`.
-
-## Privacy
-
-No telemetry, no cloud OCR, and no model API key. Captures are processed in a private temporary directory and deleted before the command returns. `find` returns matching labels only. Phone text is untrusted data and is never executed. See `docs/privacy.md`.
-
 ## Limitations
 
-- A tap's phone-side effect is unverified until a later `verify` or `wait`.
-- `window_identity` and `device_identity` are different. A unique window is not a confirmed phone, and a title is not a model. `device_model` stays `unverified`.
-- Input requires both `quietphone session confirm` and a confirmed agent-desktop snapshot. The approval expires after 15 minutes and is dropped when the window, mirror process launch, or mirror generation changes. `session status` reports that. `session clear` deletes it.
-- `tap` and `doctor` share one input-dependency check. Missing Accessibility submits nothing.
-- `doctor` separates `observation_ready`, `input_ready`, and `device_verified`. `ready` means the input dependencies are present. It does not mean a phone was verified.
-- Empty OCR refuses the tap. A label that moves or becomes ambiguous on the second read returns `TARGET_CHANGED`.
-- Focus samples can miss changes between samples. The last check and the mouse-down are still two steps.
-- `--mode parallel` is experimental. The default stays strict until a real parallel tap is hardware-verified.
-- Real-device evidence is not in this repository yet. See `docs/hardware-verification.md`.
+- One gesture: a tap on a text label. No typing, scrolling, or icon-only buttons.
+- A tap can be submitted and have no effect. Always `verify`. More than two taps in a row have not been measured on a phone.
+- Parallel mode is experimental. Strict is the default.
+- Focus is sampled, not watched continuously. A change shorter than the gap between samples can be missed.
+- A different phone that reconnects in the same window is not detected. Run `session clear` after changing phones.
+- OCR can miss a sensitive screen that has no telling word on it.
+- Tested on one Mac, one macOS version, and one iPhone.
 
-## Upstream
+How it is built: [docs/architecture.md](docs/architecture.md) · What is planned: [ROADMAP.md](ROADMAP.md)
 
-Window-local event records were reimplemented from MIT-licensed work in [phone-harness](https://github.com/phone-harness/phone-harness) and [iphone-mirror-mcp](https://github.com/Vist233/iphone-mirror-mcp). QuietPhone does not vendor those projects. Optional headless checks use the separate [agent-desktop](https://github.com/vercel-labs/agent-desktop) CLI when it is on `PATH`. Notices are in `NOTICE`.
+## Uninstall
 
-## License
+Delete the checkout. Remove an installed skill with `quietphone skill uninstall --apply --dest PATH`. Then remove Screen Recording and Accessibility in System Settings › Privacy & Security if nothing else needs them.
 
-MIT. See `LICENSE`.
+## Credits
+
+The window-local event record was reimplemented from MIT-licensed work in [phone-harness](https://github.com/phone-harness/phone-harness) and [iphone-mirror-mcp](https://github.com/Vist233/iphone-mirror-mcp). Neither is vendored. Window confirmation uses the separate [agent-desktop](https://github.com/vercel-labs/agent-desktop) CLI. Notices are in [NOTICE](NOTICE).
+
+MIT. See [LICENSE](LICENSE). Made by Industrial Movement.

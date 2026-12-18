@@ -12,7 +12,7 @@ QuietPhone runs on a personal Mac and can see a mirrored iPhone. Treat that as s
 
 ## Reporting
 
-Until this repository is public, report problems privately to the maintainer. After publication, use a private GitHub security advisory.
+Report a problem with a private GitHub security advisory on this repository (Security › Report a vulnerability). Please do not open a public issue for it.
 
 Do not send screenshots, OCR dumps, window titles, account identifiers, or session logs. Describe the command, the JSON `code`, and the macOS version.
 

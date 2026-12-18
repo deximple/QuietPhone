@@ -1,0 +1,76 @@
+{
+  "case": "E5c-with-prepare-and-release",
+  "run_id": "QP-RUN-4525CA7D",
+  "note": "Same synthetic page as E3, now at taps 1. The public tap command, not the fixture path.",
+  "precheck": {
+    "mirror_focus": false,
+    "pointer_on_mirror": false,
+    "page": true,
+    "blocked": null
+  },
+  "attempts": 1,
+  "confirm": true,
+  "tap": {
+    "ok": true,
+    "code": null,
+    "delivery": "submitted",
+    "effect": "unverified",
+    "exit": 0,
+    "ms": 2615,
+    "focus": {
+      "attribution_unknown": false,
+      "automation_requested_activation": false,
+      "automation_requested_pointer_movement": false,
+      "conflict_detected": false,
+      "foreground_changed": false,
+      "foreground_preserved": true,
+      "human_activity_observed": true,
+      "input_target_verified": true,
+      "keyboard_preserved": true,
+      "mirror_interaction_detected": false,
+      "mirror_received_system_focus": false,
+      "pointer_changed": true,
+      "pointer_unchanged_at_samples": false,
+      "sampling_is_not_a_guarantee": true
+    }
+  },
+  "verify_taps_2": {
+    "ok": true,
+    "code": null,
+    "delivery": "not_attempted",
+    "effect": "verified",
+    "exit": 0,
+    "ms": 1707,
+    "focus": {}
+  },
+  "verify_taps_1_gone": {
+    "ok": false,
+    "code": "TARGET_NOT_FOUND",
+    "delivery": "refused",
+    "effect": "contradicted",
+    "exit": 4,
+    "ms": 1660,
+    "focus": {}
+  },
+  "independent_observer": {
+    "seconds": 7.8,
+    "samples": 1265,
+    "gap_ms_p50": 5.4,
+    "gap_ms_max": 24.8,
+    "mirror_front_samples": 0,
+    "mirror_keyboard_samples": 0,
+    "distinct_front": 1,
+    "distinct_keyboard": 1,
+    "distinct_pointer_positions": 429,
+    "pointer_on_mirror_samples": 0,
+    "timeline_ms": {
+      "pointer_moved": 429,
+      "any_input": 15,
+      "front_app_changed": 0,
+      "mirror_had_focus": 0
+    }
+  },
+  "sample_size": 1,
+  "mode": "parallel",
+  "tap_sequence": "current tap sequence"
+}

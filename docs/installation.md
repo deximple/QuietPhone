@@ -5,12 +5,15 @@ Use a project-local CPython 3.12. Do not point the virtualenv at `/tmp`.
 ```bash
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
+npm install -g agent-desktop
 uv run quietphone doctor
 ```
 
+agent-desktop is a separate program. `tap` refuses without it. `find`, `verify`, and `wait` do not need it.
+
 `.uv-python/` and `.venv/` stay on the machine. They are gitignored.
 
-`quietphone doctor` prints `facts.interpreter`, the real path of the running binary. macOS attributes Screen Recording and Accessibility to that binary. A symlink under `.venv/bin` is not a second grant.
+`quietphone doctor` prints `facts.interpreter`, the real path of the running binary, with the home directory shortened to `~`. macOS attributes Screen Recording and Accessibility to the app that started it. See `permissions.md`.
 
 Check the real path does not contain `/tmp` or `/private/tmp`. `facts.interpreter_stable` is false when it does.
 

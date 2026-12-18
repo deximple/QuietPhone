@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="QuietPhone">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f7f3"/><stop offset="1" stop-color="#e9e7e0"/></linearGradient></defs>
+  <rect x="26" y="26" width="204" height="204" rx="46" fill="url(#g)" stroke="#fff" stroke-width="1.5"/>
+  <rect x="142" y="58" width="60" height="116" rx="13" fill="#d8d5cc"/>
+  <circle cx="172" cy="84" r="12" fill="#0a7aff"/>
+  <rect x="52" y="106" width="118" height="86" rx="12" fill="#24272d" stroke="#f1efe9" stroke-width="6"/>
+  <rect x="68" y="128" width="52" height="7" rx="3.5" fill="#f1efe9"/>
+  <rect x="68" y="144" width="74" height="7" rx="3.5" fill="#f1efe9" opacity=".55"/>
+  <rect x="68" y="160" width="34" height="7" rx="3.5" fill="#f1efe9" opacity=".55"/>
+</svg>

@@ -2,9 +2,10 @@ QuietPhone
 Copyright (c) 2026 Industrial Movement
 
 This product includes an independent reimplementation of a window-local
-SkyLight event-record layout. The layout was described in MIT-licensed
-code from the projects below. QuietPhone does not copy their control flow,
-does not call _SLPSSetFrontProcessWithOptions, and does not include their
+SkyLight event-record layout, and of the activate, press, deactivate order
+that iphone-mirror-mcp uses around a press. The layout was described in MIT-licensed
+code from the projects below. QuietPhone does not call
+_SLPSSetFrontProcessWithOptions, and does not include their
 keyboard, scroll, clipboard, or cloud paths.
 
 phone-harness
@@ -19,7 +20,7 @@ https://github.com/Vist233/iphone-mirror-mcp
 Revision reviewed locally: babe7048e63142437e3ac06438af3b755654e0c2
 Copyright (c) 2026 iPhone Mirror MCP contributors
 
-agent-desktop is an optional external CLI, not bundled.
+agent-desktop is a separate CLI that a tap requires. It is not bundled.
 https://github.com/vercel-labs/agent-desktop
 Apache License 2.0. QuietPhone does not copy its source.
 

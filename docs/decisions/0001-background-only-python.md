@@ -17,7 +17,7 @@ The product requirement is that the person keeps the Mac.
 - One public input: tap a unique OCR label.
 - Post mouse-down and mouse-up to a window id. Do not call the set-front SkyLight entry point.
 - If that post cannot be done, return a refusal. Do not click the desktop.
-- Tests inject a platform. Hardware tests are opt-in and currently fail closed if someone forces them.
+- Tests inject a platform. Hardware tests are opt-in.
 
 ## Consequences
 

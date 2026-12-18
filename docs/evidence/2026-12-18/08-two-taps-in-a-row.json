@@ -1,0 +1,62 @@
+{
+  "case": "chain1-parallel",
+  "mode": "parallel",
+  "run_id": "QP-RUN-4525CA7D",
+  "note": "Two ordinary tap commands in a row. The page had just been reloaded by a real click, so these are the first and second presses after a real activation.",
+  "precheck": {
+    "mirror_focus": false,
+    "pointer_on_mirror": false,
+    "page": true,
+    "blocked": null
+  },
+  "confirm": true,
+  "taps": [
+    {
+      "label": "Settings",
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2505,
+        "notified_active": true,
+        "human_activity": false
+      },
+      "phone": "changed",
+      "wait_code": null
+    },
+    {
+      "label": "English Passed",
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2520,
+        "notified_active": true,
+        "human_activity": true
+      },
+      "phone": "changed",
+      "wait_code": null
+    }
+  ],
+  "independent_observer": {
+    "seconds": 8.96,
+    "samples": 1347,
+    "gap_ms_p50": 5.3,
+    "gap_ms_max": 29.2,
+    "mirror_front_samples": 0,
+    "mirror_keyboard_samples": 0,
+    "distinct_front": 1,
+    "distinct_keyboard": 1,
+    "distinct_pointer_positions": 317,
+    "pointer_on_mirror_samples": 0,
+    "timeline_ms": {
+      "pointer_moved": 331,
+      "any_input": 16,
+      "front_app_changed": 0,
+      "mirror_had_focus": 0
+    }
+  },
+  "tap_sequence": "current tap sequence"
+}

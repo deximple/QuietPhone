@@ -1,0 +1,65 @@
+{
+  "case": "E2-parallel",
+  "run_id": "QP-RUN-FFF745FC",
+  "precheck": {
+    "mirror_focus": false,
+    "pointer_on_mirror": false,
+    "gate": true,
+    "blocked": null,
+    "idle": 26.8
+  },
+  "attempts": 1,
+  "pytest": "1 passed, 205 deselected in 4.31s",
+  "quietphone_record": {
+    "code": null,
+    "commit": "b88856b-dirty",
+    "conflict": {
+      "attribution_unknown": false,
+      "automation_requested_activation": false,
+      "automation_requested_pointer_movement": false,
+      "conflict_detected": false,
+      "foreground_changed": false,
+      "human_activity_observed": false,
+      "input_target_verified": true,
+      "mirror_interaction_detected": false,
+      "mirror_received_system_focus": false,
+      "pointer_changed": false
+    },
+    "delivery": "submitted",
+    "device_model": "UNKNOWN",
+    "effect": "verified",
+    "ios": "UNKNOWN",
+    "macos": "27.2.1",
+    "mode": "parallel",
+    "ocr_ms": [
+      666,
+      299,
+      252,
+      273
+    ],
+    "started_at": "2026-12-18T05:08:51+0900",
+    "submitted": 1,
+    "tap_code": null,
+    "target": null,
+    "total_ms": 4156,
+    "verdict": {
+      "ok": true,
+      "state": "passed"
+    }
+  },
+  "independent_observer": {
+    "seconds": 5.58,
+    "samples": 786,
+    "gap_ms_p50": 6.6,
+    "gap_ms_max": 35.8,
+    "mirror_front_samples": 0,
+    "mirror_keyboard_samples": 0,
+    "distinct_front": 1,
+    "distinct_keyboard": 1,
+    "distinct_pointer_positions": 1,
+    "pointer_on_mirror_samples": 0,
+    "idle_resets_at": []
+  },
+  "sample_size": 1,
+  "tap_sequence": "before the prepare step"
+}

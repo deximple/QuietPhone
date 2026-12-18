@@ -14,7 +14,7 @@ Do not run this during ordinary tests, install, or import.
 
 One unique harmless label. Then `verify` or `wait`. The default hardware mode is strict. In that mode, typing or moving the pointer still cancels the tap. `QUIETPHONE_HARDWARE_MODE=parallel` runs the same fixture in parallel mode. Any other value fails before the live platform is imported. Do not repeat a tap whose delivery is unknown.
 
-While the effect is read, the approved pid, window id, geometry, process launch, mirror generation, and expiry must still match. A change there is `effect: unverified`. The tap is not sent again.
+While the effect is read, the approved pid, window id, geometry, process launch, and expiry must still match. A change there is `effect: unverified`. The tap is not sent again.
 
 ## Record
 
@@ -29,15 +29,15 @@ Do not store screenshots or the window title in git.
 
 ## Synthetic page
 
-`tests/fixtures/synthetic_qa.html` is a local file. It shows `QP-SYNTHETIC-QA`, a run id, and a tap counter. `Settings` becomes `English Passed`. `설정` becomes `한국어 확인 완료`. `Continue` becomes `Working`, then `완료`. Two `OK` buttons change nothing that counts as a tap. `Move` shifts `Settings`. `Change screen` leaves the marker on a different panel. There is no personal data and no remote asset.
+`tests/fixtures/synthetic_qa.html` is a local file. It shows `QP-SYNTHETIC-QA`, a run id, and a tap counter. In the full page the script writes the counter, so a preview that ignores scripts cannot pass as the fixture. `Settings` becomes `English Passed`. `설정` becomes `한국어 확인 완료`. `Continue` becomes `Working`, then `완료`. Two `OK` buttons change nothing that counts as a tap. `Move` shifts `Settings`. `Change screen` leaves the marker on a different panel. There is no personal data and no remote asset.
 
-Prepare a copy with a fresh run id. This writes under `tests/fixtures/runs/`, which is gitignored. It does not open a port.
+Prepare a copy with a fresh run id. This writes an HTML file and a `.url.txt` file under `tests/fixtures/runs/`, which is gitignored. It does not open a port. The run id leaves out 0, 8, and B, which OCR confuses with letters.
 
 ```bash
 uv run python scripts/prepare_synthetic_qa.py
 ```
 
-Copy that file to the iPhone with AirDrop or a cable, open it from Files in Safari, and leave that page on the mirrored screen. Do not use a personal site and do not publish the file.
+Copy the contents of the `.url.txt` file, then in Safari on the iPhone touch and hold the address bar and choose Paste and Go. Close any Safari tip, and leave that page on the mirrored screen. Do not open the HTML file from Files. Its preview does not run the script and has no way to open Safari, as seen in an iOS 26.4 simulator. The address holds a shorter page with only the marker, run id, counter, and `Settings`. It counts with CSS, because Safari on a real iPhone did not run the script of a `data:` page. A second tap shows `taps 2`. `Script is off` means the full page is open without its script. Do not test on it. Do not use a personal site and do not publish the file.
 
 The hardware check does not call `session confirm`. A normal `tap` is unchanged. The fixture tap is separate: one OCR reading must contain `QP-SYNTHETIC-QA`, the exact run id `QP-RUN-` plus eight uppercase hex digits, `Settings`, no `English Passed`, and `taps 0`. The same reading is required again immediately before the post. A different screen is `TARGET_CHANGED` and submits nothing.
 
@@ -45,7 +45,7 @@ The hardware check does not call `session confirm`. A normal `tap` is unchanged.
 
 A pass requires `tap.ok`, `delivery: submitted`, `verify.ok`, `effect: verified`, the untouched reading, and the same marker and run id with `Settings` gone, one confident `English Passed`, and `taps 1`. The program's submission count must be 1. Exactly one valid `QP-RUN-` id may be on the reading. A second valid id, a low-confidence extra id, or two success labels is not a pass.
 
-The verdict fails when the mirror received focus, attribution is unknown, or the tool reports that it asked to activate a window or move the pointer. Those automation flags stay false. A pointer change by itself is not the definition of success. `retry_safe: false` is not a pass. `taps 0`, `taps 2`, `taps 10`, a missing counter, or a success label that was already there is not a pass. Unknown delivery or an unreadable counter is `unverified`. The observation may be repeated a few times while the page updates. The tap is not repeated.
+The verdict fails when the mirror received focus, attribution is unknown, or the tool reports that it asked to activate a window or move the pointer. Those automation flags stay false. A pointer change by itself is not the definition of success. `retry_safe: false` is not a pass. `taps 0`, `taps 2`, `taps 10`, a missing counter, or a success label that was already there is not a pass. Unknown delivery, an unreadable counter, or an effect that could not be read is `unverified`. The observation may be repeated a few times while the page updates. The tap is not repeated.
 
 After the last OCR, the window, session, and activity rule are checked with no extra sleep. The mouse-down is still a later step. A change in that gap can make delivery unknown. That result is not replayed. Parallel mode is not hardware-verified.
 
@@ -68,6 +68,6 @@ QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 \
   uv run pytest -m hardware --no-cov
 ```
 
-A passing run writes `tests/fixtures/runs/hardware-result.json`. That file is gitignored. It stores the mode, verdict, submission count, effect, and conflict flags. It does not store screen text, the window title, or coordinates.
+Every run writes its own `tests/fixtures/runs/hardware-<mode>-<run id>-<time>.json`. Those files are gitignored. Each stores the commit, macOS version, mode, verdict, submission count, refusal code, effect, conflict flags, and the OCR and total times. The iOS version and phone model are `UNKNOWN` until a person fills them in. It does not store screen text, the window title, or coordinates.
 
 Without the hardware variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run either command until the person has already confirmed the window and the synthetic page is on screen. Parallel mode is still not hardware-verified.

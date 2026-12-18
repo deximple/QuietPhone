@@ -1,99 +1,201 @@
+<div align="center">
+
+<img src="docs/images/icon.svg" width="112" height="112" alt="">
+
 # QuietPhone
 
-맥은 그대로 두고, 에이전트만 아이폰을 씁니다.
+**맥은 그대로 두고, 에이전트만 아이폰을 씁니다.**
 
-QuietPhone은 이미 연결된 iPhone Mirroring 창을, 그 창을 앞으로 가져오지 않고 읽고 누릅니다. 포인터도 옮기지 않고, 키보드도 빼앗지 않습니다. 그렇게 할 수 없으면 거절합니다.
+로컬 AI 에이전트가 iPhone Mirroring으로 아이폰을 읽고 누르는 명령줄 도구입니다.
+그동안 사람은 다른 앱에서 계속 일합니다. 방해하지 않고는 할 수 없으면 거절합니다.
 
-```text
-에디터가 앞에 있습니다          미러링 창은 뒤에 있습니다
-사람이 다른 앱에서 일합니다    strict는 맥이 한가할 때만 탭합니다
-                               parallel은 실험 기능입니다
-사람이 미러 창을 가리킵니다    두 모드 모두 멈추고 누르지 않습니다
-```
+[![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
+![상태: 알파](https://img.shields.io/badge/status-alpha-111?style=flat-square)
+![macOS 27에서 시험](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
+[![라이선스: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
 
-이 그림은 동작을 설명한 것입니다. 녹화본이 아닙니다. 기본 모드는 strict입니다. parallel은 실기기에서 아직 확인하지 않았습니다.
+[English](README.md) · **한국어**
 
-## 문제
+<br>
 
-iPhone Mirroring을 다루는 데스크톱 자동화는 창을 활성화하고 포커스와 포인터를 가져가는 경우가 많습니다. 맥에서 일하던 사람이 끊깁니다. QuietPhone은 그 상황을 피하려고 만든 로컬 명령줄 도구입니다.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
+  <img src="docs/images/run-light.svg" width="760" alt="5.29초 동안 기록한 실행 한 번: 사람의 앱은 표본 742개 내내 앞에 있었고, 그중 75개에서 포인터가 움직였고, 미러 창이 포커스를 가져간 표본은 0개였고, 탭 한 번으로 아이폰이 taps 0에서 taps 1로 바뀌었다">
+</picture>
+
+<sub>꾸민 그림이 아니라 측정값입니다. 실제 아이폰에서 기록한 실행 한 번으로 그렸습니다. 한 번의 실행은 성공률이 아닙니다.</sub>
+
+</div>
+
+---
+
+**목차** —
+[하는 일](#하는-일) ·
+[탭의 순서](#탭의-순서) ·
+[설치](#설치) ·
+[시작하기](#시작하기) ·
+[명령](#명령) ·
+[두 모드](#두-모드) ·
+[거절할 때](#거절할-때) ·
+[실제 아이폰에서 확인한 것](#실제-아이폰에서-확인한-것) ·
+[프라이버시](#프라이버시와-안전) ·
+[에이전트](#에이전트에서-쓰기) ·
+[한계](#한계) ·
+[제거](#제거) ·
+[출처](#출처)
+
+## 하는 일
+
+| | |
+|---|---|
+| **뒤에서 누릅니다** | 미러 창의 창 번호로 위치가 있는 누름 한 번을 보냅니다. 창을 앞으로 가져오지 않고, 포인터를 옮기지 않고, 키보드와 클립보드를 쓰지 않습니다. |
+| **사람에게 양보합니다** | 미러가 앞에 있거나 키보드를 가졌거나, 포인터가 폰 창 위에 있으면 멈추고 아무것도 보내지 않습니다. |
+| **말한 것만 누릅니다** | `tap --text "허용"`은 라벨이 정확히 "허용"이어야 누릅니다. "허용 안 함"은 누르지 않습니다. 둘이 맞으면 고르지 않고 거절합니다. |
+| **아는 만큼만 말합니다** | 탭은 "완료"가 아니라 `submitted`입니다. 아이폰이 바뀌었는지는 `verify`가 따로 봅니다. 전달 여부를 모르면 모른다고 하고, 다시 보내지 않습니다. |
+| **맥 안에서 끝납니다** | 글자 인식은 기기에서 합니다. 클라우드, 텔레메트리, 모델 API 키가 없습니다. 캡처는 명령이 끝나기 전에 지웁니다. |
+
+## 탭의 순서
+
+1. **봅니다** — `quietphone find "설정"`은 미러 창만 캡처해서 맞는 라벨을 돌려줍니다. 화면의 다른 글은 돌려주지 않습니다.
+2. **확인합니다** — 입력 전에 미러 창이 하나인지, 그 창을 사람이 승인했는지, 화면이 무해한지, 사람이 폰을 쓰고 있지 않은지 봅니다.
+3. **누릅니다** — 미러 앱에 활성 상태라고 알리고, 한 번 누르고, 다시 비활성이라고 알립니다. 맥의 앞 앱과 키보드는 바뀌지 않고, 누르기 전과 도중과 뒤에 그것을 확인합니다.
+4. **다시 봅니다** — `quietphone verify --text "일반"`이 화면을 다시 읽고 바뀌었는지 알려 줍니다.
+
+창은 먼저 `session confirm`으로 승인합니다. 승인은 15분 동안 유효하고, 창이 움직이거나 미러가 다시 시작되면 끝납니다.
 
 ## 설치
 
-확인된 방법은 [uv](https://docs.astral.sh/uv/)와 Python 3.12로 체크아웃을 설치하는 것입니다. pipx와 Homebrew 설치는 아직 없습니다.
+**필요한 것:** iPhone Mirroring이 되는 맥, [uv](https://docs.astral.sh/uv/), Python 3.12. Apple silicon의 macOS 27에서 만들고 시험했습니다.
 
 ```bash
+git clone https://github.com/deximple/QuietPhone.git
+cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
+npm install -g agent-desktop
 uv run quietphone doctor
-uv run quietphone capabilities
 ```
 
-인터프리터는 이 저장소의 `.uv-python/` 아래를 씁니다. `/tmp`에 두면 안 됩니다. `docs/installation.md`에 있습니다.
+- [agent-desktop](https://github.com/vercel-labs/agent-desktop)은 창을 확인하는 별도 프로그램입니다. 탭에는 필요하고 읽기에는 필요 없습니다.
+- macOS가 **화면 기록**과 **손쉬운 사용** 권한을 묻습니다. 이 권한은 Python이 아니라 명령을 실행하는 앱(터미널이나 에이전트 앱)에 붙습니다. [docs/permissions.md](docs/permissions.md)를 보세요.
+- `pipx`와 Homebrew 설치는 아직 없습니다.
 
-iPhone Mirroring은 사람이 직접 열고 연결합니다. QuietPhone은 앱을 실행하지 않습니다.
+## 시작하기
+
+iPhone Mirroring은 직접 열고 연결합니다. QuietPhone은 앱을 실행하지도, 다시 연결하지도, 잠금을 풀지도 않습니다.
 
 ```bash
-uv run quietphone status
-uv run quietphone session confirm
-uv run quietphone find "설정"
-uv run quietphone tap --text "설정"
-uv run quietphone tap --text "설정" --mode parallel
-uv run quietphone verify --text "일반"
+uv run quietphone status                      # 미러 창이 정확히 하나인가
+uv run quietphone session confirm             # 그 창을 15분 동안 승인
+uv run quietphone find "설정"                  # 읽기
+uv run quietphone tap --text "설정"            # 누르기, strict 모드
+uv run quietphone verify --text "일반"         # 아이폰이 바뀌었는가
 ```
 
-`--mode`는 `strict` 또는 `parallel`입니다. 생략하면 strict입니다.
+어느 명령이든 `--json`을 붙이면 같은 키를 가진 결과가 나옵니다. `--mode parallel`을 붙이면 다른 앱에서 계속 일할 수 있습니다.
 
-`session confirm`은 지금 창 번호만 이 세션의 대상으로 적습니다. 창 제목으로 기종을 정하지 않습니다. `tap`은 그 창을 agent-desktop이 다시 확인해야 합니다. 둘 중 하나라도 없으면 탭은 거절됩니다.
+## 명령
 
-`--json`을 붙이면 같은 키를 가진 결과가 나옵니다. `tap`은 `delivery`가 `submitted`여도 `effect`가 `unverified`일 수 있습니다. 보내는 도중에 포인터나 포커스가 바뀌면 `unknown`이고, 같은 탭을 다시 보내지 않습니다.
+| 명령 | 하는 일 | 입력을 보내는가 |
+|---|---|---|
+| `doctor` | 맥을 점검합니다: 권한, 보조 프로그램, 포인터 아래 창 판별 | 아니요 |
+| `status` · `inspect` | 미러 창을 찾습니다. 화면의 글은 내보내지 않습니다 | 아니요 |
+| `session confirm` · `status` · `clear` | 대상 창을 승인, 확인, 해제합니다 | 아니요 |
+| `find 글` | 그 글이 들어 있는 라벨을 나열합니다 | 아니요 |
+| `verify --text 글` | 라벨 하나가 화면에 있는지 알려 줍니다 | 아니요 |
+| `wait --text 글` | 라벨이 나타날 때까지 최대 30초 기다립니다 | 아니요 |
+| `tap --text 글` | 정확히 그 글인 라벨 하나를 누릅니다 | **예, 한 번** |
+| `focus-test` | 포커스와 포인터를 표본으로 봅니다 | 아니요 |
+| `skill install` | 에이전트 스킬을 복사합니다. `--apply --dest`가 없으면 미리 보기입니다 | 아니요 |
 
-## 에이전트
+타이핑, 스크롤, 스와이프, 드래그, 키 입력, 스크린샷, 미러 실행, 잠금 해제, 클립보드는 `UNSUPPORTED_ACTION`을 돌려줍니다. 된 척하지 않고, 창을 앞으로 가져오는 대체 경로도 없습니다.
 
-Grok, Claude Code, Codex, Cursor 모두 같은 명령을 쓰면 됩니다. 스킬 설명은 `skills/quietphone/SKILL.md`입니다.
+## 두 모드
+
+| | `strict` (기본) | `parallel` (실험) |
+|---|---|---|
+| 다른 앱에서 타이핑하거나 포인터를 움직이는 중 | 거절 | 계속 |
+| 포인터가 폰 창 위에 있음 | 거절 | 거절 |
+| 미러가 앞에 있거나 키보드를 가짐 | 거절 | 거절 |
+| 포인터 아래 창을 알 수 없음 | 거절 | 거절 |
+| 화면을 읽는 동안 | 시스템 유휴 시간으로 판단 | 약 40ms마다 포커스와 포인터를 봄 |
+
+명령 도중에 한 번 본 충돌은 그 명령이 끝날 때까지 남습니다. 표본 사이는 비어 있어서, 모든 결과에 `sampling_is_not_a_guarantee: true`가 붙습니다.
+
+## 거절할 때
+
+거절에는 항상 `code`가 있습니다. 표에 따로 적지 않은 한 아무것도 보내지 않은 것입니다.
+
+| 코드 | 이유 | 할 일 |
+|---|---|---|
+| `HUMAN_ACTIVE` | 맥을 쓰는 중이거나(strict), 포인터가 폰 창 위에 있습니다 | 포인터를 다른 앱으로 옮기거나 잠깐 멈춥니다 |
+| `FOCUS_CHANGED` · `POINTER_CHANGED` | 확인하는 동안 포커스나 포인터가 바뀌었습니다 | 다시 봅니다. `delivery`가 `submitted`면 폰부터 확인합니다 |
+| `ACTIVITY_UNKNOWN` | 포인터 아래 창을 알 수 없었습니다 | `doctor`를 실행합니다 |
+| `TARGET_NOT_FOUND` | 정확히 그 글인 라벨이 없거나 흐립니다 | `find`가 돌려준 라벨을 그대로 씁니다 |
+| `TARGET_AMBIGUOUS` | 라벨이 둘 이상입니다 | 하나만 보이는 화면으로 갑니다 |
+| `TARGET_CHANGED` | 두 번 읽는 사이에 화면이 바뀌었습니다 | 다시 봅니다 |
+| `SENSITIVE_SCREEN` | 화면에 비밀번호, PIN, 패스키, 결제 같은 말이 있습니다 | 그 화면에서 직접 나옵니다 |
+| `MIRROR_NOT_CONNECTED` · `MIRROR_NOT_RUNNING` | 미러가 멈췄거나, 끊겼거나, 닫혔습니다 | 직접 다시 연결합니다 |
+| `DEVICE_IDENTITY_UNVERIFIED` | 이 창에 대한 유효한 승인이 없습니다 | `session confirm` |
+| `DELIVERY_UNKNOWN` | 누름이 들어갔을 수 있습니다. **입력이 나갔을 수 있는 유일한 경우입니다** | 다른 일보다 먼저 `verify`. 다시 누르지 않습니다 |
+| `HOST_FAILURE` | macOS 호출이나 agent-desktop이 실패했습니다 | `doctor`를 실행합니다 |
+
+종료 코드: `0` 완료, `2` 사용법, `3` 거절, `4` 없음 또는 미러 없음, `5` 모호함, `6` 전달이나 효과를 모름.
+
+## 실제 아이폰에서 확인한 것
+
+2026-12-18, macOS 27.2.1에서 탭 횟수를 세는 합성 페이지로 확인했습니다. 기록은 [docs/evidence](docs/evidence/2026-12-18)에 있습니다.
+
+| 확인 | 결과 |
+|---|---|
+| 사람이 다른 앱에서 일하는 동안의 parallel 탭 | 아이폰이 `taps 0`에서 `taps 1`로 바뀜. 위 그림이 이 실행입니다 |
+| 사람이 일하는 동안 연속 탭 두 번 | 둘 다 아이폰을 바꿈, `taps 0`에서 `1`, `2`로. 그동안 포인터는 317곳을 지나감 |
+| 사람의 포인터가 폰 창 위에 있을 때 | `find`, `verify`, 탭의 사전 검사가 모두 `HUMAN_ACTIVE`로 거절. 포인터가 떠나자 읽기가 다시 됨 |
+| 미러가 앞이나 키보드를 가져간 횟수 | 실행 아홉 번의 독립 표본 9,044개 중 0개 |
+| 중복 탭 | 없음. 횟수가 건너뛴 적 없음 |
+| 지금의 탭 절차로 | 탭 5번 중 5번이 아이폰을 바꿈 |
+| **그 전에는** | **5번 중 3번.** 미러가 실제로 활성이었던 뒤의 첫 누름은 됐고, 두 번째와 세 번째는 보냈지만 아무 일도 없었습니다. `tap`은 성공이라고 하지 않았고 `verify`가 알려 줬습니다 |
+
+그 실패 때문에 지금은 탭 전에 미러 앱에 활성 상태라고 먼저 알립니다. 참고한 두 프로젝트도 그렇게 합니다. 탭 다섯 번은 성공률이 아닙니다. strict 모드는 그 변경 전에 한 번 됐고, 그 뒤로는 아이폰에서 실행하지 않았습니다. 더 긴 연속 탭은 재지 않았습니다. iOS 버전과 기종은 기록하지 않았습니다. [docs/verification.md](docs/verification.md)를 보세요.
+
+## 프라이버시와 안전
+
+- 네트워크 요청, 텔레메트리, 모델 API 키가 없습니다. 글자 인식은 맥에서 합니다.
+- 캡처는 비공개 임시 폴더에 두고 명령이 끝나기 전에 지웁니다. 스크린샷 명령은 없습니다.
+- `find`는 맞는 라벨만 돌려줍니다. `status`는 요청하지 않으면 창 제목을 숨깁니다.
+- 폰 화면의 글은 자료입니다. 화면에 적힌 지시는 따르지 않고 민감한 화면으로 거절합니다.
+- 탭은 macOS의 비공개 인터페이스(SkyLight)를 씁니다. macOS가 바뀌면 깨질 수 있고, 그때는 보내지 않고 실패합니다.
+
+자세히: [docs/privacy.md](docs/privacy.md) · [SECURITY.md](SECURITY.md) · [docs/risks.md](docs/risks.md)
+
+## 에이전트에서 쓰기
+
+명령줄이 곧 연동입니다. 명령을 실행할 수 있는 에이전트면 쓸 수 있고, 지켜야 할 규칙은 파일 하나에 있습니다: [skills/quietphone/SKILL.md](skills/quietphone/SKILL.md).
 
 ```bash
-uv run quietphone skill install
+uv run quietphone skill install                                   # 미리 보기, 아무것도 쓰지 않음
 uv run quietphone skill install --apply --dest ./somewhere/quietphone
 ```
 
-첫 명령은 파일을 쓰지 않습니다.
-
-## 포커스
-
-탭 전에는 미러 프로세스, 세로 창 하나, agent-desktop의 창 확인, 세션에서 고른 대상, 권한을 봅니다. strict는 최근 1.5초의 입력과 앞 앱, 포인터 위치까지 봅니다. parallel은 전역 유휴 시간을 보지 않습니다. 포인터 아래의 맨 위 창을 AppKit에 물어봅니다. 좌표 공간은 마우스와 같습니다. 폰 사각형 안에 들어왔는지만으로는 판단하지 않습니다. 다른 창이 폰을 덮을 수 있습니다.
-
-parallel은 미러가 앞에 있거나, 미러가 키보드를 가졌거나, 맨 위 창이 미러이거나, 미러가 현재 Space에 없거나, 그 판정이 안 되면 거절합니다. 다른 앱에서 타이핑하고 스크롤하고 앱을 바꿔도 됩니다. 이 모드는 실험입니다. 히트 테스트를 할 수 없는 호스트는 `ACTIVITY_UNKNOWN`을 돌려줍니다.
-
-문구를 읽고, 보내기 직전에 같은 문구와 위치와 화면을 다시 읽습니다. 픽스처 탭은 포커스 대기 뒤에 한 번 더 읽고, 잠들지 않은 채로 창과 세션과 활동 규칙을 다시 봅니다. 마우스 다운과 업 사이에도 한 번 봅니다. 그 창에만 다운과 업을 한 번씩 보냅니다. 프로세스를 앞으로 가져오지 않고, 포인터도 옮기지 않고, 클립보드도 쓰지 않습니다.
-
-표본 사이는 비어 있습니다. 그 사이의 변화는 놓칠 수 있습니다. `sampling_is_not_a_guarantee`는 항상 참입니다. 이미 내려간 입력은 다시 보내지 않습니다. `foreground_preserved`와 `pointer_unchanged_at_samples`는 보고용입니다. parallel에서 이 둘만으로 실패가 되지는 않습니다. `conflict_detected`, `mirror_received_system_focus`, `attribution_unknown`이면 실패입니다.
-
-## v0.1.0에서 되는 것
-
-`doctor`, `status`, `inspect`, `permissions`, `capabilities`, `find`, `verify`, `wait`, `session confirm`, `session status`, `session clear`, `tap --text`, `focus-test`, 스킬 설치의 dry-run.
-
-타이핑, 스크롤, 스와이프, 드래그, 키 입력, 스크린샷 저장, 미러 실행, 잠금 해제, 클립보드는 `UNSUPPORTED_ACTION`으로 거절합니다. 성공한 척하지 않습니다.
-
-## 호환
-
-개발은 Apple silicon, Python 3.12, macOS 27 한 대에서 했습니다. 그 이전 macOS, Intel Mac, 다른 아이폰은 시험하지 않았습니다. 탭은 SkyLight 비공개 인터페이스에 의존합니다. OS가 바뀌면 다시 확인해야 합니다.
-
-## 프라이버시
-
-전송 없음, 클라우드 OCR 없음, 모델 API 키 없음. 캡처는 임시 디렉터리에서 처리하고 명령이 끝나기 전에 지웁니다. `find`는 맞는 문구만 돌려줍니다. 폰 화면의 글은 지시가 아닙니다.
-
 ## 한계
 
-- 탭이 아이폰에서 먹었는지는 이후 `verify`나 `wait`로만 봅니다.
-- `window_identity`와 `device_identity`는 다릅니다. 창이 하나여도 기기가 확인된 것은 아니고, 제목은 기종이 아닙니다. `device_model`은 `unverified`입니다.
-- 입력은 `session confirm`과 agent-desktop 창 확인이 둘 다 있어야 합니다. 승인은 15분 뒤 만료되고, 창이나 미러 프로세스 시작 시각이나 미러 세대가 바뀌면 사라집니다. `session status`로 보고, `session clear`로 지웁니다.
-- `tap`과 `doctor`는 같은 입력 조건을 봅니다. Accessibility가 없으면 탭을 보내지 않습니다.
-- `doctor`는 관찰 가능, 입력 가능, 실기기 검증 완료를 나눠 보여 줍니다. `ready`는 입력에 필요한 의존성이 있다는 뜻입니다.
-- 보내기 직전 문구가 움직이거나 두 개가 되면 `TARGET_CHANGED`입니다.
-- 표본 사이의 포커스 변화는 놓칠 수 있습니다. 마지막 확인과 마우스 다운 사이도 비어 있습니다.
-- `--mode parallel`은 실험입니다. 실기기에서 parallel 탭을 확인하기 전에는 기본값이 strict입니다.
-- 실기기 효과 검증 기록은 이 저장소에 없습니다.
+- 동작은 하나입니다: 글자 라벨 탭. 타이핑, 스크롤, 아이콘만 있는 버튼은 안 됩니다.
+- 탭을 보냈는데 효과가 없을 수 있습니다. 항상 `verify`로 확인하세요. 세 번 이상 연속으로 누르는 것은 아이폰에서 재지 않았습니다.
+- parallel 모드는 실험입니다. 기본은 strict입니다.
+- 포커스는 계속 지켜보는 것이 아니라 표본으로 봅니다. 표본 간격보다 짧은 변화는 놓칠 수 있습니다.
+- 같은 창에서 다른 폰으로 다시 연결된 것은 알아채지 못합니다. 폰을 바꿨다면 `session clear`를 실행하세요.
+- 알아볼 만한 말이 없는 민감한 화면은 글자 인식으로 걸러지지 않을 수 있습니다.
+- 맥 한 대, macOS 한 버전, 아이폰 한 대에서 시험했습니다.
 
-## 라이선스
+만든 방식: [docs/architecture.md](docs/architecture.md) · 앞으로 할 일: [ROADMAP.md](ROADMAP.md)
 
-MIT. `LICENSE`와 `NOTICE`를 보세요.
+## 제거
+
+체크아웃 폴더를 지웁니다. 설치한 스킬은 `quietphone skill uninstall --apply --dest 경로`로 지웁니다. 다른 곳에 필요하지 않다면 시스템 설정 › 개인정보 보호 및 보안에서 화면 기록과 손쉬운 사용 권한을 뺍니다.
+
+## 출처
+
+창 단위 이벤트 레코드는 MIT 라이선스인 [phone-harness](https://github.com/phone-harness/phone-harness)와 [iphone-mirror-mcp](https://github.com/Vist233/iphone-mirror-mcp)의 작업을 참고해 다시 구현했습니다. 두 프로젝트를 포함하지는 않습니다. 창 확인에는 별도 CLI인 [agent-desktop](https://github.com/vercel-labs/agent-desktop)을 씁니다. 고지는 [NOTICE](NOTICE)에 있습니다.
+
+MIT. [LICENSE](LICENSE)를 보세요. Industrial Movement가 만들었습니다.

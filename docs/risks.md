@@ -6,14 +6,15 @@
 | Samples miss a focus change | Results say sampling is not a guarantee. |
 | OCR misses a sensitive control | Sensitive policy does not loosen when OCR is empty. Icon-only buttons can still be missed. Documented. |
 | Window title is empty or looks like a model name | Title is not a model. Input still needs session confirm plus an agent-desktop window match. |
-| Permission is on the wrong binary | Doctor reports the interpreter that is running. |
-| Two agents tap one phone | File lock returns `DEVICE_BUSY`. |
+| Permission is on the wrong app | macOS checks the app that runs QuietPhone. Run doctor in the same place as the agent. |
+| Two agents tap one phone | File lock returns `DEVICE_BUSY` between QuietPhone processes. Another automation tool does not share that lock. |
 | A post lands and the tool is unsure | `DELIVERY_UNKNOWN`. No automatic replay. `retry_safe: false` is not proof of success. |
 | The phone changes between the last OCR and mouse-down | After the last OCR, the window, session, and activity rule are checked with no extra sleep. The gap between that check and the SkyLight mouse-down remains. A mismatch there is unknown delivery, not a second tap. |
-| Parallel mode mis-reads the window under the pointer | The live call asks AppKit for the topmost window number. A failed call, a non-integer, or a mirror that is off the current Space refuses the command. A plausible but wrong window number cannot be detected here. |
+| Parallel mode mis-reads the window under the pointer | The live call asks AppKit for the topmost window number. Zero, a failed call, a non-integer, or a mirror that is off the current Space refuses the command. `tests/live` compares the call with the window list on a real desktop. A plausible but wrong window number cannot be detected here. |
 | Parallel mode is treated as the shipped default | The default remains strict. Parallel is experimental until a real parallel tap is hardware-verified. |
-| Approval outlives the window | Window geometry, process launch time, mirror generation, and a 15-minute wall clock all have to match. `session clear` drops a record that those signals cannot see, including a reconnect that keeps the pid, launch time, and window id. |
+| Approval outlives the window | Window geometry, process launch time, and a 15-minute wall clock all have to match. `session clear` drops a record that those signals cannot see, including a reconnect that keeps the pid, launch time, and window id. |
 | agent-desktop JSON shape drifts | Mismatch refuses the tap. |
+| The mirror app is told it is active during a tap | The front process and keyboard owner are sampled before, during, and after. A change refuses the tap or reports unknown delivery. The app is told it is inactive again afterwards, unless the person has taken it. |
 | Private API is required for the tap | Isolated in `live_mac.py` and `skylight.py`. |
 
 Not a risk we accepted: activating iPhone Mirroring when the background path fails.
