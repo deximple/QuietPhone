@@ -1,16 +1,31 @@
 """Window-local SkyLight event records.
 
 The 248-byte record layout is the private WindowServer ABI used by the MIT-licensed
-phone-harness and iphone-mirror-mcp projects. This module posts a mouse-down and
-mouse-up to one window id. It does not bring a process to the foreground.
+phone-harness and iphone-mirror-mcp projects, which credit yabai for it. This module
+tells one process that it is active, posts a mouse-down and mouse-up to one window id,
+and tells the process it is inactive again. The front process of the Mac does not change:
+there is no call here that sets it.
 """
 
 import ctypes
 import struct
+from collections.abc import Callable
 
-from quietphone.config import EVENT_RECORD_LENGTH, MOUSE_DOWN, MOUSE_UP
+from quietphone.config import (
+    APP_ACTIVATED,
+    APP_DEACTIVATED,
+    APP_EVENT,
+    EVENT_RECORD_LENGTH,
+    MOUSE_DOWN,
+    MOUSE_UP,
+    TAP_HOLD_SECONDS,
+    TAP_PREPARE_SECONDS,
+    TAP_SETTLE_SECONDS,
+)
 from quietphone.errors import (
     DELIVERY_UNKNOWN,
+    FOCUS_CHANGED,
+    HOST_FAILURE,
     UNSUPPORTED_OS,
     DeliveryUnknownError,
     NotDeliveredError,
@@ -27,15 +42,39 @@ class RecordPoster:
         raise DeliveryUnknownError("record post is unavailable")
 
 
-def encode_mouse_record(kind: int, window_id: int, gx: float, gy: float, lx: float, ly: float) -> bytes:
+def _blank(kind: int, window_id: int) -> bytearray:
     record = bytearray(EVENT_RECORD_LENGTH)
     record[4] = EVENT_RECORD_LENGTH
     record[8] = kind
+    struct.pack_into("<I", record, 0x3C, window_id)
+    return record
+
+
+def encode_mouse_record(kind: int, window_id: int, gx: float, gy: float, lx: float, ly: float) -> bytes:
+    record = _blank(kind, window_id)
     record[0x3A] = 0x10
     struct.pack_into("<dd", record, 0x10, gx, gy)
     struct.pack_into("<dd", record, 0x20, lx, ly)
-    struct.pack_into("<I", record, 0x3C, window_id)
     return bytes(record)
+
+
+def encode_key_window_record(kind: int, window_id: int) -> bytes:
+    """A press with no location. It makes the window key inside its app and presses nothing."""
+    record = _blank(kind, window_id)
+    record[0x3A] = 0x10
+    record[0x20:0x30] = b"\xff" * 16
+    return bytes(record)
+
+
+def encode_app_record(window_id: int, state: int) -> bytes:
+    """Tell the app it became active or inactive. WindowServer's front process is untouched."""
+    record = _blank(APP_EVENT, window_id)
+    record[0x8A] = state
+    return bytes(record)
+
+
+def _no_pause(_seconds: float) -> None:
+    return None
 
 
 def post_tap(
@@ -46,21 +85,77 @@ def post_tap(
     gy: float,
     lx: float,
     ly: float,
-    probe: object = None,
+    probe: Callable[[], None] | None = None,
+    *,
+    pause: Callable[[float], None] = _no_pause,
+    taken_over: Callable[[], bool] | None = None,
 ) -> None:
-    """Post one down and one up. A probe between them never causes a second tap."""
+    """Prepare the app, post one down and one up, then release the app.
+
+    probe runs three times: after the app is prepared, when a failure still means nothing
+    was pressed; while the press is held, when a failure completes the pair and is unknown;
+    and after the pair, when a failure is unknown. Nothing here ever posts a second press.
+    """
     serial = poster.process_serial(pid)
-    poster.post_record(serial, encode_mouse_record(MOUSE_DOWN, window_id, gx, gy, lx, ly))
     try:
-        if probe is not None:
-            probe()  # type: ignore[operator]
-    except DeliveryUnknownError:
-        _complete_up(poster, serial, window_id, gx, gy, lx, ly)
+        _prepare(poster, serial, window_id, pause, probe)
+        poster.post_record(serial, encode_mouse_record(MOUSE_DOWN, window_id, gx, gy, lx, ly))
+        try:
+            pause(TAP_HOLD_SECONDS)
+            if probe is not None:
+                probe()
+        except DeliveryUnknownError:
+            _complete_up(poster, serial, window_id, gx, gy, lx, ly)
+            raise
+        except Exception as exc:
+            _complete_up(poster, serial, window_id, gx, gy, lx, ly)
+            raise DeliveryUnknownError("mouse-up result is unknown") from exc
+        poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
+        pause(TAP_SETTLE_SECONDS)
+        try:
+            if probe is not None:
+                probe()
+        except Exception as exc:
+            raise DeliveryUnknownError("activity right after the press") from exc
+    finally:
+        _release(poster, serial, window_id, taken_over)
+
+
+def _prepare(
+    poster: RecordPoster,
+    serial: object,
+    window_id: int,
+    pause: Callable[[float], None],
+    probe: Callable[[], None] | None,
+) -> None:
+    """Make the app believe it is active and its window key. Nothing is pressed yet."""
+    try:
+        poster.post_record(serial, encode_app_record(window_id, APP_ACTIVATED))
+        pause(TAP_PREPARE_SECONDS)
+        poster.post_record(serial, encode_key_window_record(MOUSE_DOWN, window_id))
+        poster.post_record(serial, encode_key_window_record(MOUSE_UP, window_id))
+        pause(TAP_PREPARE_SECONDS)
+    except Exception as exc:
+        raise NotDeliveredError(HOST_FAILURE, "The mirror could not be prepared. No tap was made.") from exc
+    if probe is None:
+        return
+    try:
+        probe()
+    except NotDeliveredError:
         raise
     except Exception as exc:
-        _complete_up(poster, serial, window_id, gx, gy, lx, ly)
-        raise DeliveryUnknownError("mouse-up result is unknown") from exc
-    poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
+        message = "Focus or the pointer changed while the mirror was being prepared. No tap was made."
+        raise NotDeliveredError(FOCUS_CHANGED, message) from exc
+
+
+def _release(poster: RecordPoster, serial: object, window_id: int, taken_over: Callable[[], bool] | None) -> None:
+    """Tell the app it is inactive again, unless a person is using it now."""
+    try:
+        if taken_over is not None and taken_over():
+            return
+        poster.post_record(serial, encode_app_record(window_id, APP_DEACTIVATED))
+    except Exception:  # The tap result matters more. The next real activation resets this state.
+        return
 
 
 def _complete_up(

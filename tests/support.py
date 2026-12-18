@@ -151,6 +151,9 @@ class FakePlatform:
     def mirror_on_screen(self, window: Window) -> bool | None:
         return self.on_screen
 
+    def while_busy(self, work: Callable[[], Any], tick: Callable[[], None]) -> Any:
+        return work()
+
     def doctor_readers(self) -> dict[str, Callable[[], Any]]:
         return {
             "macos": lambda: "27.0",
@@ -164,6 +167,7 @@ class FakePlatform:
             "skylight_library_present": lambda: True,
             "mirror_process_running": lambda: self.running,
             "interpreter_stable": lambda: True,
+            "pointer_hit_test": lambda: self.hit_testing,
             "hardware_verified": lambda: False,
         }
 

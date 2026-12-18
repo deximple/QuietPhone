@@ -74,7 +74,7 @@ def _post(platform: FakePlatform, after: list | None = None) -> None:
 
 def test_window_number_rejects_unusable_hits() -> None:
     assert interpret_window_number(99) == 99
-    assert interpret_window_number(0) == 0
+    assert interpret_window_number(0) is None
     assert interpret_window_number(7) == 7
     assert interpret_window_number(-1) is None
     assert interpret_window_number(True) is None

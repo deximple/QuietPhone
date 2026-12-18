@@ -29,6 +29,7 @@ def _ready_facts(**overrides):
         "skylight_library_present": lambda: True,
         "mirror_process_running": lambda: True,
         "interpreter_stable": lambda: True,
+        "pointer_hit_test": lambda: True,
         "hardware_verified": lambda: False,
     }
     facts.update(overrides)
@@ -166,6 +167,7 @@ def test_process_restart_expiry_generation_and_window_drop_approval() -> None:
     moved = arm(FakePlatform())
     moved.tokens = [token("Settings")]
     moved.windows = [Window(42, 99, "QA Handset", 10, 20, 200, 500)]
+    moved.pointer_window = 55
     assert tap_text(moved, "Settings")["code"] == "DEVICE_IDENTITY_UNVERIFIED"
     assert moved.submitted == []
     assert session_status(moved)["data"]["reason"] == "window_changed"
@@ -320,6 +322,7 @@ def test_platforms_share_the_doctor_input_predicate(tmp_path: Path) -> None:
         "skylight_library_present": lambda: True,
         "mirror_process_running": lambda: True,
         "interpreter_stable": lambda: True,
+        "pointer_hit_test": lambda: True,
         "hardware_verified": lambda: False,
     }
     services = MacServices(

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Background iPhone Mirroring control for local AI agents. The Mac stays in the foreground."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12"
 authors = [{ name = "Industrial Movement" }]
 keywords = [
@@ -35,9 +35,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/deximple/quietphone"
-Repository = "https://github.com/deximple/quietphone"
-Changelog = "https://github.com/deximple/quietphone/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/deximple/QuietPhone"
+Repository = "https://github.com/deximple/QuietPhone"
+Changelog = "https://github.com/deximple/QuietPhone/blob/main/CHANGELOG.md"
 
 [project.scripts]
 quietphone = "quietphone.cli:main"
@@ -51,9 +51,10 @@ packages = ["src/quietphone"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
-addopts = "-m 'not hardware' --cov=quietphone --cov-report=term-missing --cov-fail-under=80"
+addopts = "-m 'not hardware and not live' --cov=quietphone --cov-report=term-missing --cov-fail-under=80"
 markers = [
     "hardware: opt-in tests that require a manually connected iPhone",
+    "live: opt-in read-only checks of the macOS adapters, without input or capture",
 ]
 
 [tool.coverage.run]

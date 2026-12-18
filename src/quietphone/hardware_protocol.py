@@ -117,7 +117,8 @@ def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     )
     if passed:
         return {"ok": True, "state": "passed"}
-    if delivery == "unknown" or effect == "unverified":
+    unread = delivery == "submitted" and effect == "not_checked"
+    if delivery == "unknown" or effect == "unverified" or unread:
         return {"ok": False, "state": "unverified"}
     return {"ok": False, "state": "failed"}
 
@@ -280,6 +281,7 @@ def public_hardware_record(report: dict[str, Any]) -> dict[str, Any]:
         "delivery": tap.get("delivery") if tap.get("delivery") in _DELIVERIES else None,
         "effect": verify.get("effect") if verify.get("effect") in _EFFECTS else None,
         "code": verify.get("code") if isinstance(verify.get("code"), str) else None,
+        "tap_code": tap.get("code") if tap.get("code") in errors.PUBLIC_CODES else None,
         "target": target if isinstance(target, str) and target in _TARGET_REASONS else None,
         "conflict": _conflict_fields(tap),
     }

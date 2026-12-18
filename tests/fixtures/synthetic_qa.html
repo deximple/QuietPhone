@@ -17,12 +17,13 @@
     .mark {
       margin: 0;
       font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-      font-size: 13px;
+      font-size: 18px;
       letter-spacing: 0.04em;
     }
-    #run-id { margin: 8px 0 0; font-size: 22px; }
-    #tap-count { margin: 12px 0 20px; font-size: 15px; }
+    #run-id { margin: 8px 0 0; font-family: system-ui, sans-serif; font-size: 24px; }
+    #tap-count { margin: 12px 0 20px; font-family: system-ui, sans-serif; font-size: 24px; }
     button {
+      box-sizing: border-box;
       display: block;
       width: 100%;
       margin: 0 0 12px;
@@ -45,7 +46,7 @@
   <main>
     <p class="mark" id="marker">QP-SYNTHETIC-QA</p>
     <p id="run-id"></p>
-    <p id="tap-count">taps 0</p>
+    <p id="tap-count">Script is off</p>
     <section id="primary">
       <p class="note">Synthetic fixture. No personal data.</p>
       <button type="button" id="settings">Settings</button>
@@ -85,6 +86,8 @@
         run = "QP-RUN-" + body;
       }
       document.getElementById("run-id").textContent = run;
+      // Written here, not in the markup, so a preview that ignores scripts is not the fixture.
+      document.getElementById("tap-count").textContent = "taps 0";
 
       function count() {
         taps += 1;

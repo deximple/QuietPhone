@@ -1,7 +1,8 @@
 """Command orchestration. Input is refused unless every check passes."""
 
 from collections.abc import Callable
-from typing import Any, Protocol
+from contextlib import suppress
+from typing import Any, Protocol, TypeVar
 
 from quietphone import errors
 from quietphone.config import (
@@ -9,6 +10,7 @@ from quietphone.config import (
     FOCUS_GUARD_SAMPLES,
     IDLE_SECONDS,
     MAX_WAIT_SECONDS,
+    MIN_CONFIDENCE,
     WAIT_POLL_SECONDS,
 )
 from quietphone.conflict import ConflictWatch
@@ -21,9 +23,11 @@ from quietphone.focus import (
     same_pointer,
 )
 from quietphone.hostfacts import input_failed_without_mirror, required_input_met
-from quietphone.matching import candidates, safe_local_point, screen_blocks_input
+from quietphone.matching import candidates, safe_local_point, screen_blocks_input, whole_labels
 from quietphone.models import FocusSample, OcrToken, Window
 from quietphone.results import make_result, refusal
+
+T = TypeVar("T")
 
 
 class Platform(Protocol):
@@ -69,6 +73,8 @@ class Platform(Protocol):
 
     def mirror_on_screen(self, window: Window) -> bool | None: ...
 
+    def while_busy(self, work: Callable[[], T], tick: Callable[[], None]) -> T: ...
+
     def host_facts(self) -> dict[str, Any]: ...
 
 
@@ -76,8 +82,36 @@ def _retryable(code: str) -> bool:
     return code in errors.RETRYABLE
 
 
+def _host_failure(command: str, exc: Exception, *, posted: bool = False) -> dict[str, Any]:
+    """Name the failure type only. Its message can contain a path or screen text."""
+    data = {"error": type(exc).__name__}
+    if posted:
+        return refusal(
+            command,
+            errors.DELIVERY_UNKNOWN,
+            "The host failed around a submitted tap. It was not repeated.",
+            "Read the screen with quietphone verify before any other action.",
+            retry_safe=False,
+            delivery="unknown",
+            effect="unverified",
+            data=data,
+        )
+    return refusal(
+        command,
+        errors.HOST_FAILURE,
+        "A macOS call or helper program failed. Nothing was sent.",
+        "Run quietphone doctor, then look again.",
+        retry_safe=False,
+        data=data,
+    )
+
+
 def _locked(platform: Platform, command: str, body: Callable[[], dict[str, Any]]) -> dict[str, Any]:
-    if not platform.try_lock():
+    try:
+        owned = platform.try_lock()
+    except OSError as exc:
+        return _host_failure(command, exc)
+    if not owned:
         return refusal(
             command,
             errors.DEVICE_BUSY,
@@ -87,8 +121,12 @@ def _locked(platform: Platform, command: str, body: Callable[[], dict[str, Any]]
         )
     try:
         return body()
+    except Exception as exc:
+        return _host_failure(command, exc)
     finally:
-        platform.release_lock()
+        # The kernel frees the lock when the process exits. Losing the result of a tap is worse.
+        with suppress(OSError):
+            platform.release_lock()
 
 
 def _require_window(platform: Platform, command: str) -> tuple[Window | None, dict[str, Any] | None]:
@@ -187,6 +225,49 @@ def _note_parallel(platform: Platform, watch: ConflictWatch, sample: FocusSample
     watch.note(sample, hit, window)
 
 
+def _watched(platform: Platform, window: Window, watch: ConflictWatch | None, work: Callable[[], T]) -> T:
+    """Run a slow read. Parallel mode keeps sampling, so a short visit to the phone is not missed."""
+    if watch is None:
+        return work()
+    return platform.while_busy(work, lambda: _note_parallel(platform, watch, platform.sample_focus(), window))
+
+
+def _read_screen(
+    platform: Platform, window: Window, command: str, watch: ConflictWatch | None
+) -> tuple[list[OcrToken], dict[str, Any] | None]:
+    tokens = _watched(platform, window, watch, lambda: platform.recognize(window))
+    if watch is not None:
+        conflict = _conflict_refusal(command, watch, window)
+        if conflict is not None:
+            return [], conflict
+    return tokens, _classify(command, tokens)
+
+
+def _resting_pointer(platform: Platform, command: str, window: Window) -> dict[str, Any] | None:
+    """Strict input also yields to a pointer that rests on the phone while the Mac is idle."""
+    try:
+        hit = platform.pointer_window_id()
+    except Exception:
+        hit = None
+    if hit is None or hit <= 0:
+        return refusal(
+            command,
+            errors.ACTIVITY_UNKNOWN,
+            "The window under the pointer could not be determined.",
+            "Nothing was sent. Do not guess which window was under the pointer.",
+            retry_safe=False,
+        )
+    if hit == window.window_id:
+        return refusal(
+            command,
+            errors.HUMAN_ACTIVE,
+            "The pointer is on the mirror window.",
+            "Move the pointer off the phone window, then retry.",
+            retry_safe=False,
+        )
+    return None
+
+
 def _preface(
     platform: Platform,
     command: str,
@@ -210,7 +291,7 @@ def _preface(
             command,
             errors.PERMISSION_REQUIRED,
             "Input dependencies are missing. Doctor would report input_ready false.",
-            "Grant Screen Recording and Accessibility to the stable interpreter. QuietPhone will not change them.",
+            "Run quietphone doctor. Grant Screen Recording and Accessibility to the app that runs QuietPhone.",
             retry_safe=False,
         )
     if not needs_input and not permissions.capture_ready:
@@ -229,7 +310,7 @@ def _preface(
             command,
             errors.PERMISSION_REQUIRED,
             "Input dependencies are missing. Doctor would report input_ready false.",
-            "Grant Screen Recording and Accessibility to the stable interpreter. QuietPhone will not change them.",
+            "Run quietphone doctor. Grant Screen Recording and Accessibility to the app that runs QuietPhone.",
             retry_safe=False,
         )
     if mode == "strict" and platform.idle_seconds() < IDLE_SECONDS:
@@ -263,7 +344,15 @@ def _preface(
             retry_safe=False,
             focus=focus_report([sample], window.pid),
         )
-    confirmation = platform.confirm_window(window)
+    elif needs_input:
+        resting = _resting_pointer(platform, command, window)
+        if resting is not None:
+            return None, None, resting
+    confirmation = _watched(platform, window, watch, lambda: platform.confirm_window(window))
+    if watch is not None:
+        blocked = _conflict_refusal(command, watch, window)
+        if blocked is not None:
+            return None, None, blocked
     if needs_input and confirmation != "confirmed":
         return None, None, refusal(
             command,
@@ -410,10 +499,18 @@ def find_text(platform: Platform, query: str, *, mode: str = "strict") -> dict[s
             return failed or refusal(
                 "find", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False
             )
-        tokens = platform.recognize(window)
-        blocked = _classify("find", tokens)
+        tokens, blocked = _read_screen(platform, window, "find", watch)
         if blocked is not None:
             return blocked
+        if not tokens:
+            return refusal(
+                "find",
+                errors.EFFECT_UNVERIFIED,
+                "OCR returned nothing, so the search has no answer.",
+                "Look again. An empty reading is not proof that the label is absent.",
+                retry_safe=False,
+                effect="unverified",
+            )
         found = candidates(tokens, query)
         return make_result(
             "find",
@@ -437,8 +534,7 @@ def verify_text(platform: Platform, query: str, *, mode: str = "strict") -> dict
         window, _baseline, failed = _preface(platform, "verify", needs_input=False, mode=mode, watch=watch)
         if failed is not None or window is None:
             return failed or refusal("verify", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-        tokens = platform.recognize(window)
-        blocked = _classify("verify", tokens)
+        tokens, blocked = _read_screen(platform, window, "verify", watch)
         if blocked is not None:
             return blocked
         if not tokens:
@@ -487,7 +583,7 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
     rejected = _accept_mode(platform, "wait", mode)
     if rejected is not None:
         return rejected
-    if timeout <= 0 or timeout > MAX_WAIT_SECONDS:
+    if not 0 < timeout <= MAX_WAIT_SECONDS:  # Also refuses NaN.
         return refusal(
             "wait",
             errors.USAGE,
@@ -505,8 +601,7 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
                 return failed
             if window is None:
                 return refusal("wait", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-            tokens = platform.recognize(window)
-            blocked = _classify("wait", tokens)
+            tokens, blocked = _read_screen(platform, window, "wait", watch)
             if blocked is not None:
                 return blocked
             found = candidates(tokens, query)
@@ -548,17 +643,16 @@ def _recheck_screen(
     query: str,
     point: tuple[int, int],
     require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None = None,
+    watch: ConflictWatch | None = None,
 ) -> dict[str, Any] | None:
-    tokens = platform.recognize(window)
+    tokens, blocked = _read_screen(platform, window, "tap", watch)
+    if blocked is not None:
+        return blocked
     if require is None:
-        if screen_blocks_input(tokens) is not None or len(candidates(tokens, query)) != 1:
-            fresh = None
-        else:
-            fresh = safe_local_point(candidates(tokens, query)[0], window)
+        found = whole_labels(tokens, query)
+        sure = len(found) == 1 and found[0].confidence >= MIN_CONFIDENCE
+        fresh = safe_local_point(found[0], window) if sure else None
     else:
-        blocked = _classify("tap", tokens)
-        if blocked is not None:
-            return blocked
         fresh = require(tokens, window)
     if fresh is None or fresh != point:
         return refusal(
@@ -791,7 +885,80 @@ def _commit_gate(
             retry_safe=False,
             focus=focus_report([baseline, sample], window.pid),
         )
-    return None
+    return _resting_pointer(platform, command, window)
+
+
+def _report_tap(
+    platform: Platform,
+    query: str,
+    window: Window,
+    baseline: FocusSample,
+    guarded: list[FocusSample],
+    point: tuple[int, int],
+    mode: str,
+    watch: ConflictWatch | None,
+) -> dict[str, Any]:
+    """Describe a pair that was already posted. Nothing here sends input."""
+    after = platform.sample_focus()
+    report = focus_report([*guarded, after], window.pid)
+    # The backend told the mirror app it was active for the press. That is not a front-process change.
+    report["mirror_app_notified_active"] = True
+    if mode == "parallel" and watch is not None:
+        _note_parallel(platform, watch, after, window)
+        report.update(watch.fields(target_verified=watch.blocked() is None))
+        if watch.blocked() is not None:
+            return refusal(
+                "tap",
+                errors.DELIVERY_UNKNOWN,
+                "The mirror was touched around the submitted tap. It was not repeated.",
+                "Check the phone visually before any other action.",
+                retry_safe=False,
+                delivery="unknown",
+                effect="unverified",
+                focus=report,
+            )
+        return make_result(
+            "tap",
+            ok=True,
+            message="Tap was submitted to the mirror window while other Mac apps stayed in use.",
+            delivery="submitted",
+            effect="unverified",
+            retry_safe=False,
+            focus=report,
+            data={"label": query, "x": point[0], "y": point[1], "mode": "parallel"},
+        )
+    if not same_owner(baseline, after) or mirror_has_focus(after, window.pid):
+        return refusal(
+            "tap",
+            errors.FOCUS_CHANGED,
+            "Focus changed around the submitted tap. It was not repeated.",
+            "Check the phone visually. Do not tap again unless the screen shows no change.",
+            retry_safe=False,
+            delivery="submitted",
+            effect="unverified",
+            focus=report,
+        )
+    if not same_pointer(baseline, after):
+        return refusal(
+            "tap",
+            errors.POINTER_CHANGED,
+            "The pointer changed around the submitted tap. It was not repeated.",
+            "Check the phone visually before trying again.",
+            retry_safe=False,
+            delivery="submitted",
+            effect="unverified",
+            focus=report,
+        )
+    return make_result(
+        "tap",
+        ok=True,
+        message="Tap was submitted to the mirror window. The phone-side effect was not verified.",
+        delivery="submitted",
+        effect="unverified",
+        retry_safe=False,
+        focus=report,
+        data={"label": query, "x": point[0], "y": point[1]},
+    )
 
 
 def tap_text(
@@ -810,18 +977,17 @@ def tap_text(
         window, baseline, failed = _preface(platform, "tap", needs_input=True, mode=mode, watch=watch)
         if failed is not None or window is None or baseline is None:
             return failed or refusal("tap", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-        tokens = platform.recognize(window)
-        blocked = _classify("tap", tokens)
+        tokens, blocked = _read_screen(platform, window, "tap", watch)
         if blocked is not None:
             return blocked
         if require is None:
-            found = candidates(tokens, query)
-            if not found:
+            found = whole_labels(tokens, query)
+            if not found or (len(found) == 1 and found[0].confidence < MIN_CONFIDENCE):
                 return refusal(
                     "tap",
                     errors.TARGET_NOT_FOUND,
-                    "No unique confident label matches.",
-                    "Run quietphone find with a more specific label. Coordinates are not accepted.",
+                    "No confident label is exactly that text.",
+                    "Run quietphone find, then pass the whole label. Coordinates are not accepted.",
                     retry_safe=True,
                 )
             if len(found) > 1:
@@ -829,7 +995,7 @@ def tap_text(
                     "tap",
                     errors.TARGET_AMBIGUOUS,
                     "More than one label matches. QuietPhone did not choose one.",
-                    "Pass a label that appears once.",
+                    "Go to a screen where the label appears once.",
                     retry_safe=True,
                     ocr_text_returned=True,
                     data={"matches": [_public_match(token) for token in found]},
@@ -856,15 +1022,14 @@ def tap_text(
         drifted = _reread(platform, window, "tap", baseline, mode=mode, watch=watch)
         if drifted is not None:
             return drifted
-        restale = _recheck_screen(platform, window, query, point, require)
+        restale = _recheck_screen(platform, window, query, point, require, watch)
         if restale is not None:
             return restale
         guarded, guard_failure = _guard_focus(platform, baseline, window, "tap", mode=mode, watch=watch)
         if guard_failure is not None:
             return guard_failure
         if require is not None:
-            final_tokens = platform.recognize(window)
-            final_block = _classify("tap", final_tokens)
+            final_tokens, final_block = _read_screen(platform, window, "tap", watch)
             if final_block is not None:
                 return final_block
             if require(final_tokens, window) != point:
@@ -881,6 +1046,10 @@ def tap_text(
 
         def probe() -> None:
             sample = platform.sample_focus()
+            if not _session_matches(platform, window):
+                raise errors.NotDeliveredError(
+                    errors.DEVICE_IDENTITY_UNVERIFIED, "The approval ended before the press. No tap was made."
+                )
             if mode == "parallel":
                 if watch is None:
                     raise errors.DeliveryUnknownError("activity during delivery")
@@ -916,64 +1085,12 @@ def tap_text(
                 "No substitute input path was used.",
                 retry_safe=False,
             )
-        after = platform.sample_focus()
-        report = focus_report([*guarded, after], window.pid)
-        if mode == "parallel" and watch is not None:
-            _note_parallel(platform, watch, after, window)
-            report.update(watch.fields(target_verified=watch.blocked() is None))
-            if watch.blocked() is not None:
-                return refusal(
-                    "tap",
-                    errors.DELIVERY_UNKNOWN,
-                    "The mirror was touched around the submitted tap. It was not repeated.",
-                    "Check the phone visually before any other action.",
-                    retry_safe=False,
-                    delivery="unknown",
-                    effect="unverified",
-                    focus=report,
-                )
-            return make_result(
-                "tap",
-                ok=True,
-                message="Tap was submitted to the mirror window while other Mac apps stayed in use.",
-                delivery="submitted",
-                effect="unverified",
-                retry_safe=False,
-                focus=report,
-                data={"label": query, "x": point[0], "y": point[1], "mode": "parallel"},
-            )
-        if not same_owner(baseline, after) or mirror_has_focus(after, window.pid):
-            return refusal(
-                "tap",
-                errors.FOCUS_CHANGED,
-                "Focus changed around the submitted tap. It was not repeated.",
-                "Check the phone visually. Do not tap again unless the screen shows no change.",
-                retry_safe=False,
-                delivery="submitted",
-                effect="unverified",
-                focus=report,
-            )
-        if not same_pointer(baseline, after):
-            return refusal(
-                "tap",
-                errors.POINTER_CHANGED,
-                "The pointer changed around the submitted tap. It was not repeated.",
-                "Check the phone visually before trying again.",
-                retry_safe=False,
-                delivery="submitted",
-                effect="unverified",
-                focus=report,
-            )
-        return make_result(
-            "tap",
-            ok=True,
-            message="Tap was submitted to the mirror window. The phone-side effect was not verified.",
-            delivery="submitted",
-            effect="unverified",
-            retry_safe=False,
-            focus=report,
-            data={"label": query, "x": point[0], "y": point[1]},
-        )
+        except Exception as exc:
+            return _host_failure("tap", exc, posted=True)
+        try:
+            return _report_tap(platform, query, window, baseline, guarded, point, mode, watch)
+        except Exception as exc:
+            return _host_failure("tap", exc, posted=True)
 
     return _locked(platform, "tap", body)
 
@@ -991,8 +1108,7 @@ def read_screen_tokens(platform: Platform, *, mode: str = "strict") -> tuple[lis
         window, _baseline, failed = _preface(platform, "verify", needs_input=False, mode=mode, watch=watch)
         if failed is not None or window is None:
             return failed or refusal("verify", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-        tokens = platform.recognize(window)
-        blocked = _classify("verify", tokens)
+        tokens, blocked = _read_screen(platform, window, "verify", watch)
         if blocked is not None:
             return blocked
         found.extend(tokens)

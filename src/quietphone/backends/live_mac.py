@@ -75,17 +75,14 @@ def _live_services() -> MacServices:
     def pointer_window_id() -> int | None:
         """Topmost window under the pointer, in AppKit's own coordinate space."""
         try:
-            appkit = _appkit()
-            point = appkit.NSEvent.mouseLocation()
-            number = appkit.NSWindow.windowNumberAtPoint_belowWindowWithWindowNumber_(point, 0)
+            point = _appkit().NSEvent.mouseLocation()
         except Exception:
             return None
-        from quietphone.hit_test import interpret_window_number
-
-        return interpret_window_number(number)
+        return window_id_at(point)
 
     def hit_testing_available() -> bool:
-        return True
+        """The pointer is always over some window, so one query shows whether the test works."""
+        return pointer_window_id() is not None
 
     def mirror_on_screen(window: Window) -> bool | None:
         """True when this window id is on the current Space. Occlusion is separate."""
@@ -130,7 +127,10 @@ def _live_services() -> MacServices:
             )
 
         def reader(path: Path) -> list[OcrToken]:
-            return _read_vision(path, window.width, window.height)
+            import objc
+
+            with objc.autorelease_pool():  # This may run on a worker thread.
+                return _read_vision(path, window.width, window.height)
 
         return process_private_capture(writer, reader)
 
@@ -161,13 +161,15 @@ def _live_services() -> MacServices:
             "post_event": lambda: permissions().post_event,
             "accessibility": lambda: permissions().accessibility,
             "skylight_library_present": _skylight_present,
+            "pointer_hit_test": hit_testing_available,
             "mirror_process_running": process_running,
-            "interpreter": _interpreter_path,
+            "interpreter": _interpreter_label,
             "interpreter_stable": _interpreter_stable,
             "hardware_verified": lambda: False,
         }
 
     from quietphone.backends.skylight import load_poster
+    from quietphone.backends.watching import run_watched
     from quietphone.session_store import SessionStore
 
     support = Path.home() / "Library" / "Application Support" / "QuietPhone"
@@ -220,7 +222,25 @@ def _live_services() -> MacServices:
         pointer_window_id=pointer_window_id,
         hit_testing_available=hit_testing_available,
         mirror_on_screen=mirror_on_screen,
+        while_busy=run_watched,
     )
+
+
+def window_id_at(point: Any) -> int | None:
+    """Topmost window at an AppKit point. None when the answer cannot be trusted.
+
+    windowNumberAtPoint answers 0 for every point until the process has a shared
+    application. Creating one does not activate it or take focus.
+    """
+    from quietphone.hit_test import interpret_window_number
+
+    try:
+        appkit = _appkit()
+        appkit.NSApplication.sharedApplication()
+        number = appkit.NSWindow.windowNumberAtPoint_belowWindowWithWindowNumber_(point, 0)
+    except Exception:
+        return None
+    return interpret_window_number(number)
 
 
 def _appkit() -> Any:
@@ -270,6 +290,13 @@ def _interpreter_path() -> str:
     return os.path.realpath(sys.executable)
 
 
+def _interpreter_label() -> str:
+    """The path shown to a person. The home directory is shortened, so it carries no user name."""
+    path = _interpreter_path()
+    home = str(Path.home())
+    return "~" + path[len(home) :] if path.startswith(home + "/") else path
+
+
 def _interpreter_stable() -> bool:
     from quietphone.install_check import interpreter_is_stable
 
@@ -299,7 +326,7 @@ def _read_vision(path: Path, width: float, height: float) -> list[OcrToken]:
     )
     ok, _error = handler.performRequests_error_([request], None)
     if not ok:
-        return []
+        raise RuntimeError("Vision could not read the capture")
     rows: list[tuple[str, float, float, float, float, float]] = []
     for observation in request.results() or []:
         top = observation.topCandidates_(1)

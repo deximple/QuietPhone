@@ -16,6 +16,11 @@ MIN_PORTRAIT_WIDTH = 80
 IDLE_SECONDS = 1.5
 FOCUS_GUARD_SAMPLES = 4
 FOCUS_GUARD_INTERVAL_SECONDS = 0.025
+# Timings follow the two upstream drivers. Without the prepare step, only the first press after a real
+# activation of the mirror reached a real phone.
+TAP_PREPARE_SECONDS = 0.12
+TAP_HOLD_SECONDS = 0.05
+TAP_SETTLE_SECONDS = 0.2
 SESSION_TTL_SECONDS = 900
 FIXTURE_MARKER = "QP-SYNTHETIC-QA"
 FIXTURE_OBSERVE_ATTEMPTS = 4
@@ -28,3 +33,6 @@ SKILL_MARKER = "quietphone-skill-marker: v0.1.0"
 EVENT_RECORD_LENGTH = 0xF8
 MOUSE_DOWN = 1
 MOUSE_UP = 2
+APP_EVENT = 13  # AppKit-defined event. Its subtype says activated or deactivated.
+APP_ACTIVATED = 1
+APP_DEACTIVATED = 2

@@ -6,6 +6,7 @@ import stat
 from pathlib import Path
 from typing import Any
 
+from quietphone.config import SESSION_TTL_SECONDS
 from quietphone.models import Window
 
 
@@ -30,7 +31,8 @@ def stale_reason(
     """Why a stored approval cannot be used. None means the record itself is current."""
     if record is None:
         return "missing"
-    if now >= float(record["expires_at"]):
+    # A second of slack covers float rounding. Anything longer was not written by accept.
+    if not 0 < float(record["expires_at"]) - now <= SESSION_TTL_SECONDS + 1:
         return "expired"
     if float(record["process_epoch"]) != process_epoch:
         return "process_restart"
@@ -91,7 +93,7 @@ class SessionStore:
                 "mirror_generation": int(_number(payload, "mirror_generation", int)),
                 "expires_at": float(_number(payload, "expires_at", float)),
             }
-        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+        except (OSError, json.JSONDecodeError, KeyError, OverflowError, TypeError, ValueError):
             return None
         return record
 

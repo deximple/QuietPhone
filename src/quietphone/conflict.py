@@ -28,7 +28,7 @@ class ConflictWatch:
             self.unknown = True
         elif window.pid in focus:
             self.mirror_focus = True
-        if hit is None:
+        if hit is None or hit <= 0:
             self.unknown = True
         elif hit == window.window_id:
             self.pointer_on_mirror = True

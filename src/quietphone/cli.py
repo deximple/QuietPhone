@@ -26,6 +26,8 @@ from quietphone.session import (
 )
 from quietphone.skill_install import install_skill, uninstall_skill
 
+REFUSED = ("type", "scroll", "swipe", "drag", "key", "screenshot", "launch", "unlock", "clipboard")
+
 
 class UsageError(Exception):
     def __init__(self, message: str) -> None:
@@ -69,8 +71,8 @@ def parser() -> QuietParser:
     session.add_argument("action", choices=("confirm", "status", "clear"))
     focus = add("focus-test", "Sample focus and the pointer without sending input")
     focus.add_argument("--samples", type=int, default=FOCUS_TEST_SAMPLES)
-    for name in ("type", "scroll", "swipe", "drag", "key", "screenshot"):
-        add(name, "Refused in v0.1.0")
+    for name in REFUSED:
+        add(name, "Refused in v0.1.0").add_argument("rest", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
     skill = add("skill", "Install or uninstall the agent skill")
     skill.add_argument("action", choices=("install", "uninstall"))
     skill.add_argument("--apply", action="store_true")
@@ -123,7 +125,7 @@ def dispatch(args: argparse.Namespace, platform: object) -> dict[str, object]:
         if args.action == "install":
             return install_skill(dest, apply=args.apply)
         return uninstall_skill(dest, apply=args.apply)
-    if command in {"type", "scroll", "swipe", "drag", "key", "screenshot"}:
+    if command in REFUSED:
         return unsupported(command)
     return refusal("quietphone", USAGE, "Choose a command.", "Run quietphone --help.", retry_safe=False)
 

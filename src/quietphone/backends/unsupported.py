@@ -2,9 +2,11 @@
 
 import platform
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypeVar
 
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
+
+T = TypeVar("T")
 
 
 class UnsupportedPlatform:
@@ -73,6 +75,9 @@ class UnsupportedPlatform:
     def mirror_on_screen(self, window: Window) -> bool | None:
         return None
 
+    def while_busy(self, work: Callable[[], T], tick: Callable[[], None]) -> T:
+        return work()
+
     def doctor_readers(self) -> dict[str, Callable[[], Any]]:
         return {
             "macos": lambda: platform.mac_ver()[0],
@@ -84,5 +89,6 @@ class UnsupportedPlatform:
             "post_event": lambda: False,
             "accessibility": lambda: False,
             "skylight_library_present": lambda: False,
+            "pointer_hit_test": lambda: False,
             "mirror_process_running": lambda: False,
         }

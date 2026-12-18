@@ -18,6 +18,7 @@ _INPUT = _OBSERVE + (
     "skylight_library_present",
     "agent_desktop_on_path",
     "interpreter_stable",
+    "pointer_hit_test",
 )
 
 
@@ -62,6 +63,7 @@ def collect(readers: dict[str, Callable[[], Any]]) -> dict[str, Any]:
         "skylight_library_present": _flag(facts, "skylight_library_present"),
         "mirror_process_running": _flag(facts, "mirror_process_running"),
         "interpreter_stable": _flag(facts, "interpreter_stable"),
+        "pointer_hit_test": _flag(facts, "pointer_hit_test"),
     }
     observation = {name: checks[name] for name in _OBSERVE}
     required_input = {name: checks[name] for name in _INPUT}
@@ -99,7 +101,7 @@ def doctor(readers: dict[str, Callable[[], Any]], *, strict: bool) -> dict[str, 
             "doctor",
             PERMISSION_REQUIRED,
             message,
-            "Install the stable interpreter and grant only Screen Recording and Accessibility to it.",
+            "Use a stable interpreter, and grant only Screen Recording and Accessibility to the app that runs QuietPhone.",
             retry_safe=False,
             data=report,
         )

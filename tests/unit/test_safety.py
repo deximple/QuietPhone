@@ -79,15 +79,15 @@ def test_ambiguous_label_is_not_the_first_match() -> None:
     assert len(result["data"]["matches"]) == 2
 
 
-def test_low_confidence_match_is_ignored() -> None:
+def test_low_confidence_match_is_never_tapped() -> None:
     platform = arm(FakePlatform())
     platform.tokens = [token("Settings", confidence=0.49), token("Help", confidence=0.9, x=80)]
     result = tap_text(platform, "Settings")
     assert result["code"] == "TARGET_NOT_FOUND"
     platform.tokens = [token("Settings", confidence=0.49), token("Settings", confidence=0.5, x=80, y=220)]
     result = tap_text(platform, "Settings")
-    assert result["ok"] is True
-    assert platform.submitted[-1] == (7, 80, 220)
+    assert result["code"] == "TARGET_AMBIGUOUS"
+    assert platform.submitted == []
 
 
 def test_korean_label_matches_casefold() -> None:

@@ -136,3 +136,36 @@ def test_hardware_opt_in_selects_mode_before_the_live_platform() -> None:
     assert text.index("QUIETPHONE_HARDWARE_MODE") < text.index("live_platform")
     assert "confirm_session" not in text
     assert "retry_safe" not in text
+
+
+def test_prepared_page_is_readable_and_self_contained() -> None:
+    import base64
+    import importlib.util
+
+    from quietphone.matching import is_fixture_run_id
+
+    spec = importlib.util.spec_from_file_location("prepare", Path("scripts/prepare_synthetic_qa.py"))
+    assert spec is not None and spec.loader is not None
+    prepare = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(prepare)
+    for _ in range(50):
+        run_id = prepare.new_run_id()
+        assert is_fixture_run_id(run_id)
+        assert not set(run_id.removeprefix("QP-RUN-")) & set("08BO")
+    compact = prepare.compact_page("QP-RUN-12345679")
+    address = prepare.data_url(compact)
+    assert base64.b64decode(address.split(",", 1)[1]).decode("utf-8") == compact
+    assert len(address) < 1000, "a person may have to type or paste it"
+    assert "<script" not in compact, "Safari on a real iPhone did not run scripts in a data: page"
+    assert compact.count("QP-RUN-12345679") == 1
+    for count, label in (("taps 0", "Settings"), ("taps 1", "English Passed"), ("taps 2", "English Passed")):
+        assert count in compact and label in compact
+    full = prepare.SOURCE.read_text(encoding="utf-8")
+    assert "taps 0" not in full.split("<script>", 1)[0], "the counter must come from the script"
+    assert "http" not in full + compact
+
+
+def test_public_record_explains_a_refused_tap() -> None:
+    record = public_hardware_record({"tap": {"delivery": "refused", "code": "HUMAN_ACTIVE"}})
+    assert record["tap_code"] == "HUMAN_ACTIVE"
+    assert public_hardware_record({"tap": {"code": "QA Handset"}})["tap_code"] is None

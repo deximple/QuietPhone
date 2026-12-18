@@ -43,6 +43,7 @@ class _Poster:
 
     def post_record(self, serial: object, record: bytes) -> None:
         if self.fail_on is not None and len(self.records) == self.fail_on:
+            self.fail_on = None
             raise DeliveryUnknownError("rejected")
         self.records.append(record)
 
@@ -50,16 +51,19 @@ class _Poster:
 def test_tap_posts_down_and_up_without_a_front_process_call() -> None:
     poster = _Poster()
     post_tap(poster, 5, 9, 1, 2, 3, 4)
-    assert len(poster.records) == 2
-    assert poster.records[0][8] == 1
-    assert poster.records[1][8] == 2
+    assert [record[8] for record in poster.records] == [13, 1, 2, 1, 2, 13]
+    assert [poster.records[0][0x8A], poster.records[5][0x8A]] == [1, 2]
+    positioned = [record for record in poster.records[1:5] if bytes(record[0x20:0x30]) != b"\xff" * 16]
+    assert [record[8] for record in positioned] == [1, 2]
+    assert all(int.from_bytes(record[0x3C:0x40], "little") == 9 for record in poster.records)
 
 
 def test_failed_mouse_up_is_unknown() -> None:
-    poster = _Poster(fail_on=1)
+    poster = _Poster(fail_on=4)
     with pytest.raises(DeliveryUnknownError):
         post_tap(poster, 5, 9, 1, 2, 3, 4)
-    assert len(poster.records) == 1
+    assert [record[8] for record in poster.records] == [13, 1, 2, 1, 13], "the failed up is not posted again"
+    assert poster.records[-1][0x8A] == 2, "the app is still released"
 
 
 def test_importing_skylight_does_not_open_the_library(monkeypatch: pytest.MonkeyPatch) -> None:

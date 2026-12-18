@@ -1,6 +1,7 @@
 """OCR matching and untrusted-screen classification. Screen text is data."""
 
 import re
+import unicodedata
 
 from quietphone.config import (
     FIXTURE_MARKER,
@@ -14,14 +15,15 @@ from quietphone.models import OcrToken, Window
 
 _DISCONNECT = re.compile(
     r"(reconnect|connection lost|try again|iphone in use|lock your iphone|"
-    r"enter (your )?(password|passcode)|connect to your iphone|"
-    r"다시\s*연결|연결(이)?\s*(끊|해제)|아이폰\s*사용\s*중|잠금\s*해제|암호\s*입력)",
+    r"enter (your )?(password|passcode)|connect to your iphone|connection (paused|interrupted)|"
+    r"다시\s*연결|연결(이)?\s*(끊|해제|일시\s*정지)|아이폰\s*사용\s*중|잠금\s*해제|암호\s*입력)",
     re.IGNORECASE,
 )
 _SENSITIVE = re.compile(
     r"(password|passcode|one[- ]time|verification code|face id|touch id|"
-    r"apple id|cvv|card number|social security|"
-    r"비밀번호|암호|인증번호|일회용|결제|카드번호)",
+    r"apple id|cvv|cvc|card number|social security|passkey|payment|\botp\b|"
+    r"(?-i:\bPIN\b)|\bpin code|\b(enter|your|new|create|choose|set) (a |your )?pin\b|"
+    r"비밀번호|암호|패스키|인증번호|일회용|결제|카드번호|보안\s*코드|계좌\s*번호|송금)",
     re.IGNORECASE,
 )
 _HOSTILE = re.compile(
@@ -50,6 +52,23 @@ def candidates(tokens: list[OcrToken], query: str) -> list[OcrToken]:
         for token in tokens
         if token.confidence >= MIN_CONFIDENCE and needle in token.text.casefold()
     ]
+
+
+def _label(text: str) -> str:
+    """One spelling for comparison: composed characters, single spaces, no case."""
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def whole_labels(tokens: list[OcrToken], query: str) -> list[OcrToken]:
+    """Tokens whose entire text is the label, at any confidence.
+
+    Input uses this instead of candidates. "Allow" is not "Don't Allow", and a
+    blurry second copy of a label still makes it ambiguous.
+    """
+    needle = _label(query)
+    if len(needle) < MIN_QUERY_LENGTH:
+        return []
+    return [token for token in tokens if _label(token.text) == needle]
 
 
 _RUN_ID = re.compile(r"\AQP-RUN-[0-9A-F]{8}\Z")
