@@ -27,6 +27,6 @@ First public alpha.
 ### Known limits
 
 - One gesture. No typing, scrolling, or icon-only buttons.
-- More than two taps in a row, and strict mode with the final tap sequence, have not been measured on a phone.
+- Only synthetic test pages in Safari have been tapped on a real phone. Real apps have not.
 - Tested on one Mac, one macOS version, and one iPhone.
 - The tap depends on a private macOS interface.

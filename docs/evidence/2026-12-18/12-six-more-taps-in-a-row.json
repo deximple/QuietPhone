@@ -1,0 +1,109 @@
+{
+  "case": "series-parallel-b",
+  "mode": "parallel",
+  "tap_sequence": "current",
+  "limit": 6,
+  "confirm": true,
+  "attempts": [
+    {
+      "from": 26,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2575
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 22,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2663
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 23,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2556
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 24,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2581
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 25,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 3406
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 26,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2648
+      },
+      "phone": "changed"
+    }
+  ],
+  "summary": {
+    "submitted": 6,
+    "phone_changed": 6,
+    "phone_unchanged": 0,
+    "delivery_unknown": 0,
+    "refused_before_input": 0,
+    "tap_ms": [
+      2556,
+      2575,
+      2581,
+      2648,
+      2663,
+      3406
+    ]
+  },
+  "independent_observer": {
+    "seconds": 30.55,
+    "samples": 4107,
+    "gap_ms_p50": 6.0,
+    "gap_ms_max": 69.9,
+    "mirror_front_samples": 0,
+    "mirror_keyboard_samples": 0,
+    "distinct_front": 2,
+    "distinct_keyboard": 2,
+    "distinct_pointer_positions": 839,
+    "pointer_on_mirror_samples": 0,
+    "timeline_ms": {
+      "pointer_moved": 865,
+      "any_input": 47,
+      "front_app_changed": 1,
+      "mirror_had_focus": 0
+    }
+  },
+  "note": "Taps 5 to 10 of the same ten, while a person worked in other apps and switched between two of them."
+}

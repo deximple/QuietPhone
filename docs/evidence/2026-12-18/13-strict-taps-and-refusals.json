@@ -1,0 +1,127 @@
+{
+  "case": "series-strict-a",
+  "mode": "strict",
+  "tap_sequence": "current",
+  "limit": 3,
+  "confirm": true,
+  "attempts": [
+    {
+      "from": 22,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2677
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 23,
+      "tap": {
+        "ok": false,
+        "code": "HUMAN_ACTIVE",
+        "delivery": "refused",
+        "effect": "not_checked",
+        "ms": 2025
+      },
+      "phone": "not touched"
+    },
+    {
+      "from": 23,
+      "tap": {
+        "ok": false,
+        "code": "HUMAN_ACTIVE",
+        "delivery": "refused",
+        "effect": "not_checked",
+        "ms": 1662
+      },
+      "phone": "not touched"
+    },
+    {
+      "from": 23,
+      "tap": {
+        "ok": false,
+        "code": "HUMAN_ACTIVE",
+        "delivery": "refused",
+        "effect": "not_checked",
+        "ms": 1828
+      },
+      "phone": "not touched"
+    },
+    {
+      "from": 23,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2712
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 24,
+      "tap": {
+        "ok": false,
+        "code": "HUMAN_ACTIVE",
+        "delivery": "refused",
+        "effect": "not_checked",
+        "ms": 1992
+      },
+      "phone": "not touched"
+    },
+    {
+      "from": 24,
+      "tap": {
+        "ok": false,
+        "code": "HUMAN_ACTIVE",
+        "delivery": "refused",
+        "effect": "not_checked",
+        "ms": 1857
+      },
+      "phone": "not touched"
+    },
+    {
+      "from": 24,
+      "tap": {
+        "ok": false,
+        "code": "HUMAN_ACTIVE",
+        "delivery": "refused",
+        "effect": "not_checked",
+        "ms": 1646
+      },
+      "phone": "not touched"
+    }
+  ],
+  "summary": {
+    "submitted": 2,
+    "phone_changed": 2,
+    "phone_unchanged": 0,
+    "delivery_unknown": 0,
+    "refused_before_input": 6,
+    "tap_ms": [
+      2677,
+      2712
+    ]
+  },
+  "independent_observer": {
+    "seconds": 240.0,
+    "samples": 37457,
+    "gap_ms_p50": 5.7,
+    "gap_ms_max": 48.2,
+    "mirror_front_samples": 0,
+    "mirror_keyboard_samples": 0,
+    "distinct_front": 3,
+    "distinct_keyboard": 5,
+    "distinct_pointer_positions": 8050,
+    "pointer_on_mirror_samples": 0,
+    "timeline_ms": {
+      "pointer_moved": 8888,
+      "any_input": 409,
+      "front_app_changed": 7,
+      "mirror_had_focus": 0
+    }
+  },
+  "note": "Strict mode with the current tap sequence. Two taps in quiet moments, six refusals while a person worked. The observer stopped after 240 seconds."
+}
