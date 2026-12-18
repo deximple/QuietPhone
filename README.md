@@ -15,7 +15,9 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
 
-**English** · [한국어](README.ko.md)
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [Español](README.es.md)
+
+<a href="#install"><img src="https://img.shields.io/badge/Get%20started-Install%20QuietPhone-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Get started: install QuietPhone"></a>
 
 <br>
 
@@ -32,6 +34,7 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 
 **Contents** —
 [What it does](#what-it-does) ·
+[See it in action](#see-it-in-action) ·
 [How a tap goes](#how-a-tap-goes) ·
 [Install](#install) ·
 [Get started](#get-started) ·
@@ -54,6 +57,21 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 | **Presses only what you named** | `tap --text "Allow"` needs a label that is exactly "Allow". It will not press "Don't Allow". Two matches are refused, not guessed. |
 | **Says what it knows** | A tap is `submitted`, not "done". Whether the phone changed is a separate `verify`. Unknown delivery is reported as unknown and never sent twice. |
 | **Stays on your Mac** | On-device OCR. No cloud, no telemetry, no model API key. Captures are deleted before the command returns. |
+
+## See it in action
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/session-dark.svg">
+    <img src="docs/images/session-light.svg" width="760" alt="Three commands and their output. A parallel tap on Next is submitted while other Mac apps stay in use. Verify finds the label count 24. A strict tap is refused with HUMAN_ACTIVE because the Mac was used recently.">
+  </picture>
+</p>
+
+1. **Tap** — the agent presses `Next` on the phone. You keep typing. The mirror window stays behind.
+2. **Verify** — it reads the screen again and finds the new label. A tap is never called done before this.
+3. **Yield** — in strict mode it will not tap while you are using the Mac. It says so and stops.
+
+<sub>The commands and output are real. The phone is drawn, not photographed: no screenshot of a real phone is kept.</sub>
 
 ## How a tap goes
 
@@ -145,19 +163,21 @@ Exit codes: `0` done, `2` usage, `3` refused, `4` not found or no mirror, `5` am
 
 ## Checked on a real iPhone
 
-On 2026-12-18, on macOS 27.2.1, against a synthetic page with a tap counter. The records are in [docs/evidence](docs/evidence/2026-12-18).
+On 2026-12-18, on macOS 27.2.1, against synthetic pages with a tap counter. The records are in [docs/evidence](docs/evidence/2026-12-18).
 
 | Check | Result |
 |---|---|
-| Parallel tap while a person worked in another app | Phone went from `taps 0` to `taps 1`. The figure above is this run |
-| Two taps in a row while a person worked | Both changed the phone, `taps 0` to `1` to `2`. The pointer moved through 317 positions meanwhile |
+| Ten taps in a row, parallel mode | All ten changed the phone, one count each. A person worked in other apps during the last six |
+| Strict mode | Two taps in quiet moments changed the phone. Six attempts while a person worked were refused with `HUMAN_ACTIVE`, and the phone was not touched |
+| Parallel tap while a person worked | Phone went from `taps 0` to `taps 1`. The figure at the top is this run |
 | A person's pointer on the phone window | `find`, `verify`, and the tap pre-checks all refused with `HUMAN_ACTIVE`. Reading worked again when it left |
-| Mirror took the foreground or the keyboard | 0 of 9,044 independent samples across nine runs |
+| A real control | `tap --text "data:"` opened Safari's address bar |
+| Mirror took the foreground or the keyboard | 0 of 53,003 independent samples across twelve runs |
 | Duplicate taps | None. The counter never skipped |
-| With the current tap sequence | 5 of 5 taps changed the phone |
+| With the current tap sequence | 17 of 17 taps changed the counter |
 | **Before it** | **3 of 5.** The first press after the mirror had really been active worked. The second and third were submitted and did nothing. `tap` did not claim success, and `verify` reported it |
 
-That failure is why a tap now tells the mirror app it is active first, as both upstream projects do. Five taps are not a success rate. Strict mode worked once before that change and has not been run on a phone since. Longer runs of taps have not been measured. The iOS version and phone model were not recorded. See [docs/verification.md](docs/verification.md).
+That failure is why a tap now tells the mirror app it is active first, as both upstream projects do. Seventeen taps on one phone are not a success rate. Only synthetic test pages in Safari were tapped, not real apps. The iOS version and phone model were not recorded. See [docs/verification.md](docs/verification.md).
 
 ## Privacy and safety
 
@@ -181,7 +201,9 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 ## Limitations
 
 - One gesture: a tap on a text label. No typing, scrolling, or icon-only buttons.
-- A tap can be submitted and have no effect. Always `verify`. More than two taps in a row have not been measured on a phone.
+- A tap can be submitted and have no effect. Always `verify`.
+- Only synthetic test pages in Safari have been tapped on a real phone. Real apps have not.
+- Screen text is read as English and Korean. Labels in other languages have not been tried and may not be found.
 - Parallel mode is experimental. Strict is the default.
 - Focus is sampled, not watched continuously. A change shorter than the gap between samples can be missed.
 - A different phone that reconnects in the same window is not detected. Run `session clear` after changing phones.

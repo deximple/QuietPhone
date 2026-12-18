@@ -4,11 +4,11 @@
 
 In this release: the command line, structured results, one-window selection, on-device OCR, strict and experimental parallel modes, one background tap on a whole text label, `doctor`, and a dry-run skill installer.
 
-Checked on a real iPhone: strict and parallel taps, a parallel tap while a person worked, and yielding to a pointer on the phone window. See `docs/verification.md`.
+Checked on a real iPhone: ten parallel taps in a row, strict taps and strict refusals while a person worked, and yielding to a pointer on the phone window. See `docs/verification.md`.
 
 ## Next
 
-- Measure longer runs of taps on a phone, and strict mode with the current tap sequence.
+- Try real apps on a phone, starting with harmless screens.
 - Runs on more than one macOS version and more than one iPhone.
 
 ## Later

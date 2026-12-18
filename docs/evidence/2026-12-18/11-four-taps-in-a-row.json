@@ -1,0 +1,86 @@
+{
+  "case": "series-parallel-a",
+  "mode": "parallel",
+  "tap_sequence": "current",
+  "limit": 10,
+  "confirm": true,
+  "attempts": [
+    {
+      "from": 22,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2554
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 23,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2565
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 24,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2521
+      },
+      "phone": "changed"
+    },
+    {
+      "from": 25,
+      "tap": {
+        "ok": true,
+        "code": null,
+        "delivery": "submitted",
+        "effect": "unverified",
+        "ms": 2553
+      },
+      "phone": "changed"
+    }
+  ],
+  "stopped": "page not readable",
+  "summary": {
+    "submitted": 4,
+    "phone_changed": 4,
+    "phone_unchanged": 0,
+    "delivery_unknown": 0,
+    "refused_before_input": 0,
+    "tap_ms": [
+      2521,
+      2553,
+      2554,
+      2565
+    ]
+  },
+  "independent_observer": {
+    "seconds": 17.37,
+    "samples": 2395,
+    "gap_ms_p50": 5.4,
+    "gap_ms_max": 50.5,
+    "mirror_front_samples": 0,
+    "mirror_keyboard_samples": 0,
+    "distinct_front": 1,
+    "distinct_keyboard": 1,
+    "distinct_pointer_positions": 1,
+    "pointer_on_mirror_samples": 0,
+    "timeline_ms": {
+      "pointer_moved": 0,
+      "any_input": 16,
+      "front_app_changed": 0,
+      "mirror_had_focus": 0
+    }
+  },
+  "note": "Taps 1 to 4 of ten in a row on a cyclic counter page. The page was loaded without a real activation of the mirror."
+}

@@ -14,7 +14,12 @@ Real-device runs on one Mac (macOS 27.2.1) and one iPhone, against a synthetic p
 | `08-two-taps-in-a-row.json` | Two ordinary taps in a row while a person worked. Both changed the phone | current |
 | `09-parallel-while-working.json` | One parallel tap through the hardware test while a person worked. The README figure is drawn from this file | current |
 | `10-second-tap.json` | The next tap on the same page. Phone changed | current |
+| `11-four-taps-in-a-row.json` | Taps 1 to 4 of ten in a row on a counter page that cycles. All changed the phone | current |
+| `12-six-more-taps-in-a-row.json` | Taps 5 to 10 of the same ten, while a person worked. All changed the phone | current |
+| `13-strict-taps-and-refusals.json` | Strict mode: two taps in quiet moments changed the phone, six attempts while a person worked were refused | current |
 
 `independent_observer` is a separate process that sampled the front process, the keyboard owner, and the pointer every few milliseconds. `quietphone_record` is what the hardware test wrote. `commit` reads `b88856b-dirty` because the runs used the working tree that became the first public commit.
 
 Runs 03, 09 and 10 reuse one page: it was reloaded between runs, so the run id repeats.
+
+The pages for runs 11 to 13 were loaded by a QA harness that is not part of QuietPhone. QuietPhone itself tapped Safari's address bar open (`tap --text "data:"`), and the harness then sent the address as keys to the mirror process only.
