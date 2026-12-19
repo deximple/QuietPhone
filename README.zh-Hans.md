@@ -144,6 +144,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `verify --text TEXT` | 回答某个标签是否在屏幕上 | 否 |
 | `wait --text TEXT` | 等待某个标签，最长 30 秒 | 否 |
 | `wait --any 标签甲 标签乙` 或 `wait --all 标签甲 标签乙` | 等待 2 至 20 个完整标签中的任意一个或全部出现在同一画面 | 否 |
+| `observe --json` | [通过同一进程的标准输入连续查询，每次都重新读取屏幕](docs/observe.md) | 否 |
 | `tap --text TEXT` | 轻点完全匹配的文字标签或已识别的主屏幕图标 | **是，一次** |
 | `search` | 检查控件、查找应用或搜索信息并滚动结果 | 仅执行请求的步骤 |
 | `chat` | 检查韩语 KakaoTalk、查找好友或发送已获授权的单条私信 | 仅 `--send-stdin` 可发送 |

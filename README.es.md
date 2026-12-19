@@ -144,6 +144,7 @@ Repite `--expect` para exigir que todas las etiquetas aparezcan juntas. Si algun
 | `verify --text TEXT` | Dice si una etiqueta está en pantalla | No |
 | `wait --text TEXT` | Espera una etiqueta hasta 30 segundos | No |
 | `wait --any UNO DOS` o `wait --all UNO DOS` | Espera a que aparezca al menos una o todas las etiquetas completas en la misma pantalla (de 2 a 20) | No |
+| `observe --json` | [Envía consultas de lectura sucesivas por una sola entrada estándar](docs/observe.md) | No |
 | `tap --text TEXT` | Toca una etiqueta exacta o el icono identificado sobre ella en la pantalla de inicio | **Sí, una vez** |
 | `search` | Comprueba controles, busca una app o recorre resultados en Mensajes | Solo los pasos solicitados |
 | `chat` | Comprueba KakaoTalk en coreano, busca un contacto o envía un mensaje autorizado | Envío solo con `--send-stdin` |

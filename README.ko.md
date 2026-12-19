@@ -50,6 +50,15 @@
 
 ## 하는 일
 
+**v0.6.0** · 화면을 여러 번 확인할 때 `quietphone observe --json`을 한 번만 실행하세요. 응답을 보고 다음 질문을 보낼 수 있습니다. 매번 같은 창인지 확인하고 화면을 새로 읽습니다. [연속 읽기 예제](docs/observe.md) · [측정 결과](docs/performance-0.6.md)
+
+```sh
+printf '%s\n' '{"find":["설정","Bluetooth"]}' '{"any":["Bluetooth","정보"],"timeout":5}' |
+  uv run --locked quietphone observe --json
+```
+
+이 예시는 화면만 읽습니다. 앱을 열거나 설정을 바꾸지 않습니다. `detail_only` 표시가 붙은 한글은 같은 화면에서 해당 영역을 다시 읽은 결과입니다. 탭 대상으로 쓸 수 없습니다.
+
 **v0.5.0** · 여러 문구를 한 번에 기다릴 수 있습니다. 설정 앱이 어느 페이지로 열릴지 모르면 `wait --any "Bluetooth" "정보"`를, 두 문구가 한 화면에 함께 보여야 하면 `wait --all "설정" "Bluetooth"`를 사용하세요. [성능과 한계](docs/performance-0.5.md) · [다음 실험](docs/performance-next.md)
 
 **v0.4.0** · 화면 변화를 기다리는 동안 새 캡처가 이전과 같으면 중복 문자 인식을 줄입니다. `wait --text "완료" --exact --json` 결과의 `data.ocr_reused`에서 생략 횟수를 확인할 수 있습니다. [측정 결과](docs/performance.md) · [다음 버전 계획](docs/performance-next.md)
@@ -144,6 +153,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `verify --text 글` | 라벨 하나가 화면에 있는지 알려 줍니다 | 아니요 |
 | `wait --text 글` | 라벨이 나타날 때까지 최대 30초 기다립니다 | 아니요 |
 | `wait --any 문구1 문구2` 또는 `wait --all 문구1 문구2` | 서로 다른 문구 2~20개 중 하나 이상 또는 전부가 한 화면에 표시될 때까지 기다립니다 | 아니요 |
+| `observe --json` | [프로세스를 유지하며 같은 미러링 창을 매번 새로 읽습니다](docs/observe.md) | 아니요 |
 | `tap --text 글` | 정확히 일치하는 라벨이나 그 위에서 확인된 홈 화면 아이콘을 한 번 누릅니다 | **예, 한 번** |
 | `search` | 화면 확인, 앱 검색, 메시지 검색과 결과 스크롤 | 요청한 단계만 실행 |
 | `chat` | 카카오톡 화면 확인, 친구 검색, 승인된 1인 발신 | 발신은 `--send-stdin`에서만 가능 |

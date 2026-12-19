@@ -144,6 +144,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `verify --text TEXT` | ラベル 1 つが画面にあるかを答える | いいえ |
 | `wait --text TEXT` | ラベルを最大 30 秒待つ | いいえ |
 | `wait --any 項目1 項目2` または `wait --all 項目1 項目2` | 2～20 個のラベルのうち、いずれかまたはすべてが同じ画面に完全一致で表示されるまで待つ | いいえ |
+| `observe --json` | [同じプロセスに標準入力で質問を送り、毎回画面を読み直す](docs/observe.md) | いいえ |
 | `tap --text TEXT` | 完全に一致するラベルか、その上にあるホーム画面のアイコンを押す | **はい、1 回** |
 | `search` | 画面の確認、アプリの検索、メッセージの検索とスクロール | 指定した操作のみ |
 | `chat` | 韓国語版カカオトークの画面確認、友だち検索、許可された個別送信 | 送信には `--send-stdin` が必要 |

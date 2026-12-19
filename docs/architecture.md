@@ -66,6 +66,12 @@ A grouped wait matches 2–20 distinct normalized whole labels in one pass. Ambi
 
 `wait` and `verify` omit icon geometry after full text recognition and any necessary room detail pass. Native waits report cumulative preflight, private capture and recognition time in milliseconds. The recognition interval includes digest checks and copying reused tokens. Tap verification and verified guided steps expose the two post-action capture and recognition totals. These intervals omit work such as focus checks outside preflight and time between polls. They do not sum to elapsed time.
 
+## Read-only stream
+
+`observe` accepts a bounded sequence of exact-label requests over stdin. Its parser calls only find, verify and wait functions. Every request creates its own conflict watch, takes the device lock, rechecks the window and runs the same screen classification as a standalone read. A scoped Mac adapter keeps one trace-free helper session for fresh snapshots. It compares the full window including the process launch time before and after a helper check and OCR. The device lock is released before writing the response or waiting for another line. Cleanup closes the helper on errors, interruption and EOF. Neither a screenshot nor a previous approval can answer another request.
+
+For general read-only commands, one gap in a regular column or a four-column grid can trigger one native-resolution crop from the same full image. Existing text at any confidence blocks recovery at that location. A solid-color crop ends the pass early. Only a single aligned, confident Korean word can supplement the full reading. Potential safety cues still reach the blocking checks. The reader receives no requested label. The result carries `detail_only`, and the point resolver rejects it. Tap, guided actions and post-action verifiers do not use this extra caption pass.
+
 ## Modes
 
 `find`, `verify`, `wait`, and `tap` default to `parallel`. Explicit `--mode parallel` has the same effect. Typing, scrolling, pointer motion, and app switches in other Mac apps can continue. QuietPhone includes recent activity in `focus.human_activity_observed` when it can read the system idle timer. Neither recent activity nor an unavailable idle reading blocks a parallel command on its own. `--mode strict` keeps the previous Mac-wide idle rule and rejects changes to focus or the pointer around a tap.
