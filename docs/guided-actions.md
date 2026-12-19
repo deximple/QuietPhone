@@ -30,7 +30,7 @@ From a verified Home Screen or empty iPhone Spotlight, look up a single app. Use
 quietphone search --app Messages --expect-any "Edit" "Filters" --json
 ```
 
-With `--expect-any`, QuietPhone also opens the measured top app icon and checks for a new label. Omit the expectation to stop at the search results. The app's name must be 2–16 UTF-16 units and contain letters only. An app can restore an unexpected page. A timeout does not permit another tap.
+With `--expect-any`, QuietPhone waits for the measured top app icon even if its title appears first. After one press, the destination label must appear on two consecutive readings with the Spotlight query and suggestions gone. A Home Screen or App Library cannot confirm the launch. Omit the expectation to stop at the search results. The app's name must be 2–16 UTF-16 units and contain letters only. An app can restore an unexpected page. A timeout does not permit another tap.
 
 - To start directly from another app, include `--from-label "Known source label"`. This requires one exact, visible label on two readings before the fixed Spotlight shortcut.
 - If Spotlight may retain the previous app name, include `--replace-app PreviousApp`. The tool can clear only the named previous query, with its top app icon and the small circular clear control measured. The empty Spotlight field must appear before the new name is entered.
