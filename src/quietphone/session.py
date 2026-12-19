@@ -851,7 +851,10 @@ def wait_for_text(
                 break  # The helper can use the rest of the budget.
             anchor = window
             readings += 1
-            tokens, blocked = _read_screen(platform, window, "wait", watch, baseline, poll=poll)
+            try:
+                tokens, blocked = _read_screen(platform, window, "wait", watch, baseline, poll=poll)
+            except errors.ObservationExpired:
+                break
             if blocked is not None:
                 return blocked
             if platform.monotonic() > deadline:
@@ -1258,6 +1261,8 @@ def _verify_after_tap(
                 )
                 if blocked is not None:
                     return finish(blocked["code"])
+        return finish("timeout")
+    except errors.ObservationExpired:
         return finish("timeout")
     except KeyboardInterrupt:
         return finish("interrupted")

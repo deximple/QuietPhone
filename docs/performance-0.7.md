@@ -4,6 +4,8 @@ The first priority was to keep a slow native text request from blocking the agen
 
 All comparative runs below used generated pictures on one arm64 Mac, macOS 27.2.1, Python 3.12.13 and PyObjC Vision 13.1. They exclude phone input, iOS transitions and actual window capture. A live strict-mode candidate check stopped at `HUMAN_ACTIVE`. No complete paired device series is available.
 
+The timed 0.7 reader corresponds to candidate `2f0c16b`. Two subsequent fixes distinguish normal observation expiry from worker failure and skip offscreen room detail requests. Neither condition occurred in the timed comparisons.
+
 ## First answer and focus checks
 
 Each pair launched a fresh process for each version in alternating order. The command found two known labels on the same picture. A grid also had to resolve an icon. Four generated images varied list or grid, appearance and scale. Both arms imported the same native host frameworks when the simulated platform first needed them. The actual host, screen capture and event sink were simulated. Each case required a new window check, one correct reading, ordinary activity outside the mirror and zero submitted events.

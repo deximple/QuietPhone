@@ -71,3 +71,7 @@ class DeliveryUnknownError(QuietPhoneError):
 
 class VisionTimeout(TimeoutError):
     """The native reader missed its deadline. No late result can be used."""
+
+
+class ObservationExpired(TimeoutError):
+    """A wait or post-action verification used its remaining observation time."""

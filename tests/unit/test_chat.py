@@ -349,3 +349,23 @@ def test_send_interrupted_after_first_press_reports_unknown_without_replay(phone
     assert not report["ok"] and report["delivery"] == "unknown" and not report["retry_safe"]
     assert report["data"]["send_attempted"] and not report["data"]["outgoing_verified"]
     assert phone.kinds == [1, 2] * 4
+
+
+def test_send_verification_expiry_preserves_attempt_without_replay(phone):
+    from quietphone.errors import ObservationExpired
+
+    prepared(phone)
+
+    def read(window, command, poll):
+        if len(phone.records) == 8:
+            assert poll.deadline is not None
+            raise ObservationExpired
+        return phone.screen
+
+    phone.platform._services.recognize_frame = read
+    report = chat(phone.platform, "send", source=chat_args(), return_to_list=True)
+    assert report["delivery"] == "submitted" and report["code"] == "EFFECT_UNVERIFIED"
+    assert report["data"]["unverified_action"] == "send" and report["data"]["reason"] == "timeout"
+    assert report["data"]["send_attempted"] and not report["data"]["outgoing_verified"]
+    assert not report["retry_safe"] and phone.kinds == [1, 2] * 4
+    assert MESSAGE not in str(report) and PERSON not in str(report)

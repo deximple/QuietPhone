@@ -116,11 +116,9 @@ def test_native_capture_timer_splits_private_write_and_reader(monkeypatch, tmp_p
         return []
 
     monkeypatch.setattr(live_mac, "_read_capture", read)
-    # The adapter imports time locally. Keep the controlled clock out of pytest.
-    with monkeypatch.context() as patch:
-        clock = SimpleNamespace(monotonic=lambda: next(ticks), sleep=lambda _: None)
-        patch.setitem(sys.modules, "time", clock)
-        services = live_mac._live_services()
+    clock = SimpleNamespace(monotonic=lambda: next(ticks), sleep=lambda _: None)
+    monkeypatch.setattr(live_mac, "time", clock)
+    services = live_mac._live_services()
     assert services.recognize_frame(W, "wait", poll) == []
     assert poll.timing() == {"timing_ms": {"capture": 20, "recognition": 50}}
 

@@ -16,7 +16,7 @@ from quietphone.backends.vision_process import Box, VisionProcess
 from quietphone.backends.windows import window_from_record
 from quietphone.capture import process_private_capture
 from quietphone.config import BUNDLE_ID, SESSION_TTL_SECONDS, VISION_TIMEOUT_SECONDS
-from quietphone.errors import NotDeliveredError
+from quietphone.errors import NotDeliveredError, ObservationExpired, VisionTimeout
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
 
 
@@ -27,8 +27,6 @@ def live_platform() -> MacPlatform:
 
 
 def _live_services() -> MacServices:
-    import time
-
     def process_running() -> bool:
         apps = _appkit().NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE_ID)
         return bool(apps)
@@ -164,11 +162,12 @@ def _live_services() -> MacServices:
         captured = time.monotonic()
         import objc
 
-        with objc.autorelease_pool():
-            tokens = _read_capture(frame, window, command, poll, reader=vision)
-        if poll is not None:
-            poll.record_io(captured - started, time.monotonic() - captured)
-        return tokens
+        try:
+            with objc.autorelease_pool():
+                return _read_capture(frame, window, command, poll, reader=vision)
+        finally:
+            if poll is not None:
+                poll.record_io(captured - started, time.monotonic() - captured)
 
     from quietphone.backends.agent_desktop import Observer
 
@@ -385,13 +384,23 @@ def _read_capture(
     def read() -> list[OcrToken]:
         frame = path if isinstance(path, bytes) else path.read_bytes()
         width, height = window.width, window.height
-        deadline = time.monotonic() + VISION_TIMEOUT_SECONDS
-        if poll is not None and poll.deadline is not None:
-            deadline = min(deadline, poll.deadline)
+        native_limit = time.monotonic() + VISION_TIMEOUT_SECONDS
+        observation_limit = poll.deadline if poll is not None else None
+        deadline = (
+            min(native_limit, observation_limit) if observation_limit is not None else native_limit
+        )
 
         def words(kind: str, box: Box | None = None) -> list[OcrToken]:
             if reader is not None:
-                return reader.read(frame, width, height, kind, box, deadline=deadline)
+                if deadline == observation_limit and time.monotonic() >= deadline:
+                    raise ObservationExpired
+                try:
+                    return reader.read(frame, width, height, kind, box, deadline=deadline)
+                except VisionTimeout:
+                    # Cleanup can cross the later limit. Use the deadline we sent.
+                    if deadline == observation_limit:
+                        raise ObservationExpired from None
+                    raise
             # Offline fixture and benchmark entry point only.
             return recognize_words(frame, width, height, kind, box)
 
@@ -431,6 +440,9 @@ def _interpret_frame(
             cx, cy = panel.evidence["badges"][0]
             scale = width / FRAME_WIDTH
             box = ((cx - 30) * scale, (cy + 13) * scale, 60 * scale, 28 * scale)
+            x, y, w, h = box
+            if x < 0 or y < 0 or x + w > width or y + h > height:
+                return panel  # Keep full-frame evidence without an invalid detail request.
             panel[:] = merge_detail(tokens, words("detail", box))
         else:
             panel[:] = merge_detail(tokens, words("detail", None))

@@ -254,7 +254,10 @@ class _Run:
             captured = self.platform.monotonic()
             if captured >= deadline:
                 break
-            after = self.read(poll=poll)
+            try:
+                after = self.read(poll=poll)
+            except errors.ObservationExpired:
+                break
             if self.platform.monotonic() > deadline:
                 break
             if accepts(after):

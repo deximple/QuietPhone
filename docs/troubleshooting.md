@@ -14,6 +14,8 @@ Run `quietphone doctor --ocr --json` from the same installation. The opt-in chec
 
 For successful live `find` and `verify` calls, compare `data.timing_ms.preflight`, `capture` and `recognition`. The last two are inside `target`. An ordinary frame and all its crops share at most eight seconds of worker time. A smaller remaining wait or effect budget takes precedence. The screen capture utility and window checks have separate limits. If an earlier input was submitted, inspect its receipt before considering any further action.
 
+If the wait budget runs out during OCR, `wait` returns `TARGET_NOT_FOUND` with the reading count and cumulative timings. A submitted tap keeps its receipt with `EFFECT_UNVERIFIED` and the reason `timeout`. If the worker hits its own limit first, a read-only command reports `HOST_FAILURE` with `data.error` set to `VisionTimeout`.
+
 | JSON `code` | What to do |
 | --- | --- |
 | `MIRROR_NOT_RUNNING` | Open iPhone Mirroring yourself. |
