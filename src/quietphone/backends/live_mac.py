@@ -391,13 +391,16 @@ def _read_vision(path: Path, width: float, height: float, *, chat: bool = False)
 
     tokens = tokens_from_normalized(rows, width, height)
     if chat:
-        from quietphone.chat_screen import analyze_chat
+        from quietphone.chat_screen import analyze_chat, isolate_input
         from quietphone.matching import screen_blocks_input
 
         if screen_blocks_input(tokens):
             return tokens
-        return analyze_chat(
+        chat_panel = analyze_chat(
             tokens, _icon_pixels(url, round(height * FRAME_WIDTH / width)), width, height
+        )
+        return isolate_input(
+            chat_panel, width, lambda region: _detail_vision(url, width, height, region)
         )
     if {"도크", "빠른 명령"} <= {t.text for t in tokens}:
         from quietphone.backends.vision_tokens import merge_detail
@@ -451,7 +454,7 @@ def _detail_vision(
     height: float,
     box_local: tuple[float, float, float, float] | None = None,
 ) -> list[OcrToken]:
-    """Look for very small map labels. Same image, no capture or file write."""
+    """Read a small control in the original image. No new capture or file write."""
     vision: Any = __import__("Vision")
     q = _quartz()
     source = q.CGImageSourceCreateWithURL(url, None)

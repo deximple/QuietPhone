@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 
 from quietphone.config import MIN_CONFIDENCE
 from quietphone.matching import safe_local_point, screen_blocks_input
@@ -164,6 +165,75 @@ def analyze_chat(
     return ChatPanel(
         tokens, search=lens, back=back, composer=composer, send=send, outgoing=outgoing, caret=caret
     )
+
+
+def isolate_input(
+    panel: ChatPanel,
+    width: float,
+    read: Callable[[tuple[float, float, float, float]], list[OcrToken]],
+) -> ChatPanel:
+    """Reject text merged with the adjacent plus until a separate crop confirms it.
+
+    The crop is computed from measured controls, never from the requested
+    message. Existing contradictory text is retained to block a send.
+    """
+    if not panel.composer or not (panel.caret or panel.send):
+        return panel
+    _, cy = panel.composer
+    row = [t for t in panel if abs(t.y - cy) < 0.045 * width and 0.09 * width < t.x < 0.90 * width]
+    merged = [t for t in row if t.text.startswith("+") and t.x - t.width / 2 <= 0.09 * width]
+    if len(merged) != 1:
+        return panel
+    plus = merged[0]
+    left = 0.12 * width
+    right = panel.send[0] - 0.07 * width if panel.send else 0.855 * width
+    isolated = read((left, cy - 0.05 * width, right - left, 0.10 * width))
+    if screen_blocks_input(isolated):
+        panel.extend(isolated)
+        return panel
+    if panel.send:
+        if len(isolated) != 1 or not isolated[0].confidence >= MIN_CONFIDENCE:
+            return panel
+        word = isolated[0]
+        if not (left < word.x < right and abs(word.y - cy) < 0.03 * width):
+            return panel
+        if plus.text == "+":
+            other = [t for t in row if t is not plus]
+            if (
+                len(other) != 1
+                or other[0].text != word.text
+                or abs(other[0].x - word.x) > 0.04 * width
+            ):
+                return panel
+        elif len(row) != 1 or abs(plus.x + plus.width / 2 - word.x - word.width / 2) > 0.05 * width:
+            return panel
+        elif (raw := plus.text[1:].lstrip()) != word.text:
+            # A low-confidence joint reading may mistake a single letter.
+            # A separate, wider crop must independently agree on every character.
+            if (
+                not plus.confidence <= MIN_CONFIDENCE
+                or not word.confidence >= 0.9
+                or len(raw) != len(word.text)
+                or sum(a != b for a, b in zip(raw, word.text, strict=True)) != 1
+            ):
+                return panel
+            extra = 0.02 * width
+            check = read((left - extra, cy - 0.07 * width, right - left + extra, 0.14 * width))
+            if screen_blocks_input(check):
+                panel.extend(check)
+                return panel
+            if (
+                len(check) != 1
+                or check[0].text != word.text
+                or not check[0].confidence >= 0.9
+                or abs(check[0].x - word.x) > 0.02 * width
+                or abs(check[0].y - cy) > 0.03 * width
+            ):
+                return panel
+    elif isolated or len(row) != 1 or plus.text not in {"+", "+ 1", "+ I", "+ |"}:
+        return panel
+    panel[:] = [t for t in panel if t not in row] + isolated
+    return panel
 
 
 def classify_chat(

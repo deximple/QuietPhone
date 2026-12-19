@@ -30,7 +30,7 @@ A separate development run on the same Mac exercised dark and light fixtures at 
 
 A stress check placed 12 invented captions on each of 1,000 independent, seeded RGB noise frames. None of these 12,000 positions yielded a detected icon after adding the color-direction check. This is a rejection test for that synthetic texture only. It cannot estimate false matches on other interfaces.
 
-The opt-in `tests/live/test_native_guided.py` exercises four Korean interface layouts in dark and light appearances at 2× and 3× resolution. Vision returned three adjacent profile buttons as one line in two initial light-mode samples. QuietPhone now separates that exact control row only when Vision can measure three distinct, ordered text ranges in the expected area. All 16 generated cases passed. This test creates labels in memory and temporary local files. It never captures a connected phone or posts input.
+The opt-in `tests/live/test_native_guided.py` exercises four Korean interface layouts in dark and light appearances at 2× and 3× resolution. Vision returned three adjacent profile buttons as one line in two initial light-mode samples. QuietPhone now separates that exact control row only when Vision can measure three distinct, ordered text ranges in the expected area. Another 32 cases cover empty and focused fields, drafts and outgoing bubbles with Korean and English text. When Vision merges the attachment symbol with nearby text, QuietPhone reads the field separately in the same frame. A conflicting high-confidence reading or a missing suffix blocks the action. All 48 generated cases passed. This test creates labels in memory and temporary local files. It never captures a connected phone or posts input.
 
 ## Coverage by behavior
 
@@ -61,7 +61,7 @@ Run `uv run pytest` for the current suite. The default coverage threshold is 80%
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
 
-The v0.3.0 guided-action build passed 647 automated tests with 89.66% local coverage. The suite includes scoped search, wheel routing, exact recipients, room selection and interrupted sequences. Four read-only Mac checks and 16 generated-screen Vision checks passed separately. The opt-in hardware protocol was excluded.
+The v0.3.0 guided-action build passed 650 automated tests with 89.58% local coverage. The suite includes scoped search, wheel routing, exact recipients, room selection and interrupted sequences. Four read-only Mac checks and 48 generated-screen Vision checks passed separately. The opt-in hardware protocol was excluded.
 
 On 2026-12-19, the v0.2.2 suite passed all 298 automated cases with 90.92% coverage, including checks for a mirror on another Space before, during, and after a tap. Three read-only Mac tests and one hardware test were excluded from that run.
 

@@ -88,7 +88,7 @@ def _send(frame: bytearray, luma: bytearray, w: int, y: int) -> Point | None:
 
 
 def _blank(luma: bytearray, w: int, y: int) -> tuple[bool, Point | None]:
-    # A blinking caret may occupy a single two-pixel column. Refuse a draft
+    # A caret can cover two pixels plus an antialiased edge. Refuse a draft
     # even if Vision missed it. Never type over a photograph or a saved reply.
     strip = range(round(0.15 * w), round(0.735 * w))
     colors = [luma[y * w + x] for x in strip]
@@ -96,8 +96,12 @@ def _blank(luma: bytearray, w: int, y: int) -> tuple[bool, Point | None]:
     ink = {x for x in strip if any(abs(luma[j * w + x] - bg) > 28 for j in range(y - 9, y + 10))}
     if not ink:
         return True, None
-    if len(ink) > 2 or min(ink) >= 0.21 * w or max(ink) - min(ink) > 1:
+    if len(ink) > 3 or min(ink) >= 0.21 * w or max(ink) - min(ink) != len(ink) - 1:
         return False, None
+    if len(ink) == 3:
+        edges = [abs(luma[y * w + i] - bg) for i in (min(ink), max(ink))]
+        if min(edges) > 0.46 * abs(luma[y * w + min(ink) + 1] - bg):
+            return False, None
     if all(abs(luma[j * w + x] - bg) > 28 for x in ink for j in range(y - 7, y + 8)):
         return True, (min(ink), y)
     return False, None

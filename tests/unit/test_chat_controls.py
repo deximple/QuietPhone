@@ -117,3 +117,74 @@ def test_separate_components_across_opposite_frame_edges():
 
     mask = {6, 7, 8, 9, 10, 11}
     assert {tuple(sorted(v)) for v in regions(mask, 8, 2)} == {(6, 7), (8, 9, 10, 11)}
+
+
+def test_a_separate_draft_crop_must_preserve_contradictions_and_security_cues():
+    from quietphone.chat_screen import ChatPanel, isolate_input
+    from quietphone.matching import screen_blocks_input
+    from quietphone.models import OcrToken
+
+    plus = OcrToken("+", 0.75, 43, 821, 50, 20)
+    typed = OcrToken("Hello", 1, 124, 822, 52, 18)
+
+    def panel(*row):
+        return ChatPanel(list(row), composer=(115, 822), send=(370, 822))
+
+    for crop in (
+        [],
+        [tok("Other", 124, 822)],
+        [typed, typed],
+        [tok("Hello", 201, 822)],
+        [tok("Hello", 125, 822, 0.2)],
+    ):
+        assert isolate_input(panel(plus, typed), 400, lambda _: crop) == [plus, typed]
+    assert isolate_input(panel(plus, typed), 400, lambda _: [typed]) == [typed]
+    blocked = isolate_input(panel(plus, typed), 400, lambda _: [tok("Passcode", 129, 821)])
+    assert screen_blocks_input(blocked) == "sensitive"
+    merged = OcrToken("+ Hello", 0.75, 85, 822, 150, 21)
+    assert isolate_input(panel(merged), 400, lambda _: [typed]) == [typed]
+    assert isolate_input(panel(merged, typed), 400, lambda _: [typed]) == [merged, typed]
+
+
+def test_an_existing_integer_is_not_discarded_as_a_caret():
+    from quietphone.chat_screen import ChatPanel, isolate_input
+    from quietphone.models import OcrToken
+
+    merged = OcrToken("+ 1", 0.77, 45, 822, 65, 22)
+    panel = ChatPanel([merged], composer=(115, 822), caret=(72, 822))
+    assert isolate_input(panel, 400, lambda _: [tok("1", 72, 822)]) == [merged]
+    assert isolate_input(panel, 400, lambda _: []) == []
+    assert not analyze_chat([tok("Example", 200, 130)], room_image(content=True), W, H).caret
+
+
+def test_merged_draft_cannot_hide_a_suffix_or_contradict_a_confident_read():
+    from quietphone.chat_screen import ChatPanel, isolate_input
+    from quietphone.matching import screen_blocks_input
+    from quietphone.models import OcrToken
+
+    def merged(text, confidence):
+        return ChatPanel(
+            [OcrToken("+ " + text, confidence, 85, 822, 150, 20)],
+            composer=(115, 822),
+            send=(370, 822),
+        )
+
+    crop = OcrToken("Hello", 1, 130, 822, 60, 20)
+    for text, confidence in [("Hello!", 0.5), ("Hallo", 1), ("Other", 0.5)]:
+        panel = merged(text, confidence)
+        assert isolate_input(panel, 400, lambda _: [crop])[0].text == "+ " + text
+
+    first = merged("Hellb", 0.5)
+    reads = iter([[crop], [tok("Hellb", 130, 822)]])
+    assert isolate_input(first, 400, lambda _: next(reads))[0].text == "+ Hellb"
+    boxes = set()
+
+    def read(box):
+        boxes.add(box)
+        return [crop]
+
+    assert isolate_input(merged("Hellb", 0.5), 400, read) == [crop]
+    assert len(boxes) == 2
+    reads = iter([[crop], [tok("Passcode", 130, 822)]])
+    blocked = isolate_input(merged("Hellb", 0.5), 400, lambda _: next(reads))
+    assert screen_blocks_input(blocked) == "sensitive"

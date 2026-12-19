@@ -18,7 +18,7 @@ pytestmark = [
 ]
 
 
-def card(path, labels, scale, dark):
+def card(path, labels, scale, dark, state=None):
     import CoreText as ct
     import Quartz as q
     from Foundation import NSURL, NSAttributedString
@@ -31,7 +31,32 @@ def card(path, labels, scale, dark):
     bg, fg = (0.08, 0.98) if dark else (0.94, 0.02)
     q.CGContextSetRGBFillColor(ctx, bg, bg, bg, 1.0)
     q.CGContextFillRect(ctx, ((0, 0), (400, 866)))
+    if state:
+
+        def rect(x, y, w, h, c):
+            q.CGContextSetRGBFillColor(ctx, *c, 1.0)
+            q.CGContextFillRect(ctx, ((x, 866 - y - h), (w, h)))
+
+        ink = (fg, fg, fg)
+        yellow = (1, 0.92, 0.10)
+        for dy in range(-9, 10):
+            rect(19 + abs(dy), 130 + dy, 3, 1, ink)
+        rect(18, 821, 17, 3, ink)
+        rect(25, 814, 3, 17, ink)
+        if state == "focused":
+            rect(71, 813, 2, 19, ink)
+        if state == "draft-ready":
+            q.CGContextSetRGBFillColor(ctx, *yellow, 1.0)
+            q.CGContextFillEllipseInRect(ctx, ((353, 866 - 839), (34, 34)))
+            for y in range(-7, 0):
+                rect(369 - (y + 7), 822 + y, 3, 1, (0.05, 0.05, 0.05))
+                rect(369 + (y + 7), 822 + y, 3, 1, (0.05, 0.05, 0.05))
+            rect(369, 815, 3, 15, (0.05, 0.05, 0.05))
+        if state == "outgoing":
+            rect(214, 735, 171, 43, yellow)
     for label, x, y, size in labels:
+        if state == "outgoing" and y > 700:
+            fg = 0.04
         ink = q.CGColorCreateGenericRGB(fg, fg, fg, 1)
         font = ct.CTFontCreateWithName("AppleSDGothicNeo-SemiBold", size, None)
         text = NSAttributedString.alloc().initWithString_attributes_(
@@ -98,3 +123,33 @@ def test_generated_screen_uses_production_ocr(tmp_path, scale, dark, screen):
         assert len(view.matches) == 2
     if screen == "profile":
         assert view.point and abs(view.point[0] - 104) < 22 and abs(view.point[1] - 754) < 8
+
+
+@pytest.mark.parametrize("scale", [2, 3])
+@pytest.mark.parametrize("dark", [False, True])
+@pytest.mark.parametrize("state", ["one-to-one", "focused", "draft-ready", "outgoing"])
+@pytest.mark.parametrize("body", ["회의 준비?", "hello there"])
+def test_generated_private_room_never_confuses_the_plus_or_caret_with_a_draft(
+    tmp_path, scale, dark, state, body
+):
+    from quietphone.backends.live_mac import _read_vision
+
+    path = tmp_path / "room.png"
+    window = Window(312, 219, "", 0, 0, 400, 866)
+    labels = [("테스트", 200, 130, 18)]
+    if state == "outgoing":
+        labels.append((body, 305, 756, 16))
+    if state == "draft-ready":
+        labels.append((body, 132, 822, 16))
+    card(path, labels, scale, dark, state)
+    tokens = _read_vision(path, 400, 866, chat=True)
+    view = classify_chat(tokens, window, "테스트", body)
+    if state == "focused":
+        assert view.screen == "one-to-one" and view.field is not None
+    else:
+        assert view.screen == state
+    if state == "draft-ready":
+        assert view.point and abs(view.point[0] - 370) < 3
+        assert classify_chat(tokens, window, "테스트", body + ".").screen == "unverified"
+    if state == "outgoing":
+        assert classify_chat(tokens, window, "테스트", body + ".").screen != "outgoing"
