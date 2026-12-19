@@ -328,3 +328,27 @@ def test_stream_notifies_unresolved_detail_without_exposing_other_labels(tmp_pat
         assert hit["detail_only"] and hit["target"] == "unresolved"
         assert row["data"]["observation"]["index"] == n
         assert row["data"]["observation"]["elapsed_ms"] >= 0
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u202f", "\u3000"])
+def test_unicode_spaces_from_a_first_result_round_trip_in_the_next_request(tmp_path, space):
+    w = World(tmp_path)
+    label = "일반" + space + "설정"
+    w.screen = [tok(label)]
+
+    def requests():
+        yield json.dumps({"find": ["일반 설정"]}).encode()
+        yield json.dumps({"verify": label}).encode()
+        yield json.dumps({"all": ["일반 설정", label]}).encode()
+
+    rows, code = run(w, requests())
+    assert rows[0]["data"]["matches"][0]["text"] == label
+    assert rows[1]["ok"] and rows[1]["effect"] == "verified"
+    assert code == 2 and rows[2]["code"] == "USAGE" and w.reads.count("ocr_start") == 2
+
+
+@pytest.mark.parametrize("separator", ["\n", "\t", "\u2028", "\u2029", "\u2066", "\u200b"])
+def test_controls_and_line_separators_stay_refused(tmp_path, separator):
+    w = World(tmp_path)
+    rows, code = run(w, [json.dumps({"verify": "first" + separator + "second"}).encode()])
+    assert code == 2 and rows[0]["code"] == "USAGE" and not w.reads

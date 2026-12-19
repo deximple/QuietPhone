@@ -5,6 +5,7 @@ import os
 import select
 import sys
 import time
+import unicodedata
 from collections.abc import Iterable, Iterator
 from typing import Any, TextIO
 
@@ -76,7 +77,11 @@ def _parse(line: bytes) -> tuple[str, tuple[str, ...], float]:
     if not isinstance(labels, list) or not minimum <= len(labels) <= MAX_WAIT_LABELS:
         raise ValueError
     for label in labels:
-        if not isinstance(label, str) or not label.isprintable():
+        # Preserve Unicode spaces from a previous OCR result. Keep controls,
+        # direction overrides and line/paragraph breaks out of the protocol.
+        if not isinstance(label, str) or any(
+            not ch.isprintable() and unicodedata.category(ch) != "Zs" for ch in label
+        ):
             raise ValueError
     if not distinct_labels(tuple(labels)):
         raise ValueError

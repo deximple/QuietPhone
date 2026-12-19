@@ -23,7 +23,7 @@ This reads the selected mirror once for the first request. It then waits up to f
 | `{"any":["Bluetooth","About"]}` | Wait for at least one of 2–20 whole labels. |
 | `{"all":["Settings","Bluetooth"]}` | Wait for every label in one reading. Matches never accumulate across frames. |
 
-Exact matching normalizes Unicode, case and whitespace. Use distinct labels of at least two characters without control characters. A wait accepts an optional timeout greater than zero and no more than 30 seconds. The default is 10 seconds. Unknown keys and duplicate keys stop the stream. There is no route to a general command parser, session approval, raw coordinates, or an input command.
+Exact matching normalizes Unicode, case and whitespace. Nonbreaking spaces and full-width spaces from a previous result can be passed back. Line separators and direction overrides are rejected. Use distinct labels of at least two characters without control characters. A wait accepts an optional timeout greater than zero and no more than 30 seconds. The default is 10 seconds. Unknown keys and duplicate keys stop the stream. There is no route to a general command parser, session approval, raw coordinates, or an input command.
 
 ## Client example
 
