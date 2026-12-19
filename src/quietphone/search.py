@@ -11,7 +11,7 @@ from quietphone.backends.frame_poll import FramePoll
 from quietphone.config import DEFAULT_MODE, FOCUS_GUARD_INTERVAL_SECONDS, MIN_CONFIDENCE
 from quietphone.conflict import ConflictWatch
 from quietphone.focus import focus_report
-from quietphone.matching import authentication_keypad, distinct_labels, whole_labels
+from quietphone.matching import authentication_keypad, distinct_labels, whole_label_groups
 from quietphone.models import FocusSample, OcrToken, Window
 from quietphone.results import make_result, refusal
 from quietphone.search_screen import (
@@ -137,18 +137,20 @@ class _Run:
                     or spotlight_visible(tokens, self.window, self.app)
                 ):
                     return view
+                groups = whole_label_groups(tokens, self.expected)
+                if any(len(found) > 1 for found in groups):
+                    raise _Stop(errors.TARGET_AMBIGUOUS)
                 labels = tuple(
                     name
-                    for name in self.expected
-                    if len(found := whole_labels(tokens, name)) == 1
-                    and found[0].confidence >= MIN_CONFIDENCE
+                    for name, found in zip(self.expected, groups, strict=True)
+                    if found and found[0].confidence >= MIN_CONFIDENCE
                 )
                 if labels:
                     return SearchView("opened", (), grid_names=frozenset(labels))
             elif (
                 view.screen == "app-results"
                 and not self.replacement
-                and any(whole_labels(tokens, name) for name in self.expected)
+                and any(whole_label_groups(tokens, self.expected))
             ):
                 raise _Stop(errors.EXPECTATION_PRESENT)
         if anchor is not None:
@@ -263,6 +265,7 @@ class _Run:
                             "action": action,
                             "effect": "verified",
                             "ocr_reused": poll.reused,
+                            **poll.timing(),
                             "elapsed_ms": round(1000 * (perf_counter() - started)),
                         }
                     )

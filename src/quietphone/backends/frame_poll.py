@@ -17,7 +17,26 @@ class FramePoll:
 
     def __init__(self) -> None:
         self.reused = 0
+        self._capture = 0.0
+        self._recognition = 0.0
+        self._measured = False
         self._last: tuple[Window, str, bytes, list[OcrToken]] | None = None
+
+    def record_io(self, capture: float, recognition: float) -> None:
+        self._capture += capture
+        self._recognition += recognition
+        self._measured = True
+
+    def timing(self, preflight: float | None = None) -> dict[str, dict[str, int]]:
+        if not self._measured:
+            return {}
+        fields = {
+            "capture": round(1000 * self._capture),
+            "recognition": round(1000 * self._recognition),
+        }
+        if preflight is not None:
+            fields["preflight"] = round(1000 * preflight)
+        return {"timing_ms": fields}
 
     def clear(self) -> None:
         self._last = None

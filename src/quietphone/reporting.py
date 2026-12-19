@@ -85,6 +85,8 @@ def _details(result: dict[str, Any], output: TextIO) -> None:
             output.write(
                 f"Matching lines {data['matching_lines']} · verified scrolls {data['pages_scrolled']} · direction and coverage unknown\n"
             )
+    if result["command"] == "wait" and data.get("matched"):
+        output.write("Matched " + ", ".join(map(_quoted, data["matched"])) + "\n")
     if result["command"] == "tap":
         output.write(f"{result['delivery']} · {result['effect']}\n")
         verification = data.get("verification", {})

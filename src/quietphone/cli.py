@@ -5,7 +5,7 @@ import sys
 from typing import NoReturn
 
 from quietphone import __version__
-from quietphone.config import DEFAULT_MODE, FOCUS_TEST_SAMPLES, MODES
+from quietphone.config import DEFAULT_MODE, FOCUS_TEST_SAMPLES, MAX_WAIT_LABELS, MODES
 from quietphone.errors import USAGE
 from quietphone.hostfacts import doctor
 from quietphone.reporting import emit, exit_code
@@ -131,8 +131,17 @@ def parser() -> QuietParser:
     )
     verify = add("verify", "Check whether one label is visible")
     verify.add_argument("--text", required=True, action=SingleOption)
-    wait = add("wait", "Wait until one label is visible")
-    wait.add_argument("--text", required=True, action=SingleOption)
+    wait = add("wait", "Wait for a label or a set of exact labels in one frame")
+    goal = wait.add_mutually_exclusive_group(required=True)
+    goal.add_argument("--text", action=SingleOption)
+    goal.add_argument(
+        "--any", dest="wait_any", nargs="+", metavar="LABEL", action=SingleOption,
+        help=f"Wait for any of 2 to {MAX_WAIT_LABELS} whole labels",
+    )
+    goal.add_argument(
+        "--all", dest="wait_all", nargs="+", metavar="LABEL", action=SingleOption,
+        help=f"Wait for all 2 to {MAX_WAIT_LABELS} whole labels together",
+    )
     wait.add_argument("--timeout", type=float, default=10, action=SingleOption)
     for item in (find, verify, wait):
         item.add_argument(
@@ -423,7 +432,12 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
     if command == "verify":
         return verify_text(platform, args.text, mode=args.mode, exact=args.exact)
     if command == "wait":
-        return wait_for_text(platform, args.text, args.timeout, mode=args.mode, exact=args.exact)
+        labels = args.wait_any or args.wait_all or [args.text]
+        return wait_for_text(
+            platform, labels[0], args.timeout, mode=args.mode, exact=args.exact,
+            additional=tuple(labels[1:]),
+            policy="any" if args.wait_any else "all" if args.wait_all else "text",
+        )
     if command == "focus-test":
         return focus_test(platform, args.samples)
     return refusal(

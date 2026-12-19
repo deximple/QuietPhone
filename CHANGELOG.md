@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0] - 2026-12-20
+
+- New read-only `wait --any` and `wait --all` check 2–20 exact labels on one screen. Success returns only matching requested names. A duplicate destination also stops app-open verification, even if another expected label is unique.
+- Each readiness pass visits each permission once. Window discovery filters the full list by owner before importing records. Current-Space checks use fresh IDs. Both input readiness passes remain in place.
+- Text-only waits and verification skip icon measurement. Native wait results report cumulative preflight, capture and recognition durations. Post-action verification reports its capture and recognition totals.
+- See the [host and reader measurements](docs/performance-0.5.md) and [0.6 plan](docs/performance-next.md). No live phone input was used in these benchmarks.
+
 ## [0.4.0] - 2026-12-20
 
 - A pending wait or post-action check can skip a repeated Vision pass when a fresh private capture has the same full-file digest, window and command as its last miss. Candidates clear this state, so both positive confirmations and all pre-input checks still get independent readings.

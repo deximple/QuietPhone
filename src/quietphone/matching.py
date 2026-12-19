@@ -87,6 +87,21 @@ def whole_labels(tokens: list[OcrToken], query: str) -> list[OcrToken]:
     return [token for token in tokens if normalized_label(token.text) == needle]
 
 
+def whole_label_groups(tokens: list[OcrToken], queries: tuple[str, ...]) -> list[list[OcrToken]]:
+    """Scan the frame once. Retain every duplicate, even a weak one, in reading order."""
+    if not queries:
+        return []
+    if len(queries) == 1:
+        return [whole_labels(tokens, queries[0])]
+    names = [normalized_label(query) for query in queries]
+    groups: dict[str, list[OcrToken]] = {s: [] for s in names if len(s) >= MIN_QUERY_LENGTH}
+    for token in tokens:
+        group = groups.get(normalized_label(token.text))
+        if group is not None:
+            group.append(token)
+    return [groups.get(s, []) for s in names]
+
+
 def visible_matches(tokens: list[OcrToken], query: str, *, exact: bool) -> list[OcrToken]:
     # Keep weak exact matches so callers can distinguish doubt from absence.
     return whole_labels(tokens, query) if exact else candidates(tokens, query)

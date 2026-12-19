@@ -122,3 +122,22 @@ def test_real_vision_and_cli_with_a_simulated_window_and_event_sink(tmp_path):
     assert result["data"]["verification"]["matched"] == ["About"]
     assert world.kinds == [1, 2] and images == [before, before, after, after]
     assert result["focus"]["human_activity_observed"]
+
+
+@pytest.mark.parametrize("command", ["wait", "verify"])
+def test_read_only_labels_skip_icon_pixels_and_keep_confidence(tmp_path, monkeypatch, command):
+    from quietphone.backends import live_mac
+
+    path = tmp_path / "grid.png"
+    synthetic_page(path)
+    window = Window(1, 2, "", 0, 0, 400, 866)
+    reference = live_mac._read_capture(path, window, "find")
+    assert any(t.icon for t in reference)
+
+    def unexpected(*args):
+        pytest.fail("No icon target is used for a text-only observation")
+
+    monkeypatch.setattr(live_mac, "_icon_pixels", unexpected)
+    tokens = live_mac._read_capture(path, window, command)
+    assert not any(t.icon or t.icon_grid for t in tokens)
+    assert [(t.text, t.confidence) for t in tokens] == [(t.text, t.confidence) for t in reference]

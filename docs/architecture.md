@@ -12,6 +12,10 @@ CLI
 
 The session never imports SkyLight. Tests pass a fake platform. Importing `quietphone.cli` does not open the private framework.
 
+## Fresh host checks
+
+Each readiness pass queries Accessibility, screen recording and event posting once each. Input keeps both passes around window discovery. The adapter filters the fresh all-Spaces window list by owner PID in Foundation when available, then checks the PID again in Python. All eligible windows still participate in ambiguity checks. Current-Space membership uses the on-screen window IDs. Failed queries return an unknown state. No permission, window decision, focus sample or approval is cached.
+
 ## Order for a tap
 
 1. Lock the device file so a second process is `DEVICE_BUSY`.
@@ -57,6 +61,10 @@ General reads (`find`, `verify`, `wait` and `tap`) request accurate Korean and E
 `FramePoll` lives inside a single wait, tap verification or guided step after submission. Every observation still captures a new file and runs normal host checks and screen classification. Only a matching window, command and SHA-256 of the entire new PNG can reuse the last nonempty reading. Even a metadata change costs a new Vision pass. The copy includes private layout evidence. No path, modification time or similarity threshold can trigger reuse.
 
 When a candidate appears, the caller clears the prior reading before another observation. A successful transition still needs two fresh Vision passes. A new action starts with an empty state. Input preparation and target rechecks never use a poll. `wait` measures its 200 ms interval from the start of each observation. Slow work consumes the interval. If the window check consumes the remaining budget, no capture starts. A late result cannot establish success. The verification delay after a tap is unchanged.
+
+A grouped wait matches 2–20 distinct normalized whole labels in one pass. Ambiguity in any requested label stops the observation, even if a different label matches. `--any` accepts one or more confident matches. `--all` requires every label in the same reading. Successful groups expose only matching caller-supplied spellings. The app-open verifier also refuses a duplicate destination even if a different goal is unique.
+
+`wait` and `verify` omit icon geometry after full text recognition and any necessary room detail pass. Native waits report cumulative preflight, private capture and recognition time in milliseconds. The recognition interval includes digest checks and copying reused tokens. Tap verification and verified guided steps expose the two post-action capture and recognition totals. These intervals omit work such as focus checks outside preflight and time between polls. They do not sum to elapsed time.
 
 ## Modes
 

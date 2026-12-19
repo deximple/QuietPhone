@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from quietphone import errors
 from quietphone.config import MIN_CONFIDENCE, WAIT_POLL_SECONDS
-from quietphone.matching import whole_labels
+from quietphone.matching import whole_label_groups
 from quietphone.models import OcrToken
 
 
@@ -19,8 +19,8 @@ class Verification:
     def observe(self, tokens: list[OcrToken]) -> str | None:
         """Track exact, unique, confident labels present together in consecutive frames."""
         current = []
-        for label in self.labels:
-            found = whole_labels(tokens, label)
+        groups = whole_label_groups(tokens, self.labels)
+        for label, found in zip(self.labels, groups, strict=True):
             if len(found) > 1:
                 return errors.TARGET_AMBIGUOUS
             if found and found[0].confidence >= MIN_CONFIDENCE:

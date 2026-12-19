@@ -1,5 +1,7 @@
 # QuietPhone 0.4.0 reader measurements
 
+See [0.5.0 measurements](performance-0.5.md) for the latest comparison, including a matched-language control with identical-file reuse.
+
 A Mac read three synthetic PNGs per trial. The first lacked the requested label. The second was a separate file with identical bytes. The third changed to a screen with the requested label. Across 216 trials, the median time spent **reading those files** fell from 267.25 ms with stock Phone Harness to 206.39 ms with QuietPhone. A first read was slower in QuietPhone. These numbers exclude capture, helper startup, focus and permission checks, sleep, delivery and iOS. No phone was connected by the benchmark.
 
 | Reader | First p50 | Identical p50 | Changed p50 | Three reads p50 / p95 | Correct transitions |

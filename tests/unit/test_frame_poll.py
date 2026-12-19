@@ -236,3 +236,22 @@ def test_wait_discards_a_match_returned_after_the_deadline(tmp_path, mode):
     assert result["code"] == "TARGET_NOT_FOUND" and result["effect"] == "unverified"
     assert result["data"] == {"readings": 1, "ocr_reused": 0, "elapsed_ms": 600}
     assert "Done" not in str(result) and not result["privacy"]["ocr_text_returned"]
+
+
+def test_native_durations_accumulate_without_sharing_a_positive_result(tmp_path):
+    world = World(tmp_path)
+    frames = iter(["Pending", "Pending", "Done"])
+    path = tmp_path / "file"
+
+    def observe(window, command, poll):
+        label = next(frames)
+        path.write_bytes(label.encode())
+        tokens = poll.read(path, window, command, lambda: [tok(label)])
+        poll.record_io(0.015, 0.025)
+        return tokens
+
+    world.platform._services.recognize_frame = observe
+    result, code = world.run("wait", "--any", "Done", "Ready", "--timeout", "1")
+    assert code == 0 and result["data"]["ocr_reused"] == 1
+    assert result["data"]["timing_ms"] == {"preflight": 0, "capture": 45, "recognition": 75}
+    assert "Pending" not in str(result)
