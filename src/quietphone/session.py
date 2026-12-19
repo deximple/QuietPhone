@@ -8,6 +8,7 @@ from typing import Any, Protocol, TypeVar
 from quietphone import __version__, errors
 from quietphone.app_pages import PageTurn
 from quietphone.backends.agent_desktop import CHECK_RESULTS
+from quietphone.backends.frame_poll import FramePoll
 from quietphone.config import (
     DEFAULT_MODE,
     FOCUS_GUARD_INTERVAL_SECONDS,
@@ -319,14 +320,17 @@ def _changed_window(command: str) -> dict[str, Any]:
 
 def _read_screen(
     platform: Platform, window: Window, command: str, watch: ConflictWatch | None, baseline: FocusSample,
-    samples: list[FocusSample] | None = None,
+    samples: list[FocusSample] | None = None, *, poll: FramePoll | None = None,
 ) -> tuple[list[OcrToken], dict[str, Any] | None]:
-    read = (
-        getattr(platform, "recognize_chat", platform.recognize)
-        if command == "chat"
-        else platform.recognize
-    )
-    tokens = _watched(platform, window, watch, lambda: read(window))
+    def read() -> list[OcrToken]:
+        observe = getattr(platform, "recognize_frame", None)
+        if observe is not None:
+            return observe(window, command, poll)
+        if command == "chat":
+            return getattr(platform, "recognize_chat", platform.recognize)(window)
+        return platform.recognize(window)
+
+    tokens = _watched(platform, window, watch, read)
     failure = _after_read(platform, command, watch, window, baseline, samples)
     if failure is not None:
         return [], failure
@@ -729,9 +733,21 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
     watch = ConflictWatch() if mode == "parallel" else None
 
     def body() -> dict[str, Any]:
-        deadline = platform.monotonic() + timeout
+        start = platform.monotonic()
+        deadline = start + timeout
         anchor = None
+        poll = FramePoll()
+        readings = 0
+
+        def metrics() -> dict[str, int]:
+            return {
+                "readings": readings,
+                "ocr_reused": poll.reused,
+                "elapsed_ms": round(1000 * (platform.monotonic() - start)),
+            }
+
         while anchor is None or platform.monotonic() < deadline:
+            started = platform.monotonic()
             window, baseline, failed = _preface(
                 platform, "wait", needs_input=False, mode=mode, watch=watch, anchor=anchor
             )
@@ -740,7 +756,8 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
             if window is None or baseline is None:
                 return refusal("wait", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
             anchor = window
-            tokens, blocked = _read_screen(platform, window, "wait", watch, baseline)
+            readings += 1
+            tokens, blocked = _read_screen(platform, window, "wait", watch, baseline, poll=poll)
             if blocked is not None:
                 return blocked
             found = visible_matches(tokens, query, exact=exact)
@@ -751,7 +768,7 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
                     message="The label appeared.",
                     effect="verified",
                     ocr_text_returned=True,
-                    data={"matches": [_public_match(found[0])]},
+                    data={**metrics(), "matches": [_public_match(found[0])]},
                 )
             if len(found) > 1:
                 return refusal(
@@ -762,7 +779,7 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
                     retry_safe=True,
                     effect="unverified",
                 )
-            wake = min(deadline, platform.monotonic() + WAIT_POLL_SECONDS)
+            wake = min(deadline, started + WAIT_POLL_SECONDS)
             while (remaining := wake - platform.monotonic()) > 0:
                 if watch is None:
                     platform.sleep(remaining)
@@ -779,6 +796,7 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
             "Do not repeat an earlier tap just because the wait expired.",
             retry_safe=False,
             effect="unverified",
+            data=metrics(),
         )
 
     return _run_action(platform, "wait", body, watch)
@@ -1076,8 +1094,10 @@ def _verify_after_tap(
 ) -> dict[str, Any]:
     """Read-only phase under the original lock. No return path can resubmit a press."""
 
+    poll = FramePoll()
+
     def finish(reason: str | None) -> dict[str, Any]:
-        receipt["data"]["verification"] = verification.report(reason)
+        receipt["data"]["verification"] = {**verification.report(reason), "ocr_reused": poll.reused}
         receipt["focus"].update(focus_report(guarded, window.pid))
         if reason is None:
             receipt.update(
@@ -1105,7 +1125,7 @@ def _verify_after_tap(
             if platform.monotonic() >= deadline:
                 break
             verification.readings += 1
-            tokens, blocked = _read_screen(platform, window, "tap", watch, baseline, guarded)
+            tokens, blocked = _read_screen(platform, window, "tap", watch, baseline, guarded, poll=poll)
             if blocked is not None:
                 return finish(blocked["code"])
             blocked = _commit_gate(platform, window, baseline, "tap", mode, watch, guarded)
@@ -1114,6 +1134,8 @@ def _verify_after_tap(
             if platform.monotonic() > deadline:
                 break
             failure = verification.observe(tokens)
+            if verification.previous:
+                poll.clear()  # A second positive needs independent OCR.
             if failure or verification.matched:
                 return finish(failure)
             wake = min(deadline, platform.monotonic() + verification.delay())

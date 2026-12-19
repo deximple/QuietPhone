@@ -13,6 +13,8 @@ Defaults:
 
 Captures go through `process_private_capture`, which uses a `0700` temporary directory and deletes the file before returning. Normal returns and handled errors clean up the directory. A process killed abruptly can leave temporary files behind.
 
+While waiting for a change, QuietPhone can hold one SHA-256 digest of the complete private PNG and a copy of its recognition result in process memory. The next poll still captures the selected window. A candidate, a different frame, a failed read or the end of the observation discards the previous entry. No image, digest, text or panel evidence is added to the session file. Only counts and durations describe this optimization in the command result.
+
 OCR text is untrusted. Disconnect wording, password-like wording, and instruction-like wording refuse the command and are not copied into the result.
 
 Logs are the JSON or the short human lines for that command. They do not include a screen transcript.

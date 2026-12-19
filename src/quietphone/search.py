@@ -7,6 +7,7 @@ from time import perf_counter
 from typing import Any, ClassVar
 
 from quietphone import errors
+from quietphone.backends.frame_poll import FramePoll
 from quietphone.config import DEFAULT_MODE, FOCUS_GUARD_INTERVAL_SECONDS, MIN_CONFIDENCE
 from quietphone.conflict import ConflictWatch
 from quietphone.focus import focus_report
@@ -101,12 +102,14 @@ class _Run:
             self.platform.sleep(min(left, FOCUS_GUARD_INTERVAL_SECONDS))
             self.gate()
 
-    def read(self, anchor: str | None = None, *, inspect: bool = False) -> SearchView:
+    def read(
+        self, anchor: str | None = None, *, inspect: bool = False, poll: FramePoll | None = None
+    ) -> SearchView:
         self.gate()
         _require(self.platform.permissions().capture_ready, errors.PERMISSION_REQUIRED)
         self.reads += 1
         tokens, failed = _read_screen(
-            self.platform, self.window, self.command, self.watch, self.baseline, self.samples
+            self.platform, self.window, self.command, self.watch, self.baseline, self.samples, poll=poll
         )
         if failed:
             if authentication_keypad(tokens):
@@ -241,6 +244,7 @@ class _Run:
         self.guard(before, anchor)
         self.post(action, point, before)
         previous: SearchView | None = None
+        poll = FramePoll()
         deadline = self.platform.monotonic() + 6
         while self.platform.monotonic() < deadline:
             if chain and previous is not None:
@@ -248,15 +252,17 @@ class _Run:
             captured = self.platform.monotonic()
             if captured >= deadline:
                 break
-            after = self.read()
+            after = self.read(poll=poll)
             if self.platform.monotonic() > deadline:
                 break
             if accepts(after):
+                poll.clear()  # Each positive reading must run its own OCR.
                 if previous is not None and previous.stable(after):
                     self.steps.append(
                         {
                             "action": action,
                             "effect": "verified",
+                            "ocr_reused": poll.reused,
                             "elapsed_ms": round(1000 * (perf_counter() - started)),
                         }
                     )

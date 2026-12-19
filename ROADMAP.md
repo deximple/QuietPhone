@@ -1,5 +1,9 @@
 # Roadmap
 
+## v0.4.0, faster observations
+
+A wait can recognize an unchanged capture without running Vision again. New targets and positive confirmations still get independent readings. See the [reader benchmark](docs/performance.md) and [next experiments](docs/performance-next.md) for the remaining capture, host and device costs.
+
 ## v0.3.0, labeled icons and verified results
 
 A single tap can target a measured Home Screen icon and check all expected new labels or a known alternative. The [first trial](docs/verification.md#home-screen-trial) showed why a restored app page needs its own expected label.

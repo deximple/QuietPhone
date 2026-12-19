@@ -50,6 +50,14 @@ The observation budget starts after submission and defaults to 5 seconds. It mus
 
 `find --exact` groups matches by requested label in one frame. `data.counts` follows argument order. `data.ambiguous` concerns duplicates within one query. `data.timing_ms` reports local durations for successful searches and submitted steps, excluding process startup and lock acquisition. The target interval includes capture and OCR, plus pre-press checks for a tap.
 
+## Repeated observations
+
+General reads (`find`, `verify`, `wait` and `tap`) request accurate Korean and English recognition with automatic language detection where available. Guided search, chat and small-control crops keep the explicit language order. Sparse Korean controls were less reliable with automatic detection. The Dock and Siri suggestion checks need green pixels in both supported bubble styles, so a strip without any qualifying green skips the connected-component pass.
+
+`FramePoll` lives inside a single wait, tap verification or guided step after submission. Every observation still captures a new file and runs normal host checks and screen classification. Only a matching window, command and SHA-256 of the entire new PNG can reuse the last nonempty reading. Even a metadata change costs a new Vision pass. The copy includes private layout evidence. No path, modification time or similarity threshold can trigger reuse.
+
+When a candidate appears, the caller clears the prior reading before another observation. A successful transition still needs two fresh Vision passes. A new action starts with an empty state. Input preparation and target rechecks never use a poll. `wait` measures its 200 ms interval from the start of each observation. Slow work consumes the interval. The verification delay after a tap is unchanged.
+
 ## Modes
 
 `find`, `verify`, `wait`, and `tap` default to `parallel`. Explicit `--mode parallel` has the same effect. Typing, scrolling, pointer motion, and app switches in other Mac apps can continue. QuietPhone includes recent activity in `focus.human_activity_observed` when it can read the system idle timer. Neither recent activity nor an unavailable idle reading blocks a parallel command on its own. `--mode strict` keeps the previous Mac-wide idle rule and rejects changes to focus or the pointer around a tap.

@@ -180,7 +180,7 @@ def test_skill_apply_is_opt_in(tmp_path: Path) -> None:
     text = (dest / "SKILL.md").read_text(encoding="utf-8")
     assert f"quietphone-skill-marker: v{__version__}" in text
     assert text == (Path("skills") / "quietphone" / "SKILL.md").read_text(encoding="utf-8")
-    for previous in ("0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.3.0"):
+    for previous in ("0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.3.0", "0.3.1"):
         (dest / "SKILL.md").write_text(f"quietphone-skill-marker: v{previous}\n", encoding="utf-8")
         assert install_skill(dest, apply=True)["ok"] is True
         assert (dest / "SKILL.md").read_text(encoding="utf-8") == text

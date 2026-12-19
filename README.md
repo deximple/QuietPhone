@@ -50,6 +50,8 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 
 ## What it does
 
+**v0.4.0** · While waiting for a change, QuietPhone skips redundant OCR on identical fresh captures. Check `data.ocr_reused` in a JSON wait result. [Reader measurements](docs/performance.md) · [Next milestones](docs/performance-next.md)
+
 **Guided actions in v0.3.0** · Check the current screen with `quietphone search --inspect --json`. A single approved command can look up a named app in iPhone Spotlight, or enter a Messages query and scroll through overlapping results. The Korean KakaoTalk and room controls are experimental. [See how to use them and what has been verified](docs/guided-actions.md).
 
 **v0.3.0 can tap a labeled Home Screen icon and check where the app opened in one command.** After approving the window and confirming the target with `find --exact`, use this example only when either destination is expected.
