@@ -50,7 +50,7 @@
 
 ## 하는 일
 
-**v0.8.0 알파** · 아이폰을 연결하지 않고 맥에서 `uv run --locked quietphone benchmark --synthetic --samples 6`을 실행해 보세요. 합성 화면으로 홈의 설정 아이콘과 목록 항목을 번갈아 찾고 첫 판독 시간과 이후 판독 시간의 중앙값과 95백분위수을 보여줍니다. [측정 결과와 한계](docs/performance-0.8.md)
+**v0.8.0 알파** · 아이폰을 연결하지 않고 맥에서 `uv run --locked quietphone benchmark --synthetic --samples 6`을 실행해 보세요. 합성 홈 화면의 설정 아이콘과 목록 항목을 번갈아 찾습니다. 첫 판독 시간은 따로 표시하고 이후 판독은 중앙값과 95백분위수로 요약합니다. [한국어 성능 비교와 한계](docs/performance-0.8.ko.md)
 
 화면을 여러 번 확인할 때 `quietphone observe --json`을 한 번만 실행하세요. 응답을 보고 다음 질문을 보낼 수 있습니다. 매번 같은 창인지 확인하고 화면을 새로 읽습니다. [연속 읽기 예제](docs/observe.md) · [네 번 연속 읽기](docs/performance-0.6.md)
 

@@ -2,6 +2,8 @@
 
 The [0.8 study](performance-0.8.md) recorded a 137.01 ms median on a warm three-picture search. The stock Phone Harness result was 189.95 ms. Matching 100× on this exact workload requires **1.90 ms** for reading, comparing and recognizing all three pictures, about **72×** faster than today's result. The automatic-language and digest control sets a tighter 1.40 ms target. A 0.157 ms duplicate lookup says nothing about the two distinct images. Keep this goal separate from startup, streaming, navigation and input latency.
 
+The installed-wheel repeat had a 251.76 ms stock median and a 181.69 ms QuietPhone median. Its 100× budget would be 2.52 ms. This also requires about 72× further improvement. Keep each series paired with its own reference.
+
 ## In order of expected value
 
 1. **Measure a real approved fixture.** Use the [read-only timing protocol](hardware-verification.md#read-only-timing) on a free mirror. Pair one-sample processes with repeated reads of the same prepared page, alternating order across up to 30 pairs. Include client wall time through close, preflight, capture, recognition, p50, p95 and the time to yield. Stop at the first refusal and report it. Use no private messages or real send controls. A physical tap requires its own authorized test, an untouched fixture, a single submission and two independent positive readings.

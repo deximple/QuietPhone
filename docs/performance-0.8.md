@@ -1,5 +1,7 @@
 # QuietPhone 0.8 measurements
 
+[한국어 요약](performance-0.8.ko.md)
+
 On a three-picture search, QuietPhone needed **137.01 ms** at the median and the [stock Phone Harness reader](https://github.com/phone-harness/phone-harness/blob/8f1e0ffb6adbceab5c869fb0e8922cbfbf7319a0/src/phone_harness/ocr.py) needed **189.95 ms**. This 27.9% reduction depends on the workload. Stock was faster on the first picture. A locally modified comparison reader was close to QuietPhone at the median and faster at p95.
 
 All tests used generated pictures or a deterministic clock on one arm64 Mac running macOS 27.2.1, Python 3.12.13 and PyObjC Vision 13.1. No test here measured iPhone Mirroring, an app launch, control delivery or actual iOS latency. The device tests in the [0.9 plan](performance-next.md) remain open. Times below are milliseconds. The p95 is the nearest rank.
@@ -28,6 +30,19 @@ The first image lacks a target, the next is a byte-identical copy, and a third i
 The pinned stock reader defaulted to English here. The second row adds Korean and English. The third also enables automatic language detection and full-file digest reuse. Those two modifications are experimental controls. We used the Phone Harness confidence floor of 0.3 and QuietPhone's 0.5. Exact counts cover each initial picture once. A separate untimed geometry check located 287 of 288 icon centers inside the intended icon with a median error of 0.45 points. A supplemental caption cannot authorize a tap.
 
 QuietPhone finished first in 135/144 stock pairs. Among the 72 trials where all four succeeded, the medians in table order were 182.39, 223.34, 129.03 and 126.96 ms. To assess sensitivity to these particular scenes, we resampled all 72 initial images with replacement 10,000 times, retaining both rounds and all readers together. The central 95% of median reductions ranged from 23.1% to 30.8% against stock and from −3.7% to 5.8% against the most modified control. This describes variation within a generated corpus. It cannot predict variation across Macs. The tuned comparison was inconclusive, with 77/144 faster pairs for QuietPhone and an 8.7% slower p95.
+
+## Repeating the comparison with the release wheel
+
+A second series used the revised wheel in an isolated environment on the same Mac. We kept the same 72 scenes, two rounds, reader order and checks. Absolute times rose across all four readers. The stock comparison held up. The more closely matched control remained inconclusive at the median and faster at p95.
+
+| Installed repeat | First p50 | Three reads p50 / p95 | Correct transitions | Exact labels |
+| --- | ---: | ---: | ---: | ---: |
+| Phone Harness, stock | 84.80 | 251.76 / 320.05 | 72/144 | 288/576 |
+| Local Korean and English setting | 95.75 | 295.59 / 380.59 | 138/144 | 537/576 |
+| Local automatic language and digest control | 89.81 | 183.44 / 236.73 | 144/144 | 575/576 |
+| QuietPhone 0.8 wheel | 90.75 | 181.69 / 262.47 | 144/144 | 576/576 |
+
+The installed reader took 27.8% less median time than stock and finished first in 136/144 pairs. Its p95 was 18.0% lower. On the 72 common successes the respective medians were 171.58 and 236.85 ms. The paired scene resampling range was 22.1% to 31.4% against stock and −6.5% to 5.3% against the most modified control. QuietPhone won only 60/144 pairs against that control with a 1.0% lower median and a 10.9% higher p95. No reader returned an early success. Both series are included in the archive, with the second under `installed-repeat`.
 
 ## Starting a new process
 
