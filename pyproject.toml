@@ -46,6 +46,17 @@ quietphone = "quietphone.cli:main"
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-cov>=6.0", "ruff>=0.8"]
 
+# Build from a clean set of sources even in a linked worktree or an unpacked archive.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/.github/**/*.yml", "/.github/*.md", "/.gitignore", "/.python-version",
+    "/*.md", "/LICENSE", "/NOTICE", "/pyproject.toml", "/uv.lock",
+    "/docs/**/*.md", "/docs/images/*.svg", "/docs/evidence/**/*.json",
+    "/examples/*.md", "/scripts/*.py", "/skills/**/SKILL.md",
+    "/src/**/*.py", "/src/quietphone/data/SKILL.md",
+    "/tests/**/*.py", "/tests/fixtures/*.html",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/quietphone"]
 
