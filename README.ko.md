@@ -50,6 +50,8 @@
 
 ## 하는 일
 
+**v0.5.0** · 여러 문구를 한 번에 기다릴 수 있습니다. 설정 앱이 어느 페이지로 열릴지 모르면 `wait --any "Bluetooth" "정보"`를, 두 문구가 한 화면에 함께 보여야 하면 `wait --all "설정" "Bluetooth"`를 사용하세요. [성능과 한계](docs/performance-0.5.md) · [다음 실험](docs/performance-next.md)
+
 **v0.4.0** · 화면 변화를 기다리는 동안 새 캡처가 이전과 같으면 중복 문자 인식을 줄입니다. `wait --text "완료" --exact --json` 결과의 `data.ocr_reused`에서 생략 횟수를 확인할 수 있습니다. [측정 결과](docs/performance.md) · [다음 버전 계획](docs/performance-next.md)
 
 **v0.3.0에서는 아이폰 검색과 앱 전환을 한 명령으로 이어갈 수 있습니다.** `quietphone search --inspect --json`으로 입력 없이 화면부터 확인하세요. 메시지 앱의 검색어 입력과 결과 스크롤을 지원합니다. 한국어 카카오톡과 방 청소 제어는 실험 기능입니다. [사용 예와 검증 범위](docs/guided-actions.md)를 확인하세요.
@@ -141,6 +143,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `find 글` | 그 글이 들어 있는 라벨을 나열합니다 | 아니요 |
 | `verify --text 글` | 라벨 하나가 화면에 있는지 알려 줍니다 | 아니요 |
 | `wait --text 글` | 라벨이 나타날 때까지 최대 30초 기다립니다 | 아니요 |
+| `wait --any 문구1 문구2` 또는 `wait --all 문구1 문구2` | 서로 다른 문구 2~20개 중 하나 이상 또는 전부가 한 화면에 표시될 때까지 기다립니다 | 아니요 |
 | `tap --text 글` | 정확히 일치하는 라벨이나 그 위에서 확인된 홈 화면 아이콘을 한 번 누릅니다 | **예, 한 번** |
 | `search` | 화면 확인, 앱 검색, 메시지 검색과 결과 스크롤 | 요청한 단계만 실행 |
 | `chat` | 카카오톡 화면 확인, 친구 검색, 승인된 1인 발신 | 발신은 `--send-stdin`에서만 가능 |

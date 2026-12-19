@@ -844,3 +844,16 @@ def test_approval_expiring_during_confirmation_suppresses_chained_input(phone):
     report, code = phone.run("search", "--app", "Example")
     assert code and report["data"]["reason"] == "DEVICE_IDENTITY_UNVERIFIED"
     assert len(phone.events.keys) == 4 and not phone.records
+
+
+def test_open_app_does_not_accept_a_second_goal_while_first_is_ambiguous(phone):
+    phone.screen = app_results()
+    phone.on_tap = lambda w: setattr(
+        w, "screen", [tok("Welcome"), tok("welcome", 120, 400, 0.1), tok("Chosen app")]
+    )
+    report, code = phone.run(
+        "search", "--open-app", "Example", "--expect-any", "Welcome", "Chosen app"
+    )
+    assert code and report["code"] == "EFFECT_UNVERIFIED" and not report["retry_safe"]
+    assert report["data"]["reason"] == "TARGET_AMBIGUOUS" and "matched" not in report["data"]
+    assert phone.kinds == [1, 2] and not phone.events.keys

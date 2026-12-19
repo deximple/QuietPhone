@@ -61,6 +61,8 @@ Run `uv run pytest` for the current suite. The default coverage threshold is 80%
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
 
+The v0.5.0 build passed 725 automated tests with 90.17% local coverage. The read-only Mac run passed 59 tests, including 56 generated Vision cases. One pointer check skipped because a window covered the mirror center. Tests cover fresh host checks, grouped waits, same-frame and timeout rules, and ambiguous app destinations after a single simulated tap. The [0.5 measurements](performance-0.5.md) include 60 pairs of Mac metadata checks and a synthetic reader comparison. No hardware input was sent.
+
 The v0.4.0 build passed 696 automated tests with 89.80% local coverage. The opt-in read-only run passed 56 generated Vision checks and three Mac checks. A window covered the mirror center, so the remaining pointer check was skipped. New tests exercise unchanged misses, changed files, mutable evidence, command and window boundaries, fresh confirmations, timing, and sensitive text added during a wait. See the [reader measurements](performance.md) for a separate synthetic comparison. No hardware input was sent.
 
 The v0.3.1 build passed 673 automated tests with 89.65% local coverage. Simulated Spotlight transitions include a late icon, a missing icon, a lingering search field, unrelated text elsewhere in the app, a new destination and an authentication keypad. They check that a delay never causes a repeated key or tap. Four read-only Mac checks and 48 generated-screen Vision checks passed separately. The opt-in hardware protocol was excluded.

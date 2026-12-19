@@ -35,6 +35,15 @@ def _live_services() -> MacServices:
         apps = _appkit().NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE_ID)
         pid = int(apps[0].processIdentifier()) if apps else -1
         raw = quartz.CGWindowListCopyWindowInfo(quartz.kCGWindowListOptionAll, 0) or []
+        # Filter the fresh, all-Space list before bridging each dictionary to Python.
+        # Still consider every window of this process, including ambiguous mirrors.
+        filter_records = getattr(raw, "filteredArrayUsingPredicate_", None)
+        if filter_records is not None:
+            foundation: Any = __import__("Foundation")
+            own = foundation.NSPredicate.predicateWithFormat_argumentArray_(
+                "kCGWindowOwnerPID == %@", [pid]
+            )
+            raw = filter_records(own)
         windows: list[Window] = []
         for item in raw:
             if int(item.get("kCGWindowOwnerPID", -1)) != pid:
@@ -59,18 +68,24 @@ def _live_services() -> MacServices:
                 windows.append(parsed)
         return windows
 
-    def permissions() -> Permissions:
-        quartz = _quartz()
-        trusted = False
+    def accessibility() -> bool:
         try:
             services = __import__("ApplicationServices")
-            trusted = bool(services.AXIsProcessTrusted())
+            return bool(services.AXIsProcessTrusted())
         except Exception:
-            trusted = False
+            return False
+
+    def screen_capture() -> bool:
+        return bool(_quartz().CGPreflightScreenCaptureAccess())
+
+    def post_event() -> bool:
+        return bool(_quartz().CGPreflightPostEventAccess())
+
+    def permissions() -> Permissions:
         return Permissions(
-            accessibility=trusted,
-            screen_capture=bool(quartz.CGPreflightScreenCaptureAccess()),
-            post_event=bool(quartz.CGPreflightPostEventAccess()),
+            accessibility=accessibility(),
+            screen_capture=screen_capture(),
+            post_event=post_event(),
         )
 
     def pointer_window_id() -> int | None:
@@ -94,17 +109,10 @@ def _live_services() -> MacServices:
         """True when this window id is on the current Space. Occlusion is separate."""
         try:
             quartz = _quartz()
-            raw = quartz.CGWindowListCopyWindowInfo(quartz.kCGWindowListOptionOnScreenOnly, 0) or []
+            ids = quartz.CGWindowListCreate(quartz.kCGWindowListOptionOnScreenOnly, 0)
+            return None if ids is None else window.window_id in ids
         except Exception:
             return None
-        for item in raw:
-            try:
-                number = int(item.get("kCGWindowNumber", -1))
-            except (TypeError, ValueError):
-                continue
-            if number == window.window_id:
-                return True
-        return False
 
     def idle_seconds() -> float:
         quartz = _quartz()
@@ -135,11 +143,16 @@ def _live_services() -> MacServices:
             )
 
         def reader(path: Path) -> list[OcrToken]:
+            captured = time.monotonic()
             import objc
 
             with objc.autorelease_pool():  # This may run on a worker thread.
-                return _read_capture(path, window, command, poll)
+                tokens = _read_capture(path, window, command, poll)
+            if poll is not None:
+                poll.record_io(captured - started, time.monotonic() - captured)
+            return tokens
 
+        started = time.monotonic()
         return process_private_capture(writer, reader)
 
     from quietphone.backends.agent_desktop import Observer
@@ -179,9 +192,9 @@ def _live_services() -> MacServices:
             "python": platform.python_version,
             "pyobjc_importable": _pyobjc_importable,
             "agent_desktop": lambda: bool(shutil.which("agent-desktop")),
-            "screen_capture": lambda: permissions().screen_capture,
-            "post_event": lambda: permissions().post_event,
-            "accessibility": lambda: permissions().accessibility,
+            "screen_capture": screen_capture,
+            "post_event": post_event,
+            "accessibility": accessibility,
             "skylight_library_present": _skylight_present,
             "pointer_hit_test": hit_testing_available,
             "mirror_process_running": process_running,
@@ -363,13 +376,15 @@ def _read_capture(
         return _read_vision(
             path, window.width, window.height, chat=command == "chat",
             auto_language=command in {"find", "verify", "wait", "tap"},
+            text_only=command in {"verify", "wait"},
         )
 
     return poll.read(path, window, command, read) if poll is not None else read()
 
 
 def _read_vision(
-    path: Path, width: float, height: float, *, chat: bool = False, auto_language: bool = False
+    path: Path, width: float, height: float, *, chat: bool = False,
+    auto_language: bool = False, text_only: bool = False,
 ) -> list[OcrToken]:
     # PyObjC resolves these framework symbols dynamically.
     vision: Any = __import__("Vision")
@@ -438,6 +453,9 @@ def _read_vision(
         else:
             panel[:] = merge_detail(tokens, _detail_vision(url, width, height))
         return panel
+    # Only geometry is optional. The room-detail pass can add safety cues.
+    if text_only:
+        return tokens
     return annotate_icons(tokens, width, height, lambda: _icon_pixels(url, round(height * (FRAME_WIDTH / width))))
 
 

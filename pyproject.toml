@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "quietphone"
-version = "0.4.0"
+version = "0.5.0"
 description = "Background iPhone Mirroring control for local AI agents. The Mac stays in the foreground."
 readme = "README.md"
 license = "MIT"

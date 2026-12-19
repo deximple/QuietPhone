@@ -7,6 +7,7 @@ Defaults:
 - No retained screenshot directory.
 - No full-screen OCR dump.
 - `find` returns matching labels only. Several exact queries share a single reading.
+- Grouped waits return only matching names supplied by the caller. No partial match list is returned on timeout or ambiguity. Native timing fields contain durations only.
 - The icon detector uses a downsampled copy of the same private capture in memory. No icon images, neighboring labels, or screen transcripts are written to a session record.
 - A verification result selects matching strings from the supplied expectations. It never returns other labels from the destination. Local timing fields contain durations only. Command arguments and JSON may be visible in shell history or caller logs. Avoid personal data in queries.
 - `status` hides the window title unless `--show-title` is set. The title can identify a phone.

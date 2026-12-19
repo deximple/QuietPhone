@@ -14,6 +14,7 @@ from quietphone.config import (
     FOCUS_GUARD_INTERVAL_SECONDS,
     FOCUS_GUARD_SAMPLES,
     IDLE_SECONDS,
+    MAX_WAIT_LABELS,
     MAX_WAIT_SECONDS,
     MIN_CONFIDENCE,
     MODES,
@@ -37,6 +38,7 @@ from quietphone.matching import (
     safe_local_point,
     screen_blocks_input,
     visible_matches,
+    whole_label_groups,
     whole_labels,
 )
 from quietphone.models import FocusSample, OcrToken, Window
@@ -387,7 +389,8 @@ def _preface(
             "Run QuietPhone on a Mac.",
             retry_safe=False,
         )
-    permissions = platform.permissions()
+    # Both input readiness checks include all permissions. Observation checks only
+    # need capture permission and never authorize a post.
     input_checks = platform.input_checks() if needs_input else {}
     if needs_input and input_failed_without_mirror(input_checks):
         return None, None, refusal(
@@ -397,7 +400,7 @@ def _preface(
             "Run quietphone doctor. Grant Screen Recording and Accessibility to the app that runs QuietPhone.",
             retry_safe=False,
         )
-    if not needs_input and not permissions.capture_ready:
+    if not needs_input and not platform.permissions().capture_ready:
         return None, None, refusal(
             command,
             errors.PERMISSION_REQUIRED,
@@ -613,7 +616,11 @@ def find_text(
                 retry_safe=False,
                 effect="unverified",
             )
-        groups = [visible_matches(tokens, text, exact=exact) for text in queries]
+        groups = (
+            whole_label_groups(tokens, queries)
+            if exact
+            else [visible_matches(tokens, query, exact=False)]
+        )
         found = [item for group in groups for item in group]
         panel_data: dict[str, object] = {}
         if panel:
@@ -718,8 +725,22 @@ def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE, exa
     return _run_action(platform, "verify", body, watch)
 
 
-def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str = DEFAULT_MODE, exact: bool = False) -> dict[str, Any]:
-    rejected = _invalid_query("wait", (query,), exact) or _accept_mode(platform, "wait", mode)
+def wait_for_text(
+    platform: Platform, query: str, timeout: float, *, mode: str = DEFAULT_MODE,
+    exact: bool = False, additional: tuple[str, ...] = (), policy: str = "text",
+) -> dict[str, Any]:
+    labels = (query, *additional)
+    grouped = policy in ("any", "all")
+    if not (
+        (policy == "text" and not additional)
+        or (grouped and 2 <= len(labels) <= MAX_WAIT_LABELS)
+    ):
+        return refusal(
+            "wait", errors.USAGE, "Invalid wait policy or label count.",
+            f"Use --text with one label or --any/--all with 2 to {MAX_WAIT_LABELS} labels.",
+            retry_safe=False,
+        )
+    rejected = _invalid_query("wait", labels, grouped or exact) or _accept_mode(platform, "wait", mode)
     if rejected is not None:
         return rejected
     if not 0 < timeout <= MAX_WAIT_SECONDS:  # Also refuses NaN.
@@ -738,9 +759,11 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
         anchor = None
         poll = FramePoll()
         readings = 0
+        preflight = 0.0
 
-        def metrics() -> dict[str, int]:
+        def metrics() -> dict[str, Any]:
             return {
+                **poll.timing(preflight),
                 "readings": readings,
                 "ocr_reused": poll.reused,
                 "elapsed_ms": round(1000 * (platform.monotonic() - start)),
@@ -751,6 +774,7 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
             window, baseline, failed = _preface(
                 platform, "wait", needs_input=False, mode=mode, watch=watch, anchor=anchor
             )
+            preflight += platform.monotonic() - started
             if failed is not None:
                 return failed
             if window is None or baseline is None:
@@ -764,17 +788,12 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
                 return blocked
             if platform.monotonic() > deadline:
                 break  # A late reading cannot establish success.
-            found = visible_matches(tokens, query, exact=exact)
-            if len(found) == 1 and found[0].confidence >= MIN_CONFIDENCE:
-                return make_result(
-                    "wait",
-                    ok=True,
-                    message="The label appeared.",
-                    effect="verified",
-                    ocr_text_returned=True,
-                    data={**metrics(), "matches": [_public_match(found[0])]},
-                )
-            if len(found) > 1:
+            groups = (
+                whole_label_groups(tokens, labels)
+                if grouped
+                else [visible_matches(tokens, query, exact=exact)]
+            )
+            if any(len(group) > 1 for group in groups):
                 return refusal(
                     "wait",
                     errors.TARGET_AMBIGUOUS,
@@ -782,6 +801,23 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
                     "Use a more specific label.",
                     retry_safe=True,
                     effect="unverified",
+                )
+            matched = [
+                label for label, group in zip(labels, groups, strict=True)
+                if group and group[0].confidence >= MIN_CONFIDENCE
+            ]
+            if matched and (policy == "any" or len(matched) == len(labels)):
+                if platform.monotonic() > deadline:
+                    break
+                data: dict[str, Any] = dict(metrics())
+                if grouped:
+                    data.update(policy=policy, matched=matched)
+                else:
+                    data["matches"] = [_public_match(groups[0][0])]
+                return make_result(
+                    "wait", ok=True,
+                    message="The wait condition was met." if grouped else "The label appeared.",
+                    effect="verified", ocr_text_returned=not grouped, data=data,
                 )
             wake = min(deadline, started + WAIT_POLL_SECONDS)
             while (remaining := wake - platform.monotonic()) > 0:
@@ -796,7 +832,8 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
         return refusal(
             "wait",
             errors.TARGET_NOT_FOUND,
-            "The label did not appear before the timeout.",
+            "The wait condition was not met before the timeout." if grouped
+            else "The label did not appear before the timeout.",
             "Do not repeat an earlier tap just because the wait expired.",
             retry_safe=False,
             effect="unverified",
@@ -809,7 +846,7 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
 def _expectation_present(
     tokens: list[OcrToken], expected: tuple[str, ...]
 ) -> dict[str, Any] | None:
-    if any(whole_labels(tokens, label) for label in expected):
+    if any(whole_label_groups(tokens, expected)):
         return refusal(
             "tap",
             errors.EXPECTATION_PRESENT,
@@ -1101,7 +1138,9 @@ def _verify_after_tap(
     poll = FramePoll()
 
     def finish(reason: str | None) -> dict[str, Any]:
-        receipt["data"]["verification"] = {**verification.report(reason), "ocr_reused": poll.reused}
+        receipt["data"]["verification"] = {
+            **verification.report(reason), **poll.timing(), "ocr_reused": poll.reused,
+        }
         receipt["focus"].update(focus_report(guarded, window.pid))
         if reason is None:
             receipt.update(
@@ -1601,6 +1640,13 @@ def capabilities() -> dict[str, Any]:
                 "consecutive_readings": 2,
                 "max_seconds": MAX_WAIT_SECONDS,
                 "replays": 0,
+            },
+            "wait": {
+                "policies": ["text", "any", "all"],
+                "max_labels": MAX_WAIT_LABELS,
+                "max_seconds": MAX_WAIT_SECONDS,
+                "grouped_exact": True,
+                "same_frame": True,
             },
             "exact_observation": ["find", "verify", "wait"],
             "preflight": "status --check",
