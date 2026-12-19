@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0] - 2026-12-20
+
+- A pending wait or post-action check can skip a repeated Vision pass when a fresh private capture has the same full-file digest, window and command as its last miss. Candidates clear this state, so both positive confirmations and all pre-input checks still get independent readings.
+- `wait` accounts for work already done in each polling interval and rejects late matches. It reports `readings`, `ocr_reused` and `elapsed_ms` on success and timeout. Tap verification and verified guided steps also report reuse counts.
+- General label reads use Vision language detection where available. Guided search and chat keep their fixed Korean and English order. The Dock recognizer skips connected components when the required green pixels are absent.
+- See the [synthetic reader measurements](docs/performance.md) and [next performance milestones](docs/performance-next.md). These measurements exclude device interaction.
+
 ## [0.3.1] - 2026-12-19
 
 - With `search --app NAME --expect-any ...`, a Spotlight result can load its title before its icon. QuietPhone now waits for the measured icon within the original time limit. It never retypes the app name or presses a caption.

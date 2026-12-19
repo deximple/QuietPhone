@@ -73,16 +73,23 @@ def _bubble(component: list[int], surround: set[int]) -> tuple[IconBox | None, i
 def _recognize(frame: bytearray, scale: float, start: int, end: int) -> tuple[IconBox | None, str]:
     rows = len(frame) // (4 * _WIDTH)
     start, end = max(start, 0), min(end, rows)
-    white, green, dark = set(), set(), set()
-    for p in range(start * _WIDTH, end * _WIDTH):
-        i = p * 4
-        r, g, b = frame[i], frame[i + 1], frame[i + 2]
-        if min(r, g, b) >= 209 and max(r, g, b) - min(r, g, b) <= 40:
+    first, stop = start * _WIDTH, end * _WIDTH
+    rgb = tuple(frame[first * 4 + i : stop * 4 : 4] for i in range(3))
+    # Both supported styles require green, either in the mark or around it.
+    # Exclude an impossible strip before flood-filling a large white background.
+    green = {
+        p
+        for p, (r, g, b) in enumerate(zip(*rgb, strict=True), first)
+        if g >= 125 and g - r >= 50 and g - b >= 32
+    }
+    if not green:
+        return None, "no-mark"
+    white, dark = set(), set()
+    for p, (r, g, b) in enumerate(zip(*rgb, strict=True), first):
+        if r >= 209 and g >= 209 and b >= 209 and max(r, g, b) - min(r, g, b) <= 40:
             white.add(p)
-        if max(r, g, b) <= 100:
+        if r <= 100 and g <= 100 and b <= 100:
             dark.add(p)
-        if g >= 125 and g - r >= 50 and g - b >= 32:
-            green.add(p)
     best = 0
     matches = []
     for mask, surround in ((white, green), (green, dark)):

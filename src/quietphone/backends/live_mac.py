@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from quietphone.backends.frame_poll import FramePoll
 from quietphone.backends.locking import FileLock
 from quietphone.backends.macos import MacPlatform, MacServices
 from quietphone.backends.windows import window_from_record
@@ -122,7 +123,9 @@ def _live_services() -> MacServices:
         point = _quartz().CGEventGetLocation(_quartz().CGEventCreate(None))
         return FocusSample(front_pid, keyboard_pid, int(point.x), int(point.y))
 
-    def recognize(window: Window, *, chat: bool = False) -> list[OcrToken]:
+    def recognize(
+        window: Window, command: str = "find", poll: FramePoll | None = None
+    ) -> list[OcrToken]:
         def writer(path: Path) -> None:
             subprocess.run(
                 ["/usr/sbin/screencapture", "-l", str(window.window_id), "-x", "-o", "-t", "png", str(path)],
@@ -135,7 +138,7 @@ def _live_services() -> MacServices:
             import objc
 
             with objc.autorelease_pool():  # This may run on a worker thread.
-                return _read_vision(path, window.width, window.height, chat=chat)
+                return _read_capture(path, window, command, poll)
 
         return process_private_capture(writer, reader)
 
@@ -229,7 +232,8 @@ def _live_services() -> MacServices:
         idle_seconds=idle_seconds,
         sample_focus=sample_focus,
         recognize=recognize,
-        recognize_chat=lambda w: recognize(w, chat=True),
+        recognize_chat=lambda w: recognize(w, "chat"),
+        recognize_frame=recognize,
         confirm_window=confirm_window,
         end_observation=end_observation,
         open_poster=load_poster,
@@ -351,7 +355,22 @@ def _profile_actions(candidate: Any) -> list[tuple[str, float, float, float, flo
     return profile_actions(str(candidate.string()), float(candidate.confidence()), measure)
 
 
-def _read_vision(path: Path, width: float, height: float, *, chat: bool = False) -> list[OcrToken]:
+def _read_capture(
+    path: Path, window: Window, command: str, poll: FramePoll | None = None
+) -> list[OcrToken]:
+    def read() -> list[OcrToken]:
+        # Sparse Korean search and chat controls need the fixed language order.
+        return _read_vision(
+            path, window.width, window.height, chat=command == "chat",
+            auto_language=command in {"find", "verify", "wait", "tap"},
+        )
+
+    return poll.read(path, window, command, read) if poll is not None else read()
+
+
+def _read_vision(
+    path: Path, width: float, height: float, *, chat: bool = False, auto_language: bool = False
+) -> list[OcrToken]:
     # PyObjC resolves these framework symbols dynamically.
     vision: Any = __import__("Vision")
     foundation: Any = __import__("Foundation")
@@ -359,6 +378,8 @@ def _read_vision(path: Path, width: float, height: float, *, chat: bool = False)
     request = vision.VNRecognizeTextRequest.alloc().init()
     request.setRecognitionLanguages_(["ko-KR", "en-US"])
     request.setRecognitionLevel_(vision.VNRequestTextRecognitionLevelAccurate)
+    if auto_language and hasattr(request, "setAutomaticallyDetectsLanguage_"):
+        request.setAutomaticallyDetectsLanguage_(True)
     url = foundation.NSURL.fileURLWithPath_(str(path))
     handler = vision.VNImageRequestHandler.alloc().initWithURL_options_(url, None)
     ok, _error = handler.performRequests_error_([request], None)

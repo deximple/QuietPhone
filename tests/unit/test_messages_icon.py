@@ -97,3 +97,26 @@ def test_sparse_home_with_verified_dock_and_search_can_turn_without_granting_tap
     assert view.screen == "home" and view.turn and view.point is None
     assert not any(t.icon for t in annotate_icons(labels, 400, 866, pixels))
     assert read(labels[:2], pixels).screen == "unverified"
+
+
+@pytest.mark.parametrize(
+    "color", [DARK, LIGHT, (75, 124, 92, 255), (206, 255, 223, 255), (205, 255, 224, 255)]
+)
+def test_dock_without_a_green_pixel_skips_connectivity_analysis(monkeypatch, color):
+    from quietphone import messages_icon
+
+    def unexpected(*_args):
+        pytest.fail("Neither supported bubble style is possible without green pixels")
+
+    monkeypatch.setattr(messages_icon, "regions", unexpected)
+    pixels = bytearray(color * (400 * 130))
+    assert messages_icon.with_dock([], pixels, 1).dock is None
+
+
+@pytest.mark.parametrize("color", [(75, 125, 93, 255), (205, 255, 223, 255)])
+def test_dock_inclusive_green_thresholds_are_kept(color):
+    from quietphone.messages_icon import with_dock
+
+    _, pixels = grid()
+    mark(pixels, 245, 804, outer=color)
+    assert with_dock([], pixels, 1).dock is not None

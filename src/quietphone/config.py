@@ -37,6 +37,7 @@ SKILL_MARKER = f"quietphone-skill-marker: v{__version__}"
 SKILL_MARKERS = frozenset(
     {
         SKILL_MARKER,
+        "quietphone-skill-marker: v0.3.1",
         "quietphone-skill-marker: v0.3.0",
         "quietphone-skill-marker: v0.2.2",
         "quietphone-skill-marker: v0.2.1",

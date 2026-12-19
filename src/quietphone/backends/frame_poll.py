@@ -1,0 +1,39 @@
+"""One pending observation, scoped to one wait or one post-action transition."""
+
+import hashlib
+from collections.abc import Callable
+from copy import deepcopy
+from pathlib import Path
+
+from quietphone.models import OcrToken, Window
+
+
+class FramePoll:
+    """Compare a fresh PNG to the last unsuccessful reading.
+
+    The owner clears the poll on a candidate. No reuse across inputs, between
+    the two positive readings, or across commands. Never keep a screenshot.
+    """
+
+    def __init__(self) -> None:
+        self.reused = 0
+        self._last: tuple[Window, str, bytes, list[OcrToken]] | None = None
+
+    def clear(self) -> None:
+        self._last = None
+
+    def read(
+        self, path: Path, window: Window, command: str, recognize: Callable[[], list[OcrToken]]
+    ) -> list[OcrToken]:
+        previous, self._last = self._last, None
+        # Include all image data and metadata. A different encoding is a miss.
+        digest = hashlib.sha256(path.read_bytes()).digest()
+        if previous is not None and previous[:3] == (window, command, digest):
+            self.reused += 1
+            self._last = previous
+            return deepcopy(previous[3])
+        tokens = recognize()
+        if tokens:
+            # Some list subclasses carry mutable panel evidence.
+            self._last = window, command, digest, deepcopy(tokens)
+        return tokens

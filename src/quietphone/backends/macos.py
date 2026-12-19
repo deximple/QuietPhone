@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any, TypeVar
 
 from quietphone.app_pages import PageTurn
+from quietphone.backends.frame_poll import FramePoll
 from quietphone.backends.locking import FileLock
 from quietphone.backends.search_events import (
     HitAt,
@@ -71,6 +72,7 @@ class MacServices:
     open_search: Callable[[], SearchEvents] | None = None
     hit_at: HitAt | None = None
     while_busy: Callable[[Callable[[], Any], Callable[[], None]], Any] = _without_sampling
+    recognize_frame: Callable[[Window, str, FramePoll | None], list[OcrToken]] | None = None
 
 
 class MacPlatform:
@@ -106,6 +108,13 @@ class MacPlatform:
 
     def recognize_chat(self, window: Window) -> list[OcrToken]:
         return (self._services.recognize_chat or self._services.recognize)(window)
+
+    def recognize_frame(
+        self, window: Window, command: str, poll: FramePoll | None
+    ) -> list[OcrToken]:
+        if self._services.recognize_frame:
+            return self._services.recognize_frame(window, command, poll)
+        return self.recognize_chat(window) if command == "chat" else self.recognize(window)
 
     def confirm_window(self, window: Window) -> str:
         return self._services.confirm_window(window)

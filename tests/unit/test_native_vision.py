@@ -4,6 +4,8 @@ import sys
 
 import pytest
 
+from quietphone.models import Window
+
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="Requires Vision")
 
 
@@ -71,11 +73,11 @@ def synthetic_page(path, *, scale=2, dark=True, grid=True, restored=False):
 
 @pytest.mark.parametrize("dark,scale", [(True, 2), (False, 3)])
 def test_vision_maps_korean_label_to_its_own_icon(tmp_path, dark, scale):
-    from quietphone.backends.live_mac import _read_vision
+    from quietphone.backends.live_mac import _read_capture
 
     path = tmp_path / "invented.png"
     synthetic_page(path, dark=dark, scale=scale)
-    tokens = _read_vision(path, 400, 866)
+    tokens = _read_capture(path, Window(1, 2, "", 0, 0, 400, 866), "find")
     settings = [t for t in tokens if t.text == "설정"]
     assert len(settings) == 1, tokens
     label = settings[0]
@@ -85,19 +87,18 @@ def test_vision_maps_korean_label_to_its_own_icon(tmp_path, dark, scale):
 
 
 def test_native_list_does_not_become_a_home_screen(tmp_path):
-    from quietphone.backends.live_mac import _read_vision
+    from quietphone.backends.live_mac import _read_capture
 
     path = tmp_path / "invented.png"
     synthetic_page(path, grid=False)
-    tokens = _read_vision(path, 400, 866)
+    tokens = _read_capture(path, Window(1, 2, "", 0, 0, 400, 866), "find")
     assert tokens and not any(t.icon_grid or t.icon for t in tokens)
 
 
 def test_real_vision_and_cli_with_a_simulated_window_and_event_sink(tmp_path):
     from tests.unit.test_operating_path import World, busy_mac
 
-    from quietphone.backends.live_mac import _read_vision
-    from quietphone.models import Window
+    from quietphone.backends.live_mac import _read_capture
 
     before = tmp_path / "grid.png"
     after = tmp_path / "list.png"
@@ -111,7 +112,7 @@ def test_real_vision_and_cli_with_a_simulated_window_and_event_sink(tmp_path):
     def recognize(window):
         path = after if world.kinds == [1, 2] and world.records[0][4] == (153, 234) else before
         images.append(path)
-        return _read_vision(path, window.width, window.height)
+        return _read_capture(path, window, "tap")
 
     world.platform._services.recognize = recognize
     result, code = world.run(
