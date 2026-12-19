@@ -37,11 +37,13 @@ MAX_WAIT_SECONDS = 30
 MAX_WAIT_LABELS = 20
 OBSERVE_MAX_BYTES = 4096
 OBSERVE_MAX_REQUESTS = 32
+MAX_BENCHMARK_SAMPLES = 30
 OBSERVE_IDLE_SECONDS = 30
 SKILL_MARKER = f"quietphone-skill-marker: v{__version__}"
 SKILL_MARKERS = frozenset(
     {
         SKILL_MARKER,
+        "quietphone-skill-marker: v0.7.0",
         "quietphone-skill-marker: v0.6.0",
         "quietphone-skill-marker: v0.5.0",
         "quietphone-skill-marker: v0.4.0",

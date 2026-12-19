@@ -50,7 +50,7 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 
 ## What it does
 
-**v0.7.0** · Run `uv run --locked quietphone doctor --ocr` to time Korean and English recognition without a phone capture. A local OCR process prepares while the window helper checks the mirror. In parallel mode, detecting a mirror conflict interrupts a pending OCR reply. [Results and limitations](docs/performance-0.7.md)
+**v0.8.0 alpha** · Try `uv run --locked quietphone benchmark --synthetic --samples 6` on a Mac without connecting a phone. The test alternates a Korean home icon and an English settings row, then reports the first read and the distribution of subsequent reads. [Measurements and limitations](docs/performance-0.8.md)
 
 For a series of reads, keep `quietphone observe --json` open. Ask the next question after each response. Each request checks the same mirror again and takes a fresh capture. [Client example](docs/observe.md) · [Four-read comparison](docs/performance-0.6.md)
 
@@ -143,6 +143,7 @@ Run `quietphone skill` for the installed guide. `status --check` tests readiness
 |---|---|---|
 | `doctor` | Checks permissions, helper programs and pointer hit testing | No |
 | `doctor --ocr` | Times first and repeated Korean and English recognition on a generated image | No |
+| `benchmark --synthetic` | Checks generated grids and lists. The separate [fixture test](docs/hardware-verification.md#read-only-timing) needs an approved mirror | No |
 | `status` · `inspect` | Finds the mirror window. Never prints screen text | No |
 | `session confirm` · `status` · `clear` | Approves, checks, or drops the target window | No |
 | `find TEXT` | Lists labels that contain the text | No |
@@ -190,7 +191,7 @@ Check `code` and `delivery` together. A conflict can occur after a press starts.
 | `DELIVERY_UNKNOWN` | A press may have landed | Check with `verify`. Do not tap again |
 | `HOST_FAILURE` | A system call, window check or OCR failed | For `data.error: VisionTimeout`, run `doctor --ocr`. Never replay an input |
 
-Exit codes: `0` done, `2` usage, `3` refused, `4` not found or no mirror, `5` ambiguous, `6` delivery or effect unknown.
+Exit codes are `0` for success, `2` for usage, `3` for refusal, `4` for a missing target or mirror, `5` for ambiguity, `6` for an unknown delivery or effect and `130` for an interrupted observation stream or benchmark. Pressing `Ctrl+C` during a benchmark preserves completed samples.
 
 ## Checked on a real iPhone
 

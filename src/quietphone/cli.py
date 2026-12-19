@@ -276,6 +276,12 @@ def parser() -> QuietParser:
         action=SingleOption,
         help="Confirm only the window the person accepted",
     )
+    bench = add("benchmark", "Time generated images or an approved read-only fixture")
+    pages = bench.add_mutually_exclusive_group(required=True)
+    pages.add_argument("--synthetic", action="store_true", help="Offline, with generated pictures")
+    pages.add_argument("--fixture-run", action=SingleOption, metavar="RUN_ID", help="Read a prepared test page on an approved mirror")
+    bench.add_argument("--samples", type=int, action=SingleOption, default=3, help="1 to 30 reads")
+    bench.add_argument("--mode", choices=MODES, action=SingleOption, help="Fixture reads only")
     focus = add("focus-test", "Sample focus and the pointer without sending input")
     focus.add_argument("--samples", type=int, default=FOCUS_TEST_SAMPLES)
     for name in REFUSED:
@@ -327,8 +333,21 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
         return uninstall_skill(dest, apply=args.apply)
     if command in REFUSED:
         return unsupported(command)
+    if command == "benchmark" and args.synthetic:
+        from quietphone.benchmark import synthetic
+
+        if args.mode is not None:
+            return refusal(
+                "benchmark", USAGE, "--mode only applies to a connected fixture.",
+                "Omit --mode for generated pictures.", retry_safe=False,
+            )
+        return synthetic(args.samples)
     if platform is None:
         platform = default_platform()
+    if command == "benchmark":
+        from quietphone.benchmark import benchmark
+
+        return benchmark(platform, args.fixture_run, args.samples, args.mode or DEFAULT_MODE)
     if command == "doctor":
         report = doctor(platform.doctor_readers(), strict=args.strict)
         if args.ocr:

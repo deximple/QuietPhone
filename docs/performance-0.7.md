@@ -67,4 +67,4 @@ A streamed answer is available on flush. Standalone timings include process exit
 
 ## Reproduce
 
-Download the [0.7 benchmark archive](https://github.com/deximple/QuietPhone/releases/download/v0.7.0/quietphone-0.7.0-benchmarks.zip) for raw rows, pinned reader checks and commands. The tagged checkout includes [first-answer](../scripts/benchmark_first.py) and [four-question](../scripts/benchmark_observe.py) tests. Neither operates a real phone. The [0.8 plan](performance-next.md) records the remaining device checks, helper-free startup costs and the gap to 100×.
+Download the [0.7 benchmark archive](https://github.com/deximple/QuietPhone/releases/download/v0.7.0/quietphone-0.7.0-benchmarks.zip) for raw rows, pinned reader checks and commands. The tagged checkout includes [first-answer](../scripts/benchmark_first.py) and [four-question](../scripts/benchmark_observe.py) tests. Neither operates a real phone. The [0.8 plan](https://github.com/deximple/QuietPhone/blob/v0.7.0/docs/performance-next.md) records the remaining device checks, helper-free startup costs and the gap to 100×.
