@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from quietphone.app_pages import PageTurn, home_page
 from quietphone.config import MIN_CONFIDENCE
+from quietphone.home_icons import siri_heading, top_hit_heading
 from quietphone.matching import (
     normalized_label,
     safe_local_point,
@@ -105,9 +106,13 @@ def spotlight_visible(tokens: list[OcrToken], window: Window, app: str) -> bool:
     queries = _app_queries(normalized_label(app))
     for token in tokens:
         name = _name(token)
-        if token.spotlight_icon or name in _SIRI or name in _TOP_HITS:
+        if token.spotlight_icon or token.clear_icon:
             return True
-        if token.y >= 0.75 * window.height and name in queries:
+        if name in _SIRI and siri_heading(token, window.width, window.height):
+            return True
+        if name in _TOP_HITS and top_hit_heading(token, window.width, window.height):
+            return True
+        if name in queries and token.y > 0.8 * window.height and _field_zone(token, window):
             return True
     return False
 
@@ -334,8 +339,7 @@ def classify(
         if (
             field
             and title
-            and title.y < window.height * 0.26
-            and title.x < window.width * 0.5
+            and siri_heading(title, window.width, window.height)
             and _field_zone(field, window)
             and field.y > window.height * 0.8
             and not any(_name(t) in _COMPOSER for t in tokens)

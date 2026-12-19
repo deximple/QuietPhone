@@ -600,6 +600,25 @@ def test_destination_marker_on_the_search_or_home_screen_cannot_prove_an_open(ph
     assert "matched" not in report["data"] and phone.kinds == [1, 2]
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        tok("Top Hits", 82, 395),
+        tok("가장 연관성 높은 항목", 158, 410),
+        tok("Siri Suggestions", 141, 426),
+        tok("Siri 제안", 94, 354),
+        tok("Example", 342, 802),
+        tok("Example", 112, 668),
+    ],
+)
+def test_app_content_outside_the_spotlight_controls_does_not_block_launch(phone, content):
+    phone.screen = app_results()
+    phone.on_tap = lambda w: setattr(w, "screen", [tok("Welcome", 86, 134), content])
+    report, code = phone.run("search", "--open-app", "Example", "--expect-any", "Welcome")
+    assert code == 0 and report["data"]["readings"] == 4
+    assert report["data"]["matched"] == ["Welcome"] and phone.kinds == [1, 2]
+
+
 def test_wait_for_two_clean_destination_readings_after_animated_transition(phone):
     phone.screen = app_results()
     phone.on_tap = lambda w: setattr(w, "screen", [tok("Welcome"), tok("Q Example", 97, 802)])
