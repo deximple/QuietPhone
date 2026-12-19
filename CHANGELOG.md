@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1] - 2026-12-19
+
+- With `search --app NAME --expect-any ...`, a Spotlight result can load its title before its icon. QuietPhone now waits for the measured icon within the original time limit. It never retypes the app name or presses a caption.
+- A new label cannot confirm an app launch while the Home Screen, App Library, Spotlight suggestions, top hit or previous query is still visible. Authentication stops the command even if a requested label appears. A v0.3.0 skill copy can be updated in place.
+
 ## [0.3.0] - 2026-12-19
 
 - [Guided actions](docs/guided-actions.md) can identify a named app in iPhone Spotlight and check the result, or search Messages and scroll over overlapping visible rows. Personal searches never submit Return. Snippets require explicit opt-in. Preview direction and total coverage remain unverified.

@@ -7,7 +7,7 @@ from time import perf_counter
 from typing import Any, ClassVar
 
 from quietphone import errors
-from quietphone.config import DEFAULT_MODE, FOCUS_GUARD_INTERVAL_SECONDS
+from quietphone.config import DEFAULT_MODE, FOCUS_GUARD_INTERVAL_SECONDS, MIN_CONFIDENCE
 from quietphone.conflict import ConflictWatch
 from quietphone.focus import focus_report
 from quietphone.matching import authentication_keypad, distinct_labels, whole_labels
@@ -21,6 +21,7 @@ from quietphone.search_screen import (
     home_navigation,
     movement,
     source_anchor,
+    spotlight_visible,
     valid_app,
     valid_query,
 )
@@ -127,12 +128,19 @@ class _Run:
         view = classify(tokens, self.window, self.query, app=self.app, previous=self.observed)
         if self.expected:
             if self.pending == "open-app":
+                if (
+                    not self.app
+                    or view.screen in {"app-results", "spotlight", "home", "app-library"}
+                    or spotlight_visible(tokens, self.window, self.app)
+                ):
+                    return view
                 labels = tuple(
                     name
                     for name in self.expected
-                    if len(found := whole_labels(tokens, name)) == 1 and found[0].confidence >= 0.5
+                    if len(found := whole_labels(tokens, name)) == 1
+                    and found[0].confidence >= MIN_CONFIDENCE
                 )
-                if labels and view.screen != "app-results":
+                if labels:
                     return SearchView("opened", (), grid_names=frozenset(labels))
             elif (
                 view.screen == "app-results"
@@ -357,6 +365,7 @@ class _Run:
                 lambda v: (
                     v.screen == "app-results"
                     and v.app_name == self.app
+                    and (not self.expected or v.app_target is not None)
                     and v.point is not None
                     and view.field is not None
                     and abs(v.point[1] - view.field[1]) <= 0.05 * self.window.width

@@ -555,6 +555,90 @@ def test_spotlight_app_preexisting_marker_blocks_before_opening(phone):
     assert code and report["code"] == "EXPECTATION_PRESENT" and not phone.sent
 
 
+def test_slower_top_icon_is_awaited_without_reentering_the_app_name(phone):
+    phone.screen = spotlight()
+    loading = app_results()
+    loading[1] = replace(loading[1], spotlight_icon=None)
+    phone.events.on_keys = lambda w: setattr(w, "screen", loading)
+    phone.hooks[("ocr_start", 5)] = lambda w: setattr(w, "screen", app_results())
+    phone.on_tap = lambda w: setattr(w, "screen", [tok("Welcome")])
+    report, code = phone.run("search", "--app", "Example", "--expect-any", "Welcome")
+    assert code == 0 and report["data"]["screen"] == "opened"
+    assert len(phone.events.keys) == 2 and phone.kinds == [1, 2]
+    assert phone.records[0][-1] == (70, 182)
+    assert report["data"]["readings"] == 8 and phone.reads.count("confirm") == 2
+
+
+def test_no_top_icon_keeps_the_original_deadline_and_never_taps_a_caption(phone):
+    phone.screen = spotlight()
+    phone.events.on_keys = lambda w: setattr(w, "screen", app_results()[1:])
+    report, code = phone.run("search", "--app", "Example", "--expect-any", "Welcome")
+    assert code and report["data"]["reason"] == "timeout" and not report["retry_safe"]
+    assert len(phone.events.keys) == 2 and not phone.records
+    assert phone.reads.count("confirm") == 1
+
+
+@pytest.mark.parametrize(
+    "residual",
+    [
+        [tok("Q Example", 91, 802)],
+        [tok("Q. Example", 91, 802, 0.1)],
+        [tok("Example", 91, 802)],
+        [tok("Top Hit", 91, 120, 0.2)],
+        [tok("가장 연관성 높은 항목", 90, 120)],
+        spotlight(),
+        page(),
+        library(),
+    ],
+)
+def test_destination_marker_on_the_search_or_home_screen_cannot_prove_an_open(phone, residual):
+    phone.screen = app_results()
+    phone.on_tap = lambda w: setattr(w, "screen", [*residual, tok("Welcome")])
+    report, code = phone.run("search", "--open-app", "Example", "--expect-any", "Welcome")
+    assert code and report["code"] == "EFFECT_UNVERIFIED" and not report["retry_safe"]
+    assert report["data"]["unverified_action"] == "open-app"
+    assert "matched" not in report["data"] and phone.kinds == [1, 2]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        tok("Top Hits", 82, 395),
+        tok("가장 연관성 높은 항목", 158, 410),
+        tok("Siri Suggestions", 141, 426),
+        tok("Siri 제안", 94, 354),
+        tok("Example", 342, 802),
+        tok("Example", 112, 668),
+    ],
+)
+def test_app_content_outside_the_spotlight_controls_does_not_block_launch(phone, content):
+    phone.screen = app_results()
+    phone.on_tap = lambda w: setattr(w, "screen", [tok("Welcome", 86, 134), content])
+    report, code = phone.run("search", "--open-app", "Example", "--expect-any", "Welcome")
+    assert code == 0 and report["data"]["readings"] == 4
+    assert report["data"]["matched"] == ["Welcome"] and phone.kinds == [1, 2]
+
+
+def test_wait_for_two_clean_destination_readings_after_animated_transition(phone):
+    phone.screen = app_results()
+    phone.on_tap = lambda w: setattr(w, "screen", [tok("Welcome"), tok("Q Example", 97, 802)])
+    phone.hooks[("ocr_start", 5)] = lambda w: setattr(w, "screen", [tok("Welcome")])
+    report, code = phone.run("search", "--open-app", "Example", "--expect-any", "Welcome")
+    assert code == 0 and report["data"]["readings"] == 6 and phone.kinds == [1, 2]
+
+
+def test_a_lock_after_the_open_press_stops_even_if_the_label_matches(phone):
+    phone.screen = app_results()
+    locked = [tok("Welcome"), tok("암호 입력"), *(tok(str(n)) for n in range(10))]
+    phone.on_tap = lambda w: setattr(w, "screen", locked)
+    report, code = phone.run("search", "--open-app", "Example", "--expect-any", "Welcome")
+    assert code and not report["retry_safe"] and report["delivery"] == "submitted"
+    assert report["data"]["blocked_context"] == "authentication-keypad"
+    assert report["data"]["unverified_action"] == "open-app"
+    assert report["data"]["readings"] == 3 and "matched" not in report["data"]
+    assert phone.kinds == [1, 2] and not phone.events.keys
+
+
 def test_panel_requires_two_unique_anchors_and_session(phone):
     args = ("find", "Controls", "More", "--exact", "--panel")
     phone.screen = [tok("Controls"), tok("Short label"), tok("123456"), tok("x" * 100)]

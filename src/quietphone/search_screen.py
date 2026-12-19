@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from quietphone.app_pages import PageTurn, home_page
 from quietphone.config import MIN_CONFIDENCE
+from quietphone.home_icons import siri_heading, top_hit_heading
 from quietphone.matching import (
     normalized_label,
     safe_local_point,
@@ -35,6 +36,7 @@ _GROUPS = {
     "social",
 }
 _SIRI = {"siri 제안", "siri suggestions", "siri 앱 제안", "siri app suggestions"}
+_TOP_HITS = {"가장 연관성 높은 항목", "top hit", "top hits"}
 _MESSAGES = {"메시지", "messages", "모든 메시지", "all messages"}
 _CANCEL = {"취소", "cancel", "완료", "done"}
 _RECENT = {"최근 검색", "최근 검색어", "recent searches", "최근 항목", "recents"}
@@ -93,6 +95,26 @@ def valid_app(value: str) -> bool:
 
 def _name(token: OcrToken) -> str:
     return normalized_label(token.text)
+
+
+def _app_queries(name: str) -> set[str]:
+    return {name, f"q {name}", f"q. {name}", f"🔍 {name}"}
+
+
+def spotlight_visible(tokens: list[OcrToken], window: Window, app: str) -> bool:
+    """A partially faded search result must not count as the destination."""
+    queries = _app_queries(normalized_label(app))
+    for token in tokens:
+        name = _name(token)
+        if token.spotlight_icon or token.clear_icon:
+            return True
+        if name in _SIRI and siri_heading(token, window.width, window.height):
+            return True
+        if name in _TOP_HITS and top_hit_heading(token, window.width, window.height):
+            return True
+        if name in queries and token.y > 0.8 * window.height and _field_zone(token, window):
+            return True
+    return False
 
 
 def _unique(tokens: list[OcrToken], names: set[str]) -> OcrToken | None:
@@ -317,8 +339,7 @@ def classify(
         if (
             field
             and title
-            and title.y < window.height * 0.26
-            and title.x < window.width * 0.5
+            and siri_heading(title, window.width, window.height)
             and _field_zone(field, window)
             and field.y > window.height * 0.8
             and not any(_name(t) in _COMPOSER for t in tokens)
@@ -340,11 +361,11 @@ def classify(
         name = normalized_label(app)
         app_field = _unique(
             [t for t in tokens if _field_zone(t, window) and t.y > 0.8 * window.height],
-            {name, f"q {name}", f"q. {name}", f"🔍 {name}"},
+            _app_queries(name),
         )
         top = _unique([t for t in tokens if t.y < 0.35 * window.height], {name})
         if app_field and top:
-            header = _unique(tokens, {"가장 연관성 높은 항목", "top hit", "top hits"})
+            header = _unique(tokens, _TOP_HITS)
             target = None
             icon = top.spotlight_icon
             if (

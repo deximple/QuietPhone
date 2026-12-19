@@ -16,6 +16,14 @@ _COLUMNS = (60, 153, 247, 340)
 _STRIDE = 4 * FRAME_WIDTH
 
 
+def top_hit_heading(token: OcrToken, width: float, height: float) -> bool:
+    return token.y < height * 0.22 and token.x < width * 0.55
+
+
+def siri_heading(token: OcrToken, width: float, height: float) -> bool:
+    return token.y < height * 0.26 and token.x < width * 0.5
+
+
 @dataclass(frozen=True)
 class _Cell:
     index: int
@@ -169,8 +177,7 @@ def annotate_icons(
         for t in tokens
         if t.text.casefold().strip() in {"가장 연관성 높은 항목", "top hit", "top hits"}
         and t.confidence >= MIN_CONFIDENCE
-        and t.y < 0.22 * height
-        and t.x < width * 0.55
+        and top_hit_heading(t, width, height)
     ]
     if len(headers) == 1:
         frame = pixels() if callable(pixels) else pixels
@@ -206,8 +213,7 @@ def annotate_icons(
         t
         for t in tokens
         if t.text.casefold().strip() in {"siri 제안", "siri suggestions"}
-        and t.y < height * 0.26
-        and t.x < width * 0.5
+        and siri_heading(t, width, height)
         and t.confidence >= MIN_CONFIDENCE
     ]
     if len(siri) == 1:
