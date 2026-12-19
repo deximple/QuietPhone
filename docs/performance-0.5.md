@@ -1,5 +1,7 @@
 # QuietPhone 0.5.0 measurements
 
+See [0.6.0 measurements](performance-0.6.md) for repeated questions, Korean caption recovery and the updated comparison.
+
 A grouped wait checked four labels in **one reading**. Four individual waits needed four. Median time in a warm synthetic test was **84.96 ms** for the group and **335.14 ms** for the four commands. For a screen already showing all four labels, the existing batch `find --exact` was equally fast. Use `wait --all` when the labels may appear later.
 
 These results cover a single Mac and three separate experiments. None times a complete phone task. No phone input, screen capture, session approval or focus change was used. The device preflight in strict mode returned `HUMAN_ACTIVE`. Phone-side effects and latency remain unmeasured for 0.5.

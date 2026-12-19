@@ -191,6 +191,8 @@ def fixture_after_ok(tokens: list[OcrToken], run_id: str) -> bool:
 
 
 def safe_local_point(token: OcrToken, window: Window) -> tuple[int, int] | None:
+    if token.detail_only:
+        return None
     x = int(round(token.x))
     y = int(round(token.y))
     if SAFE_MARGIN_X <= x < window.width - SAFE_MARGIN_X and SAFE_TOP <= y < window.height - SAFE_BOTTOM:

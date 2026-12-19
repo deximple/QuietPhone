@@ -1,5 +1,9 @@
 # Roadmap
 
+## v0.6.0, successive read-only questions
+
+An agent can keep one [private observation process](docs/observe.md) open across several requests. The reader also checks one missing caption in regular Korean or mixed-script layouts. See [0.6 measurements](docs/performance-0.6.md) and [next experiments](docs/performance-next.md).
+
 ## v0.5.0, one wait for several labels
 
 `wait --any` and `wait --all` answer a group of questions about the same screen. Local timings separate host checks, capture and recognition. See the [0.5 measurements](docs/performance-0.5.md) and [0.6 plan](docs/performance-next.md).

@@ -91,6 +91,8 @@ def parser() -> QuietParser:
     add("inspect", "Show window geometry without screen text")
     add("permissions", "Report permission preflights")
     add("capabilities", "List supported and refused actions")
+    observe = add("observe", "Read exact labels from JSON lines on stdin without posting input")
+    observe.add_argument("--mode", choices=MODES, default=DEFAULT_MODE, action=SingleOption)
     find = add("find", "List labels that match text")
     find.add_argument(
         "--panel",
@@ -475,6 +477,10 @@ def main(argv: list[str] | None = None, platform: Platform | None = None) -> int
     if args.command is None:
         parser().print_help()
         return 2
+    if args.command == "observe":
+        from quietphone.observe import serve_stdio
+
+        return serve_stdio(platform if platform is not None else default_platform(), args.mode)
     result = dispatch(args, platform)
     emit(result, json_mode=json_mode or getattr(args, "json", False))
     return exit_code(result)

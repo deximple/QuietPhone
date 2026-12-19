@@ -14,6 +14,7 @@ class Window:
     height: float
     layer: int = 0
     bundle_id: str = "com.apple.ScreenContinuity"
+    process_epoch: float | None = None
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,7 @@ class OcrToken:
     icon: IconBox | None = None
     spotlight_icon: IconBox | None = None
     clear_icon: IconBox | None = None
+    detail_only: bool = False
 
 
 @dataclass(frozen=True)

@@ -18,6 +18,9 @@ from quietphone.config import (
     MAX_WAIT_SECONDS,
     MIN_CONFIDENCE,
     MODES,
+    OBSERVE_IDLE_SECONDS,
+    OBSERVE_MAX_BYTES,
+    OBSERVE_MAX_REQUESTS,
     WAIT_POLL_SECONDS,
 )
 from quietphone.conflict import ConflictWatch
@@ -532,6 +535,7 @@ def _classify(command: str, tokens: list[OcrToken]) -> dict[str, Any] | None:
 def _public_match(token: OcrToken) -> dict[str, Any]:
     return {
         "text": token.text,
+        **({"detail_only": True} if token.detail_only else {}),
         "x": int(round(token.x)),
         "y": int(round(token.y)),
         "confidence": token.confidence,
@@ -1588,6 +1592,7 @@ def capabilities() -> dict[str, Any]:
                 "find",
                 "verify",
                 "wait",
+                "observe",
                 "session",
                 "tap",
                 "search",
@@ -1607,6 +1612,16 @@ def capabilities() -> dict[str, Any]:
                 "clipboard",
             ],
             "foreground_fallback": False,
+            "observe": {
+                "read_only": True,
+                "protocol": "jsonl",
+                "requests": ["find", "verify", "wait", "any", "all"],
+                "max_labels": MAX_WAIT_LABELS,
+                "max_bytes": OBSERVE_MAX_BYTES,
+                "max_requests": OBSERVE_MAX_REQUESTS,
+                "idle_seconds": OBSERVE_IDLE_SECONDS,
+                "exact": True,
+            },
             "search": {
                 "scope": "Messages search and named Spotlight apps",
                 "max_utf16_units": 16,

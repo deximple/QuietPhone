@@ -6,6 +6,8 @@ Defaults:
 - No model API key.
 - No retained screenshot directory.
 - No full-screen OCR dump.
+
+- `observe` uses private standard input and output. It retains a helper session for one invocation. No OCR result is reused across requests. Capture and window-check subprocesses get an empty standard input. The caller controls the lifetime and logging of its pipes.
 - `find` returns matching labels only. Several exact queries share a single reading.
 - Grouped waits return only matching names supplied by the caller. No partial match list is returned on timeout or ambiguity. Native timing fields contain durations only.
 - The icon detector uses a downsampled copy of the same private capture in memory. No icon images, neighboring labels, or screen transcripts are written to a session record.

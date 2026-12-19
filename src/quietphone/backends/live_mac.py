@@ -137,6 +137,7 @@ def _live_services() -> MacServices:
         def writer(path: Path) -> None:
             subprocess.run(
                 ["/usr/sbin/screencapture", "-l", str(window.window_id), "-x", "-o", "-t", "png", str(path)],
+                stdin=subprocess.DEVNULL,
                 check=True,
                 timeout=10,
                 capture_output=True,
@@ -173,7 +174,8 @@ def _live_services() -> MacServices:
 
         def run(args: Sequence[str], env: Mapping[str, str]) -> tuple[int, str]:
             completed = subprocess.run(
-                list(args), capture_output=True, text=True, timeout=8, env=dict(env), check=False
+                list(args), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                timeout=8, env=dict(env), check=False,
             )
             return completed.returncode, completed.stdout
 
@@ -264,6 +266,7 @@ def _live_services() -> MacServices:
         hit_testing_available=hit_testing_available,
         mirror_on_screen=mirror_on_screen,
         while_busy=run_watched,
+        process_epoch=_process_epoch,
     )
 
 
@@ -377,6 +380,7 @@ def _read_capture(
             path, window.width, window.height, chat=command == "chat",
             auto_language=command in {"find", "verify", "wait", "tap"},
             text_only=command in {"verify", "wait"},
+            recover_caption=command in {"find", "verify", "wait"},
         )
 
     return poll.read(path, window, command, read) if poll is not None else read()
@@ -384,7 +388,7 @@ def _read_capture(
 
 def _read_vision(
     path: Path, width: float, height: float, *, chat: bool = False,
-    auto_language: bool = False, text_only: bool = False,
+    auto_language: bool = False, text_only: bool = False, recover_caption: bool = False,
 ) -> list[OcrToken]:
     # PyObjC resolves these framework symbols dynamically.
     vision: Any = __import__("Vision")
@@ -454,9 +458,17 @@ def _read_vision(
             panel[:] = merge_detail(tokens, _detail_vision(url, width, height))
         return panel
     # Only geometry is optional. The room-detail pass can add safety cues.
-    if text_only:
-        return tokens
-    return annotate_icons(tokens, width, height, lambda: _icon_pixels(url, round(height * (FRAME_WIDTH / width))))
+    if not text_only:
+        tokens = annotate_icons(
+            tokens, width, height, lambda: _icon_pixels(url, round(height * (FRAME_WIDTH / width)))
+        )
+    if recover_caption:
+        from quietphone.backends.caption_gap import supplement
+
+        return supplement(
+            tokens, width, height, lambda box: _detail_vision(url, width, height, box, box_zoom=1)
+        )
+    return tokens
 
 
 def _icon_pixels(url: Any, rows: int) -> bytearray:
@@ -492,6 +504,7 @@ def _detail_vision(
     width: float,
     height: float,
     box_local: tuple[float, float, float, float] | None = None,
+    *, box_zoom: int = 6,
 ) -> list[OcrToken]:
     """Read a small control in the original image. No new capture or file write."""
     vision: Any = __import__("Vision")
@@ -512,14 +525,19 @@ def _detail_vision(
         )
         if left < 0 or left + span > iw or top < 0 or bottom > ih:
             return []
-        zoom = 6
+        zoom = box_zoom
     crop = q.CGImageCreateWithImageInRect(image, ((left, top), (span, bottom - top)))
     w, h = span * zoom, (bottom - top) * zoom
+    # The small read-only caption pass can encounter an intentionally empty cell.
+    # Only a byte-identical solid fill can skip OCR. Keep all faint marks.
+    pixels = bytearray(w * h * 4) if zoom == 1 else None
     ctx = q.CGBitmapContextCreate(
-        None, w, h, 8, 4 * w, q.CGColorSpaceCreateDeviceRGB(), q.kCGImageAlphaPremultipliedLast
+        pixels, w, h, 8, 4 * w, q.CGColorSpaceCreateDeviceRGB(), q.kCGImageAlphaPremultipliedLast
     )
     q.CGContextSetInterpolationQuality(ctx, q.kCGInterpolationHigh)
     q.CGContextDrawImage(ctx, ((0, 0), (w, h)), crop)
+    if pixels is not None and pixels == pixels[:4] * (w * h):
+        return []
     detail = q.CGBitmapContextCreateImage(ctx)
     request = vision.VNRecognizeTextRequest.alloc().init()
     request.setRecognitionLanguages_(["ko-KR", "en-US"])

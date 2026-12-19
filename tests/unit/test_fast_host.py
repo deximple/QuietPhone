@@ -121,3 +121,29 @@ def test_native_capture_timer_splits_private_write_and_reader(monkeypatch, tmp_p
         services = live_mac._live_services()
     assert services.recognize_frame(W, "wait", poll) == []
     assert poll.timing() == {"timing_ms": {"capture": 20, "recognition": 50}}
+
+
+def test_window_helper_cannot_inherit_stream_requests(monkeypatch):
+    import subprocess
+
+    calls = []
+
+    def run(argv, **kwargs):
+        assert kwargs["stdin"] == subprocess.DEVNULL
+        calls.append(argv)
+        if "start" in argv:
+            body = '{"ok":true,"data":{"session_id":"test"}}'
+        elif "snapshot" in argv:
+            body = (
+                '{"ok":true,"data":{"app":"iPhone Mirroring","window":{"id":"w-9"},"ref_count":0}}'
+            )
+        else:
+            body = "{}"
+        return SimpleNamespace(returncode=0, stdout=body)
+
+    monkeypatch.setattr(live_mac.shutil, "which", lambda _: "/fake/helper")
+    monkeypatch.setattr(live_mac.subprocess, "run", run)
+    services = live_mac._live_services()
+    assert services.confirm_window(W) == "confirmed"
+    services.end_observation()
+    assert len(calls) == 3

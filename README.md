@@ -50,6 +50,8 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 
 ## What it does
 
+**v0.6.0** · For a series of reads, keep `quietphone observe --json` open. Ask the next question after each response. Each request checks the same mirror again and takes a fresh capture. [Client example](docs/observe.md) · [Measurements](docs/performance-0.6.md)
+
 **v0.5.0** · Check several labels in one read-only wait. Use `wait --any "Bluetooth" "About"` for alternative destinations or `wait --all "Settings" "Bluetooth"` when both must appear together. Each poll checks one fresh screen. [Measurements and limits](docs/performance-0.5.md) · [Next experiments](docs/performance-next.md)
 
 **v0.4.0** · While waiting for a change, QuietPhone skips redundant OCR on identical fresh captures. Check `data.ocr_reused` in a JSON wait result. [Reader measurements](docs/performance.md) · [Next milestones](docs/performance-next.md)
@@ -144,6 +146,7 @@ Run `quietphone skill` for the installed guide. `status --check` tests readiness
 | `verify --text TEXT` | Says whether one label is on screen | No |
 | `wait --text TEXT` | Waits up to 30 seconds for a label | No |
 | `wait --any ONE TWO` or `wait --all ONE TWO` | Wait for any or all of 2–20 distinct whole labels on one screen | No |
+| `observe --json` | [Ask successive exact-label questions over one private pipe](docs/observe.md) | No |
 | `tap --text TEXT` | Taps one exact label or its measured Home Screen icon | **Yes, once** |
 | `search` | Inspect controls, look up an app or search Messages | Only requested steps |
 | `chat` | Inspect Korean KakaoTalk, locate a friend or send one authorized message | Sending requires `--send-stdin` |

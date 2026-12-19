@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0] - 2026-12-20
+
+- [Read several screens](docs/observe.md) with one local `observe --json` process. The five read-only request forms use fresh host checks, helper snapshots and screen captures. Each response releases the device lock before the next request.
+- A changed window, restarted process, lost helper verification or refused request ends the stream. The mode is fixed at launch. Input commands and approval changes are unavailable over this pipe.
+- Recover an isolated missing Korean caption from the same image when neighboring labels form a regular layout. A match marked `detail_only` cannot authorize input.
+- [Performance and limitations](docs/performance-0.6.md) cover fresh processes, the four-read workload, a separate mixed-script set, and a direct reader comparison.
+
 ## [0.5.0] - 2026-12-20
 
 - New read-only `wait --any` and `wait --all` check 2–20 exact labels on one screen. Success returns only matching requested names. A duplicate destination also stops app-open verification, even if another expected label is unique.

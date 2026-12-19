@@ -141,3 +141,38 @@ def test_read_only_labels_skip_icon_pixels_and_keep_confidence(tmp_path, monkeyp
     tokens = live_mac._read_capture(path, window, command)
     assert not any(t.icon or t.icon_grid for t in tokens)
     assert [(t.text, t.confidence) for t in tokens] == [(t.text, t.confidence) for t in reference]
+
+
+def test_restores_independent_korean_list_label_for_readers_only(tmp_path):
+    from quietphone.backends.live_mac import _read_capture
+    from quietphone.matching import whole_labels
+    from quietphone.targets import resolve_target
+
+    path = tmp_path / "mixed-light.png"
+    synthetic_page(path, grid=False, dark=False)
+    window = Window(1, 2, "", 0, 0, 400, 866)
+    for command in ("find", "verify", "wait"):
+        hits = whole_labels(_read_capture(path, window, command), "설정")
+        assert len(hits) == 1 and hits[0].confidence >= 0.5
+        if hits[0].detail_only:
+            assert resolve_target(hits[0], window) is None
+    assert not any(t.detail_only for t in _read_capture(path, window, "tap"))
+
+
+def test_empty_caption_crop_does_not_open_a_vision_request(tmp_path, monkeypatch):
+    import Vision
+    from Foundation import NSURL
+
+    from quietphone.backends import live_mac
+
+    path = tmp_path / "blank-band.png"
+    synthetic_page(path, grid=False)
+    url = NSURL.fileURLWithPath_(str(path))
+
+    class Unexpected:
+        @staticmethod
+        def alloc():
+            pytest.fail("Uniform background should not open another text request")
+
+    monkeypatch.setattr(Vision, "VNRecognizeTextRequest", Unexpected)
+    assert live_mac._detail_vision(url, 400, 866, (230, 400, 72, 32), box_zoom=1) == []

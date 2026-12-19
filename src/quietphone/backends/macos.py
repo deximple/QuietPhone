@@ -1,7 +1,9 @@
 """macOS platform composed from injected services. Live adapters live in live_mac.py."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
+import math
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass, replace
 from typing import Any, TypeVar
 
 from quietphone.app_pages import PageTurn
@@ -73,6 +75,7 @@ class MacServices:
     hit_at: HitAt | None = None
     while_busy: Callable[[Callable[[], Any], Callable[[], None]], Any] = _without_sampling
     recognize_frame: Callable[[Window, str, FramePoll | None], list[OcrToken]] | None = None
+    process_epoch: Callable[[], float] | None = None
 
 
 class MacPlatform:
@@ -124,6 +127,15 @@ class MacPlatform:
 
     def end_observation(self) -> None:
         self._services.end_observation()
+
+    @contextmanager
+    def observation_scope(self) -> Iterator["MacPlatform"]:
+        """Scope only the helper lifetime. Every request owns its own device lock."""
+        try:
+            yield _ObservationReader(self._services)
+        finally:
+            with suppress(Exception):
+                self.end_observation()
 
     def release_lock(self) -> None:
         try:
@@ -266,3 +278,39 @@ class MacPlatform:
             raise
         else:
             self.submitted_count += 1
+
+
+class _ObservationReader(MacPlatform):
+    """Reuse the helper across reads. All live service queries remain dynamic."""
+
+    def __init__(self, services: MacServices) -> None:
+        super().__init__(services)
+        self._anchor: Window | None = None
+        self._confirmed = False
+
+    def release_lock(self) -> None:
+        # The owner of observation_scope closes the helper, including on EOF.
+        self._services.lock.release_lock()
+
+    def list_windows(self) -> list[Window]:
+        # Recheck launch time along with geometry after the helper AND after OCR.
+        windows = super().list_windows()
+        if not windows or self._services.process_epoch is None:
+            return windows
+        epoch = self._services.process_epoch()
+        return [replace(w, process_epoch=epoch) for w in windows]
+
+    def confirm_window(self, window: Window) -> str:
+        if self._services.process_epoch is not None:
+            epoch = window.process_epoch
+            if epoch is None or not math.isfinite(epoch) or epoch <= 0:
+                return "window_mismatch"
+        if self._anchor is not None and self._anchor != window:
+            return "window_mismatch"
+        result = super().confirm_window(window)
+        # A checked stream stops if the helper disappears.
+        if self._confirmed and result == "unavailable":
+            return "rejected"
+        self._confirmed = result == "confirmed"
+        self._anchor = window
+        return result
