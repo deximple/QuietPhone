@@ -77,3 +77,15 @@ Focus sampling is evidence with gaps. It is not a continuous guarantee. `samplin
 ## What is not in the process
 
 No daemon, database, web server, Electron app, or model client.
+
+## Guided actions in 0.3
+
+`search.py` holds the device lock for a complete request. `search_screen.py` classifies each observation. `chat.py` uses the same submission and verification loop with the Korean controls in `chat_screen.py` and `chat_controls.py`. These flows have no facility for interpreting commands from screen text.
+
+One trace-free agent-desktop session lives inside the command lock. Each new action still requires a fresh helper snapshot, matching approved window, permissions, current Space, and the applicable focus and pointer checks. A failure ends the sequence. In a chain, the two readings that verify a transition may also establish the next target. The next action's host preflight and focus guard run before the second reading. That pair can be consumed once for the immediately following action on the same view for up to 75 ms after verification. A later action makes a new check. The final chat send always rechecks the draft separately.
+
+The only keyboard route uses PID-directed events. Fixed Home and Spotlight shortcuts have no user-controlled key codes. A text pair must round-trip through UTF-16 in memory before it can reach the mirror process. The backend validates each action and text class again. No Return or paste chord is used. The Home page turn uses one measured gap in an observed layout, with a window-local release on interruption.
+
+Messages results use two short WindowServer wheel records per step. The adapter checks the native record type and length. QuietPhone requires a point in an exposed part of the list and checks the window under that exact point immediately before **each** post. It never raises the window to uncover the list. Unlike the tap route, wheel events are location-routed. A window change in the final gap can still redirect the event. A change after the first post makes delivery unknown. Verification requires a consistent upward shift of overlapping OCR rows under the same query.
+
+The room target is opt-in. A map-specific pass checks the room tab, one numbered badge, the corresponding name, and the circular play symbol. A second OCR pass can enlarge a crop of the same capture. It never writes a second image.

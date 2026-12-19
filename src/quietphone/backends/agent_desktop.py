@@ -75,21 +75,41 @@ def _check(payload: Mapping[str, object], window_id: int) -> str:
 Runner = Callable[[Sequence[str], Mapping[str, str]], tuple[int, str]]
 
 
-def confirm(binary: str, window_id: int, run: Runner, env: Mapping[str, str]) -> str:
-    clean = sanitized_env(env)
-    code, out = run(session_start(binary), clean)
-    if code != 0:
-        return "start_failed"
-    try:
-        started = json.loads(out)
-    except json.JSONDecodeError:
-        return "invalid_response"
-    data = started.get("data") if isinstance(started, dict) and started.get("ok") is True else None
-    session_id = data.get("session_id") if isinstance(data, dict) else None
-    if not isinstance(session_id, str) or not session_id:
-        return "invalid_response"
-    try:
-        code, out = run(snapshot(binary, session_id, window_id), clean)
+class Observer:
+    """A trace-free helper session for exactly one locked command and one window.
+
+    Every check still requests a new interactive snapshot. No check is cached.
+    """
+
+    def __init__(self, binary: str, run: Runner, env: Mapping[str, str]):
+        self.binary = binary
+        self.run = run
+        self.env = sanitized_env(env)
+        self.session_id: str | None = None
+        self.window_id: int | None = None
+
+    def check(self, window_id: int) -> str:
+        if self.session_id is None:
+            code, out = self.run(session_start(self.binary), self.env)
+            if code != 0:
+                return "start_failed"
+            try:
+                started = json.loads(out)
+            except json.JSONDecodeError:
+                return "invalid_response"
+            data = (
+                started.get("data")
+                if isinstance(started, dict) and started.get("ok") is True
+                else None
+            )
+            session_id = data.get("session_id") if isinstance(data, dict) else None
+            if not isinstance(session_id, str) or not session_id:
+                return "invalid_response"
+            self.session_id = session_id
+            self.window_id = window_id
+        if self.window_id != window_id:
+            return "window_mismatch"
+        code, out = self.run(snapshot(self.binary, self.session_id, window_id), self.env)
         if code != 0:
             return "snapshot_failed"
         try:
@@ -99,5 +119,17 @@ def confirm(binary: str, window_id: int, run: Runner, env: Mapping[str, str]) ->
         if not isinstance(payload, dict):
             return "invalid_response"
         return _check(payload, window_id)
+
+    def close(self) -> None:
+        current, self.session_id = self.session_id, None
+        self.window_id = None
+        if current is not None:
+            self.run(session_end(self.binary, current), self.env)
+
+
+def confirm(binary: str, window_id: int, run: Runner, env: Mapping[str, str]) -> str:
+    observer = Observer(binary, run, env)
+    try:
+        return observer.check(window_id)
     finally:
-        run(session_end(binary, session_id), clean)
+        observer.close()

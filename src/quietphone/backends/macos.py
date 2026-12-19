@@ -4,7 +4,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
+from quietphone.app_pages import PageTurn
 from quietphone.backends.locking import FileLock
+from quietphone.backends.search_events import (
+    HitAt,
+    SearchEvents,
+    post_search,
+    post_turn,
+)
 from quietphone.backends.skylight import RecordPoster, post_tap
 from quietphone.discovery import select_mirror
 from quietphone.errors import HOST_FAILURE, TARGET_CHANGED, NotDeliveredError
@@ -55,10 +62,14 @@ class MacServices:
     session_get: Callable[[], tuple[int, int, float, float, float, float] | None]
     session_accept: Callable[[Window], None]
     session_clear: Callable[[], None] = _no_session_clear
+    end_observation: Callable[[], None] = _no_session_clear
+    recognize_chat: Callable[[Window], list[OcrToken]] | None = None
     session_reason: Callable[[Window | None], str | None] = _no_session_reason
     pointer_window_id: Callable[[], int | None] = _pointer_window_unknown
     hit_testing_available: Callable[[], bool] = _hit_testing_unavailable
     mirror_on_screen: Callable[[Window], bool | None] = _mirror_visibility_unknown
+    open_search: Callable[[], SearchEvents] | None = None
+    hit_at: HitAt | None = None
     while_busy: Callable[[Callable[[], Any], Callable[[], None]], Any] = _without_sampling
 
 
@@ -93,14 +104,26 @@ class MacPlatform:
     def recognize(self, window: Window) -> list[OcrToken]:
         return self._services.recognize(window)
 
+    def recognize_chat(self, window: Window) -> list[OcrToken]:
+        return (self._services.recognize_chat or self._services.recognize)(window)
+
     def confirm_window(self, window: Window) -> str:
         return self._services.confirm_window(window)
 
     def try_lock(self) -> bool:
         return self._services.lock.try_lock()
 
+    def end_observation(self) -> None:
+        self._services.end_observation()
+
     def release_lock(self) -> None:
-        self._services.lock.release_lock()
+        try:
+            self.end_observation()
+        except (Exception, KeyboardInterrupt):
+            # Cleanup cannot change a delivered input into a refusal.
+            pass
+        finally:
+            self._services.lock.release_lock()
 
     def monotonic(self) -> float:
         return self._services.monotonic()
@@ -141,6 +164,67 @@ class MacPlatform:
     def while_busy(self, work: Callable[[], T], tick: Callable[[], None]) -> T:
         return self._services.while_busy(work, tick)
 
+    def _taken_over(self, window: Window) -> bool:
+        """The caller's last sample. A failed focus read also blocks deactivation."""
+        sample = self._last_sample
+        return sample is None or not focus_known(sample) or mirror_has_focus(sample, window.pid)
+
+    def submit_turn(self, window: Window, turn: PageTurn, probe: Callable[[], None]) -> None:
+        try:
+            poster = self._services.open_poster()
+            post_turn(
+                poster,
+                window,
+                turn,
+                probe,
+                pause=self._services.sleep,
+                monotonic=self._services.monotonic,
+                taken_over=lambda: self._taken_over(window),
+            )
+        except NotDeliveredError:
+            raise
+        except (Exception, KeyboardInterrupt):
+            self.submitted_count += 1
+            raise
+        self.submitted_count += 1
+
+    def submit_search(
+        self, window: Window, action: str, value: str | None, probe: Callable[[], None]
+    ) -> None:
+        services = self._services
+        try:
+            current, _code = select_mirror(
+                self.list_windows(), process_running=self.process_running()
+            )
+            if current != window:
+                raise NotDeliveredError(TARGET_CHANGED, "The mirror changed before posting")
+            if services.open_search is None or services.hit_at is None:
+                raise NotDeliveredError(HOST_FAILURE, "Search input is unavailable")
+            events = services.open_search()
+        except NotDeliveredError:
+            raise
+        except Exception as exc:
+            raise NotDeliveredError(HOST_FAILURE, "Search preparation failed") from exc
+        try:
+            post_search(
+                events,
+                window,
+                action,
+                value,
+                probe,
+                open_poster=services.open_poster,
+                hit_at=services.hit_at,
+                pause=services.sleep,
+                monotonic=services.monotonic,
+                taken_over=lambda: self._taken_over(window),
+            )
+        except NotDeliveredError:
+            raise
+        except (Exception, KeyboardInterrupt):
+            self.submitted_count += 1
+            raise
+        self.submitted_count += 1
+
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         try:
             current, _code = select_mirror(self.list_windows(), process_running=self.process_running())
@@ -151,11 +235,6 @@ class MacPlatform:
             raise
         except Exception as exc:
             raise NotDeliveredError(HOST_FAILURE, "A macOS call failed before posting") from exc
-
-        def taken_over() -> bool:
-            """The caller's last sample, so releasing the app never reads focus on its own."""
-            sample = self._last_sample
-            return sample is None or not focus_known(sample) or mirror_has_focus(sample, window.pid)
 
         try:
             post_tap(
@@ -169,7 +248,7 @@ class MacPlatform:
                 probe,  # type: ignore[arg-type]
                 pause=self._services.sleep,
                 monotonic=self._services.monotonic,
-                taken_over=taken_over,
+                taken_over=lambda: self._taken_over(window),
             )
         except NotDeliveredError:
             raise

@@ -92,6 +92,11 @@ def parser() -> QuietParser:
     add("permissions", "Report permission preflights")
     add("capabilities", "List supported and refused actions")
     find = add("find", "List labels that match text")
+    find.add_argument(
+        "--panel",
+        action="store_true",
+        help="Check room selection for the supplied labels on an approved panel",
+    )
     find.add_argument("text", nargs="+", help="One search, or several whole labels with --exact")
     tap = add("tap", "Tap one unique label or its measured Home Screen icon")
     tap.add_argument("--text", required=True, action=SingleOption)
@@ -135,7 +140,113 @@ def parser() -> QuietParser:
             action="store_true",
             help="Match the entire label, including ambiguous weak copies",
         )
-    for item in (find, tap, verify, wait):
+    search = add("search", "Find a named app or search Messages without opening any conversation")
+    actions = search.add_mutually_exclusive_group(required=True)
+    actions.add_argument(
+        "--inspect", action="store_true", help="Identify controls without printing screen text"
+    )
+    actions.add_argument(
+        "--home-from",
+        action=SingleOption,
+        metavar="LABEL",
+        help="Require this exact source label and return to Home",
+    )
+    actions.add_argument(
+        "--app-result",
+        action=SingleOption,
+        metavar="NAME",
+        help="Inspect Spotlight for a measured app icon",
+    )
+    actions.add_argument(
+        "--open-app",
+        action=SingleOption,
+        metavar="NAME",
+        help="Open a measured Spotlight app and check a new label",
+    )
+    search.add_argument(
+        "--replace-app",
+        action=SingleOption,
+        metavar="OLD",
+        help="Clear just this verified Spotlight app query before --app",
+    )
+    search.add_argument(
+        "--expect-any",
+        action=SingleOption,
+        nargs="+",
+        metavar="LABEL",
+        help="Require new labels after --open-app or open the measured result of --app",
+    )
+    actions.add_argument(
+        "--app",
+        action=SingleOption,
+        metavar="NAME",
+        help="Find an iPhone app, opening only with --expect-any",
+    )
+    actions.add_argument(
+        "--apps",
+        action="store_true",
+        help="Find a Messages icon or App Library on up to ten new Home pages",
+    )
+    actions.add_argument(
+        "--next-apps", action="store_true", help="Advance one verified Home page toward App Library"
+    )
+    actions.add_argument(
+        "--spotlight", action="store_true", help="Open the measured Home search control"
+    )
+    actions.add_argument(
+        "--locate-messages",
+        action="store_true",
+        help="Look up only the Messages app in empty Spotlight",
+    )
+    actions.add_argument(
+        "--open-messages", action="store_true", help="Open a measured Messages icon on Home"
+    )
+    actions.add_argument(
+        "--focus", action="store_true", help="Focus an empty Messages search field"
+    )
+    actions.add_argument(
+        "--text", action=SingleOption, metavar="QUERY", help="Enter once. Never press Return"
+    )
+    actions.add_argument(
+        "--results",
+        action=SingleOption,
+        metavar="QUERY",
+        help="Check an existing query without typing",
+    )
+    actions.add_argument(
+        "--show-all",
+        action=SingleOption,
+        metavar="QUERY",
+        help="Expand the Messages result section",
+    )
+    search.add_argument(
+        "--from-label",
+        action=SingleOption,
+        metavar="LABEL",
+        help="Start --text via Home or --app via Spotlight from this verified label",
+    )
+    search.add_argument(
+        "--pages", type=int, default=0, action=SingleOption, help="Maximum downward steps (0–50)"
+    )
+    search.add_argument("--snippets", action="store_true", help="Include only matching OCR lines")
+    chat = add("chat", "Experimental Korean KakaoTalk contact search and authorized direct message")
+    choice = chat.add_mutually_exclusive_group(required=True)
+    choice.add_argument(
+        "--inspect", action="store_true", help="Report only recognized controls and target evidence"
+    )
+    choice.add_argument(
+        "--locate", action="store_true", help="Search for a friend by exact display name"
+    )
+    choice.add_argument(
+        "--send-stdin", action="store_true", help="One private JSON object with to and text"
+    )
+    chat.add_argument("--to", action=SingleOption, metavar="NAME")
+    chat.add_argument(
+        "--return-to-list",
+        action="store_true",
+        help="Return after confirming the new outgoing bubble",
+    )
+    for item in (find, tap, verify, wait, search, chat):
         item.add_argument(
             "--mode",
             choices=MODES,
@@ -229,6 +340,7 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
             mode=args.mode,
             exact=args.exact,
             additional=tuple(args.text[1:]),
+            panel=args.panel,
         )
     if command == "session":
         if args.window_id is not None and (args.action != "confirm" or args.window_id <= 0):
@@ -244,6 +356,60 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
         if args.action == "clear":
             return clear_session(platform)
         return confirm_session(platform, window_id=args.window_id)
+    if command == "chat":
+        from quietphone.chat import chat
+
+        return chat(
+            platform,
+            "send" if args.send_stdin else "locate" if args.locate else "inspect",
+            name=args.to,
+            source=sys.stdin if args.send_stdin else None,
+            mode=args.mode,
+            return_to_list=args.return_to_list,
+        )
+    if command == "search":
+        from quietphone.search import search
+
+        options = {
+            "query": args.text,
+            "results": args.results,
+            "expand": args.show_all,
+            "app": args.app,
+            "app-result": args.app_result,
+            "open-app": args.open_app,
+        }
+        flags = {
+            "home": args.home_from is not None,
+            "apps": args.apps,
+            "next-apps": args.next_apps,
+            "locate": args.locate_messages,
+            "spotlight": args.spotlight,
+            "open": args.open_messages,
+            "focus": args.focus,
+            "inspect": args.inspect,
+        }
+        action = next((a for a, value in options.items() if value is not None), None)
+        if action is None:
+            action = next(a for a, selected in flags.items() if selected)
+        if args.from_label is not None and action not in {"query", "app"}:
+            return refusal(
+                "search",
+                USAGE,
+                "--from-label requires --text or --app.",
+                "Run quietphone search --help.",
+                retry_safe=False,
+            )
+        return search(
+            platform,
+            action,
+            query=options.get(action),
+            expected=tuple(args.expect_any or []),
+            replace_app=args.replace_app,
+            anchor=args.home_from if args.home_from is not None else args.from_label,
+            pages=args.pages,
+            snippets=args.snippets,
+            mode=args.mode,
+        )
     if command == "tap":
         return tap_text(
             platform,

@@ -50,6 +50,8 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
 
 ## Qué hace
 
+**Acciones guiadas en v0.3.0** · Usa `quietphone search --inspect --json` para identificar la pantalla sin tocarla. Puedes buscar una app en Spotlight o introducir una consulta en Mensajes y recorrer los resultados. Los controles de KakaoTalk en coreano y de limpieza por habitación son experimentales. [Guía y alcance de las pruebas](docs/guided-actions.md).
+
 **En v0.3.0 puedes tocar un icono con nombre en la pantalla de inicio y comprobar qué página se abrió con un solo comando.** Primero autoriza la ventana y comprueba el icono con `find --exact`. Este ejemplo usa la interfaz en inglés y admite dos destinos.
 
 ```bash
@@ -109,7 +111,7 @@ npm install -g agent-desktop
 uv run quietphone doctor
 ```
 
-- [agent-desktop](https://github.com/vercel-labs/agent-desktop) es un programa aparte que confirma la ventana. Un toque lo necesita. Leer, no.
+- [agent-desktop](https://github.com/vercel-labs/agent-desktop) es un programa independiente necesario para las acciones guiadas y la entrada. La búsqueda ordinaria de etiquetas puede funcionar sin él.
 - macOS pide **Grabación de pantalla** y **Accesibilidad**. Pertenecen a la app que ejecuta el comando, como tu terminal o tu app de agentes, no a Python. Consulta [docs/permissions.md](docs/permissions.md).
 - Todavía no hay instalación con `pipx` ni con Homebrew.
 
@@ -142,10 +144,12 @@ Repite `--expect` para exigir que todas las etiquetas aparezcan juntas. Si algun
 | `verify --text TEXT` | Dice si una etiqueta está en pantalla | No |
 | `wait --text TEXT` | Espera una etiqueta hasta 30 segundos | No |
 | `tap --text TEXT` | Toca una etiqueta exacta o el icono identificado sobre ella en la pantalla de inicio | **Sí, una vez** |
+| `search` | Comprueba controles, busca una app o recorre resultados en Mensajes | Solo los pasos solicitados |
+| `chat` | Comprueba KakaoTalk en coreano, busca un contacto o envía un mensaje autorizado | Envío solo con `--send-stdin` |
 | `focus-test` | Muestrea el foco y el puntero | No |
 | `skill install` | Copia la skill para agentes. Es un simulacro salvo que pases `--apply --dest` | No |
 
-Escribir, desplazarse, deslizar, arrastrar, pulsar teclas, hacer capturas, abrir la duplicación, desbloquear y el portapapeles devuelven `UNSUPPORTED_ACTION`. No se simulan y no hay alternativa en primer plano.
+Los comandos genéricos `type`, `scroll`, `swipe`, `drag` y `key`, exportar capturas, iniciar la duplicación, desbloquear y usar el portapapeles devuelven `UNSUPPORTED_ACTION`. Las acciones guiadas se ejecutan en segundo plano.
 
 ## Dos modos
 
@@ -220,7 +224,7 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## Limitaciones
 
-- El toque requiere un nombre visible. No se admite escribir, desplazarse ni tocar iconos sin etiqueta.
+- Solo se admiten controles verificados. La vista previa puede estar truncada y no demuestra la dirección de un mensaje ni que la búsqueda cubra todo el historial.
 - El modo `auto` toca el centro del icono al reconocer una cuadrícula de cuatro columnas y el centro del texto en botones normales. Para abrir una app desde la pantalla de inicio, indica `--target home-icon`. Pocos iconos, globos de notificación o poco contraste pueden impedir la detección.
 - Una etiqueta visible confirma el texto observado. El reconocimiento visual no autentica la app.
 - El texto de la pantalla se lee como inglés y coreano. Las etiquetas en otros idiomas, incluido el español, no se han probado y puede que no se encuentren.

@@ -21,3 +21,11 @@
 | Private API is required for the tap | Isolated in `live_mac.py` and `skylight.py`. |
 
 Not a risk we accepted: activating iPhone Mirroring when the background path fails.
+
+## Guided actions
+
+- Wheel routing depends on the exposed window at the instant of posting. A covering window can arrive between the last hit test and the post. A covered list is refused. Unknown delivery stops further motion.
+- The phone may restore an app, a search query or an authentication prompt. Use precise source and destination labels. A prompt requires the person. Input cannot be used to dismiss it.
+- Display names, colors and app layouts are visual evidence. They cannot authenticate an account. Korean KakaoTalk support is experimental. Check the exact recipient and obtain explicit authorization before sending. Two people may use the same display name. A bubble on the phone cannot prove recipient delivery.
+- The room preview starts a real appliance. A layout or OCR error can select the wrong control. Only use the requested room on a known layout. Check the named status afterward and never replay a start.
+- The new private API adapters can fail independently of basic tap readiness. `doctor` checks the common input prerequisites. Individual actions check their own runtime prerequisites and geometry.

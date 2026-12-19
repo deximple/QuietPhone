@@ -4,6 +4,8 @@
 
 A single tap can target a measured Home Screen icon and check all expected new labels or a known alternative. The [first trial](docs/verification.md#home-screen-trial) showed why a restored app page needs its own expected label.
 
+A named app lookup, a Messages query and verified result movement are now available as [guided actions](docs/guided-actions.md). The Korean chat and room paths remain experimental.
+
 ## v0.2.0, parallel by default
 
 `find`, `tap`, `verify`, and `wait` continue while you work in other Mac apps. `--mode strict` keeps the Mac-wide idle check. Both modes still require a verified target for taps and yield to the person using the mirror. The opt-in hardware test also defaults to parallel.

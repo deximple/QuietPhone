@@ -70,6 +70,21 @@ def _details(result: dict[str, Any], output: TextIO) -> None:
             output.write("No matches.\n")
         if data.get("ambiguous"):
             output.write("Ambiguous match. Do not tap.\n")
+    if result["command"] in {"chat", "search"}:
+        if "screen" in data:
+            output.write(f"Screen {data['screen']}\n")
+        if data.get("blocked_context"):
+            output.write(f"Blocked {data['blocked_context']}\n")
+        for step in data.get("steps", []):
+            output.write(f"{step['action']} · {step['effect']} · {step['elapsed_ms']} ms\n")
+        if "unverified_action" in data:
+            output.write(f"Unverified {data['unverified_action']} · do not repeat\n")
+        if data.get("outgoing_verified"):
+            output.write("New outgoing bubble visible. Recipient delivery is unknown.\n")
+        if "matching_lines" in data and data.get("screen") in {"results", "no-results"}:
+            output.write(
+                f"Matching lines {data['matching_lines']} · verified scrolls {data['pages_scrolled']} · direction and coverage unknown\n"
+            )
     if result["command"] == "tap":
         output.write(f"{result['delivery']} · {result['effect']}\n")
         verification = data.get("verification", {})

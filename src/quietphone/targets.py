@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from quietphone.matching import safe_local_point
 from quietphone.models import OcrToken, Window
 
-TARGETS = ("auto", "label", "home-icon")
+TARGETS = ("auto", "label", "home-icon", "room-start")
 
 
 @dataclass(frozen=True)

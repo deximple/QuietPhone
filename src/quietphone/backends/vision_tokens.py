@@ -23,3 +23,22 @@ def tokens_from_normalized(
             )
         )
     return tokens
+
+
+def merge_detail(tokens: list[OcrToken], detail: list[OcrToken]) -> list[OcrToken]:
+    """Keep details, including weak safety cues. Drop only same-place copies."""
+    from quietphone.matching import normalized_label
+
+    return [
+        *tokens,
+        *(
+            t
+            for t in detail
+            if not any(
+                normalized_label(orig.text) == normalized_label(t.text)
+                and abs(orig.x - t.x) <= 4
+                and abs(orig.y - t.y) <= 4
+                for orig in tokens
+            )
+        ),
+    ]

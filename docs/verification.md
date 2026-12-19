@@ -1,6 +1,6 @@
 # Verification
 
-The automated suite uses simulated events and generated images. The [v0.1 hardware records](evidence/2026-12-18/) and the single v0.3 development trial below are separate evidence.
+The automated suite uses simulated events and generated images. The [v0.1 hardware records](evidence/2026-12-18/) and the v0.3 development trials below are separate evidence.
 
 ## Home Screen trial
 
@@ -9,6 +9,18 @@ On 2026-12-19, on macOS 27.2.1, a person authorized one background tap on a labe
 The requested first-page label did not appear within the 30-second verification budget. The command returned `EFFECT_UNVERIFIED`, `delivery: submitted`, and `retry_safe: false`. A separate exact read found a known label on a different Settings page. This is consistent with the app restoring that page. It is evidence of leaving the Home Screen, and it does not establish automatic verification of that step. No second tap was attempted. The approval was cleared.
 
 This trial preceded the alternative matcher, stricter geometry checks, later final reading and polling backoff. Those changes were checked with generated screens and simulated input. No phone model, window identifier, screenshot, raw phone text, or phone-specific destination is recorded here.
+
+## Guided actions on one Mac
+
+During development on 2026-12-19, a connected mirror accepted fixed Home and Spotlight shortcuts and process-directed app names in Latin and Korean script. A retained Spotlight query was cleared using the measured button and the empty field was verified. A named room in a Korean cleaning interface showed a single numbered selection. The initial start check timed out because the expected labels did not include the full room-specific status. A separate read found that exact room cleaning. No start was repeated.
+
+A separate app opened to an authentication keypad. QuietPhone stopped. The Korean KakaoTalk send path and Messages scrolling have simulated end-to-end tests. No real outgoing message or complete iPhone search is established by those tests. A read-only native adapter check constructed Unicode and wheel events in memory without posting them. No raw frames, chat details or account identifiers are included.
+
+### Window-check timing
+
+On one arm64 Mac, four paired runs of three window checks gave medians of 3,446 ms with a new helper session per check and 1,721.5 ms sharing one trace-free session per command. The three fresh snapshots and the other preflight checks were retained. This measurement excludes phone capture, OCR, app animation and posting. Run `uv run python scripts/benchmark_preflight.py --pairs 4 --steps 3` with an approved window to repeat it. The benchmark makes no phone inputs or captures.
+
+A three-action simulated app lookup takes eight OCR readings in the stable case, down from ten. Each chained handoff rechecks the helper and guard before the second observation. A changed field or mirror conflict stops the sequence. These are reading counts, not device timing estimates.
 
 ## Generated screens
 
@@ -47,7 +59,7 @@ Run `uv run pytest` for the current suite. The default coverage threshold is 80%
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
 
-On 2026-12-19, the v0.3.0 development suite passed all 441 automated cases with 92.31% coverage. Three read-only Mac checks passed separately. The opt-in hardware protocol was excluded.
+The v0.3.0 guided-action build passed 646 automated tests with 89.64% local coverage. The suite includes scoped search, wheel routing, exact recipients, room selection and interrupted sequences. Four read-only Mac checks passed separately. The opt-in hardware protocol was excluded.
 
 On 2026-12-19, the v0.2.2 suite passed all 298 automated cases with 90.92% coverage, including checks for a mirror on another Space before, during, and after a tap. Three read-only Mac tests and one hardware test were excluded from that run.
 
@@ -55,7 +67,7 @@ On 2026-12-19, the v0.2.2 suite passed all 298 automated cases with 90.92% cover
 
 Run `QUIETPHONE_LIVE_READONLY=1 uv run pytest -m live --no-cov` for the separate host checks.
 
-On 2026-12-19, all three read-only tests passed on macOS 27.2.1. They send no input and capture nothing. They compare the AppKit hit test with the window list, check the value `doctor` reports, and check that a pointer location over the mirror refuses a tap. In the earlier v0.1 check with the `sharedApplication` line removed, the same test matched 0 of 25 windows and failed.
+On 2026-12-19, all four read-only tests passed on macOS 27.2.1. They send no input and capture nothing. They compare the AppKit hit test with the window list, check the value `doctor` reports, check that a pointer location over the mirror refuses a tap, and construct Unicode and wheel events without posting them. In the earlier v0.1 check with the `sharedApplication` line removed, the same test matched 0 of 25 windows and failed.
 
 ## On a real iPhone during v0.1 development
 
@@ -85,7 +97,7 @@ The 2026-12-18 runs used macOS 27.2.1 and synthetic pages in Safari that count t
 - In runs 01, 02 and 05, where nobody touched the Mac, posting the tap did not reset the system idle timer.
 - An ordinary `tap` command took about 2.6 seconds end to end with the preparation step. The tap call inside it took about 0.55 seconds, and each capture with OCR 150 to 670 ms.
 - Twice during testing the mirror paused or lost its connection. The same screen classifier that every command uses marked it as disconnected, so no command was run against it. There is no record file for this.
-- The pages for runs 11 to 13 were loaded by a QA harness outside this repository, which sends keys to the mirror process only. QuietPhone has no typing command.
+- The pages for runs 11 to 13 were loaded by a QA harness outside this repository, which sends keys to the mirror process only. The v0.1 build had no typing command.
 
 These runs did not cover Home Screen app launches, other phones or macOS versions, or sequences longer than ten taps.
 

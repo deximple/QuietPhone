@@ -33,9 +33,20 @@ _HOSTILE = re.compile(
 )
 
 
+def authentication_keypad(tokens: list[OcrToken]) -> bool:
+    """Only report the barrier type, never the app name or keypad content."""
+    labels = {token.text.strip() for token in tokens if token.confidence >= MIN_CONFIDENCE}
+    return len(labels & set("0123456789")) >= 5 and any(
+        re.search(r"암호\s*입력|잠금\s*해제|비밀번호|passcode|enter (?:your )?pin", t.text, re.I)
+        for t in tokens
+    )
+
+
 def screen_blocks_input(tokens: list[OcrToken]) -> str | None:
     """Return a reason token, or None. The caller must not echo the text."""
     blob = "\n".join(token.text for token in tokens)
+    if authentication_keypad(tokens):
+        return "sensitive"
     if _DISCONNECT.search(blob):
         return "disconnected"
     if _SENSITIVE.search(blob) or _HOSTILE.search(blob):

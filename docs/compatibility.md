@@ -16,3 +16,7 @@ iPhone Mirroring is an Apple feature with its own regional and account limits. Q
 SkyLight symbols were loadable on the development host (`SLPSPostEventRecordTo` present). A later OS can remove them. Doctor then reports the library missing, and taps fail closed.
 
 The agent-desktop check, which a tap requires, expects JSON with `data.app`, `data.window.id`, and `data.ref_count == 0`. A different payload is a refusal, not a guess.
+
+## Guided actions
+
+The supported layouts are intentionally narrow. Real development checks included Korean iPhone Spotlight, a measured top app result, a Korean room selector and an app authentication keypad. Messages result scrolling and the KakaoTalk send path have automated fixtures. The [verification notes](verification.md) separate hardware evidence from simulated steps. No iOS version, model or account is inferred from the mirror.

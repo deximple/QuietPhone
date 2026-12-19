@@ -4,6 +4,7 @@ import platform
 from collections.abc import Callable
 from typing import Any, TypeVar
 
+from quietphone.app_pages import PageTurn
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
 
 T = TypeVar("T")
@@ -50,6 +51,14 @@ class UnsupportedPlatform:
 
         report = collect(self.doctor_readers())
         return dict(report["dependencies"]["required_for_input"])
+
+    def submit_turn(self, window: Window, turn: PageTurn, probe: Callable[[], None]) -> None:
+        raise RuntimeError("Unsupported host")
+
+    def submit_search(
+        self, window: Window, action: str, value: str | None, probe: Callable[[], None]
+    ) -> None:
+        raise RuntimeError("Unsupported host")
 
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         return None

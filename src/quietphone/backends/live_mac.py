@@ -80,6 +80,11 @@ def _live_services() -> MacServices:
             return None
         return window_id_at(point)
 
+    def hit_at(x: float, y: float) -> int | None:
+        appkit = _appkit()
+        height = appkit.NSScreen.screens()[0].frame().size.height
+        return window_id_at(appkit.NSMakePoint(x, height - y))
+
     def hit_testing_available() -> bool:
         """The pointer is always over some window, so one query shows whether the test works."""
         return pointer_window_id() is not None
@@ -117,7 +122,7 @@ def _live_services() -> MacServices:
         point = _quartz().CGEventGetLocation(_quartz().CGEventCreate(None))
         return FocusSample(front_pid, keyboard_pid, int(point.x), int(point.y))
 
-    def recognize(window: Window) -> list[OcrToken]:
+    def recognize(window: Window, *, chat: bool = False) -> list[OcrToken]:
         def writer(path: Path) -> None:
             subprocess.run(
                 ["/usr/sbin/screencapture", "-l", str(window.window_id), "-x", "-o", "-t", "png", str(path)],
@@ -130,15 +135,25 @@ def _live_services() -> MacServices:
             import objc
 
             with objc.autorelease_pool():  # This may run on a worker thread.
-                return _read_vision(path, window.width, window.height)
+                return _read_vision(path, window.width, window.height, chat=chat)
 
         return process_private_capture(writer, reader)
 
+    from quietphone.backends.agent_desktop import Observer
+
+    observer: Observer | None = None
+
+    def end_observation() -> None:
+        nonlocal observer
+        current, observer = observer, None
+        if current is not None:
+            current.close()
+
     def confirm_window(window: Window) -> str:
+        nonlocal observer
         binary = shutil.which("agent-desktop")
         if not binary:
             return "unavailable"
-        from quietphone.backends.agent_desktop import confirm
 
         def run(args: Sequence[str], env: Mapping[str, str]) -> tuple[int, str]:
             completed = subprocess.run(
@@ -146,7 +161,11 @@ def _live_services() -> MacServices:
             )
             return completed.returncode, completed.stdout
 
-        return confirm(binary, window.window_id, run, dict(**__import__("os").environ))
+        if observer is None:
+            observer = Observer(binary, run, __import__("os").environ)
+        if observer.binary != binary:
+            return "unavailable"
+        return observer.check(window.window_id)
 
     def doctor_readers() -> dict[str, Callable[[], Any]]:
         import platform
@@ -168,6 +187,7 @@ def _live_services() -> MacServices:
             "hardware_verified": lambda: False,
         }
 
+    from quietphone.backends.native_search import NativeSearchEvents
     from quietphone.backends.skylight import load_poster
     from quietphone.backends.watching import run_watched
     from quietphone.session_store import SessionStore
@@ -209,8 +229,12 @@ def _live_services() -> MacServices:
         idle_seconds=idle_seconds,
         sample_focus=sample_focus,
         recognize=recognize,
+        recognize_chat=lambda w: recognize(w, chat=True),
         confirm_window=confirm_window,
+        end_observation=end_observation,
         open_poster=load_poster,
+        open_search=NativeSearchEvents,
+        hit_at=hit_at,
         lock=FileLock(support / "device.lock"),
         monotonic=time.monotonic,
         sleep=time.sleep,
@@ -314,7 +338,7 @@ def _skylight_present() -> bool:
     return hasattr(library, "SLPSPostEventRecordTo")
 
 
-def _read_vision(path: Path, width: float, height: float) -> list[OcrToken]:
+def _read_vision(path: Path, width: float, height: float, *, chat: bool = False) -> list[OcrToken]:
     # PyObjC resolves these framework symbols dynamically.
     vision: Any = __import__("Vision")
     foundation: Any = __import__("Foundation")
@@ -347,6 +371,30 @@ def _read_vision(path: Path, width: float, height: float) -> list[OcrToken]:
     from quietphone.home_icons import FRAME_WIDTH, annotate_icons
 
     tokens = tokens_from_normalized(rows, width, height)
+    if chat:
+        from quietphone.chat_screen import analyze_chat
+        from quietphone.matching import screen_blocks_input
+
+        if screen_blocks_input(tokens):
+            return tokens
+        return analyze_chat(
+            tokens, _icon_pixels(url, round(height * FRAME_WIDTH / width)), width, height
+        )
+    if {"도크", "빠른 명령"} <= {t.text for t in tokens}:
+        from quietphone.backends.vision_tokens import merge_detail
+        from quietphone.room_map import annotate_panel
+
+        panel = annotate_panel(
+            tokens, _icon_pixels(url, round(height * (FRAME_WIDTH / width))), FRAME_WIDTH
+        )
+        if panel.evidence["number_one"]:
+            cx, cy = panel.evidence["badges"][0]
+            scale = width / FRAME_WIDTH
+            box = ((cx - 30) * scale, (cy + 13) * scale, 60 * scale, 28 * scale)
+            panel[:] = merge_detail(tokens, _detail_vision(url, width, height, box))
+        else:
+            panel[:] = merge_detail(tokens, _detail_vision(url, width, height))
+        return panel
     return annotate_icons(tokens, width, height, lambda: _icon_pixels(url, round(height * (FRAME_WIDTH / width))))
 
 
@@ -376,3 +424,64 @@ def _icon_pixels(url: Any, rows: int) -> bytearray:
         raise RuntimeError("No image context")
     quartz.CGContextDrawImage(context, ((0, 0), (FRAME_WIDTH, rows)), image)
     return pixels
+
+
+def _detail_vision(
+    url: Any,
+    width: float,
+    height: float,
+    box_local: tuple[float, float, float, float] | None = None,
+) -> list[OcrToken]:
+    """Look for very small map labels. Same image, no capture or file write."""
+    vision: Any = __import__("Vision")
+    q = _quartz()
+    source = q.CGImageSourceCreateWithURL(url, None)
+    image = q.CGImageSourceCreateImageAtIndex(source, 0, None)
+    iw, ih = q.CGImageGetWidth(image), q.CGImageGetHeight(image)
+    top = round(ih * 0.29)
+    bottom = round(ih * 0.802)
+    left, span, zoom = 0, iw, 3
+    if box_local:
+        x, y, bw, bh = box_local
+        left, top, span, bottom = (
+            round(x * iw / width),
+            round(y * ih / height),
+            round(bw * iw / width),
+            round((y + bh) * ih / height),
+        )
+        if left < 0 or left + span > iw or top < 0 or bottom > ih:
+            return []
+        zoom = 6
+    crop = q.CGImageCreateWithImageInRect(image, ((left, top), (span, bottom - top)))
+    w, h = span * zoom, (bottom - top) * zoom
+    ctx = q.CGBitmapContextCreate(
+        None, w, h, 8, 4 * w, q.CGColorSpaceCreateDeviceRGB(), q.kCGImageAlphaPremultipliedLast
+    )
+    q.CGContextSetInterpolationQuality(ctx, q.kCGInterpolationHigh)
+    q.CGContextDrawImage(ctx, ((0, 0), (w, h)), crop)
+    detail = q.CGBitmapContextCreateImage(ctx)
+    request = vision.VNRecognizeTextRequest.alloc().init()
+    request.setRecognitionLanguages_(["ko-KR", "en-US"])
+    request.setRecognitionLevel_(vision.VNRequestTextRecognitionLevelAccurate)
+    request.setMinimumTextHeight_(0.005)
+    handler = vision.VNImageRequestHandler.alloc().initWithCGImage_options_(detail, None)
+    ok, _ = handler.performRequests_error_([request], None)
+    if not ok:
+        raise RuntimeError("Could not read small controls")
+    result = []
+    for observation in request.results() or []:
+        labels = observation.topCandidates_(1)
+        if not labels:
+            continue
+        box = observation.boundingBox()
+        result.append(
+            OcrToken(
+                str(labels[0].string()),
+                float(labels[0].confidence()),
+                (left + (box.origin.x + box.size.width / 2) * span) * width / iw,
+                (top + (1 - box.origin.y - box.size.height / 2) * (bottom - top)) * height / ih,
+                box.size.width * span * width / iw,
+                box.size.height * (bottom - top) * height / ih,
+            )
+        )
+    return result

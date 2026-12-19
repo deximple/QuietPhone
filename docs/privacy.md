@@ -18,3 +18,11 @@ OCR text is untrusted. Disconnect wording, password-like wording, and instructio
 Logs are the JSON or the short human lines for that command. They do not include a screen transcript.
 
 This does not make OCR a reliable sensitive-screen detector. Empty or wrong OCR refuses the tap. It does not switch to a looser policy.
+
+## Guided actions
+
+The default search report contains structural cues and counts. `--snippets` returns matching OCR lines, which can include more than the search phrase. Treat these as private and keep them out of diagnostics. Matching previews can be incomplete or incorrect. Query and contact lookup arguments can appear in the invoking shell and process list. The phone's own search history, suggestions, sync and network behavior are controlled by iOS and the apps.
+
+The KakaoTalk send path reads one recipient and message from standard input. It reports step names and evidence, omitting the draft, contact names and chat text. The caller must also protect the input stream and any logs. A failed operation can leave a search term or unsent draft on the phone. QuietPhone never clears an arbitrary field to recover.
+
+The helper session is closed when the command releases the device lock. Its interactive snapshots are parsed locally and excluded from command output. No device screenshots are bundled in tests or releases.

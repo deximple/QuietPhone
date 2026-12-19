@@ -79,6 +79,28 @@ def _no_pause(_seconds: float) -> None:
     return None
 
 
+def guarded_delay(
+    seconds: float,
+    probe: Callable[[], None] | None,
+    pause: Callable[[float], None],
+    monotonic: Callable[[], float],
+) -> None:
+    if probe is None:
+        pause(seconds)
+        return
+    # Schedule against the start of this phase so probes don't add a
+    # full lookup's latency to every interval, especially during hold.
+    start = monotonic()
+    interval = FOCUS_GUARD_INTERVAL_SECONDS
+    for step in range(1, math.ceil(seconds / interval) + 1):
+        delay = start + min(step * interval, seconds) - monotonic()
+        if delay > 0:
+            pause(delay)
+        probe()
+        if monotonic() >= start + seconds:
+            break
+
+
 def post_tap(
     poster: RecordPoster,
     pid: int,
@@ -100,20 +122,7 @@ def post_tap(
     """
 
     def guarded_pause(seconds: float) -> None:
-        if probe is None:
-            pause(seconds)
-            return
-        # Schedule against the start of this phase so probes don't add a
-        # full lookup's latency to every interval, especially during hold.
-        start = monotonic()
-        interval = FOCUS_GUARD_INTERVAL_SECONDS
-        for step in range(1, math.ceil(seconds / interval) + 1):
-            delay = start + min(step * interval, seconds) - monotonic()
-            if delay > 0:
-                pause(delay)
-            probe()
-            if monotonic() >= start + seconds:
-                break
+        guarded_delay(seconds, probe, pause, monotonic)
 
     try:
         serial = poster.process_serial(pid)

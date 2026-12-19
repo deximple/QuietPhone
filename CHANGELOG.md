@@ -2,6 +2,10 @@
 
 ## [0.3.0] - 2026-12-19
 
+- [Guided actions](docs/guided-actions.md) can identify a named app in iPhone Spotlight and check the result, or search Messages and scroll over overlapping visible rows. Personal searches never submit Return. Snippets require explicit opt-in. Preview direction and total coverage remain unverified.
+- Experimental Korean controls can check a selected room before pressing its play button or follow an explicitly requested KakaoTalk friend and private message. Generic keyboard, clipboard, gesture, unlocking and screenshot commands remain unavailable.
+- A locked command reuses a trace-free agent-desktop session and requests a fresh snapshot per action. Consecutive guided steps can share verification readings. Authentication keypads yield to the person.
+
 - On a supported four-column Home Screen, `tap --text` can resolve the labeled icon from the same frame as its caption. The default `auto` still uses text centers on ordinary buttons. Use `--target home-icon` or `--target label` to reject a different kind. No coordinate input was added.
 - `--expect` verifies all requested new exact labels on two consecutive readings after one tap. `--expect-any` accepts a stable alternative when an app restores a previous screen. The lock, session, and activity policy continue through verification. A timeout never replays a tap.
 - `find --exact` can search several labels in one reading. `verify --exact` and `wait --exact` distinguish counts such as `taps 1` and `taps 10`. Timing information is local to the result.

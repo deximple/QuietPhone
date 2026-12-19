@@ -50,6 +50,8 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 
 ## What it does
 
+**Guided actions in v0.3.0** · Check the current screen with `quietphone search --inspect --json`. A single approved command can look up a named app in iPhone Spotlight, or enter a Messages query and scroll through overlapping results. The Korean KakaoTalk and room controls are experimental. [See how to use them and what has been verified](docs/guided-actions.md).
+
 **v0.3.0 can tap a labeled Home Screen icon and check where the app opened in one command.** After approving the window and confirming the target with `find --exact`, use this example only when either destination is expected.
 
 ```bash
@@ -105,7 +107,7 @@ npm install -g agent-desktop
 uv run quietphone doctor
 ```
 
-- [agent-desktop](https://github.com/vercel-labs/agent-desktop) is a separate program that confirms the window. A tap needs it. Reading does not.
+- [agent-desktop](https://github.com/vercel-labs/agent-desktop) is a separate program required for input and guided actions. Ordinary label reads can run without it.
 - macOS asks for **Screen Recording** and **Accessibility**. They belong to the app that runs the command, such as your terminal or agent app, not to Python. See [docs/permissions.md](docs/permissions.md).
 - `pipx` and Homebrew installs do not exist yet.
 
@@ -138,10 +140,12 @@ Run `quietphone skill` for the installed guide. `status --check` tests readiness
 | `verify --text TEXT` | Says whether one label is on screen | No |
 | `wait --text TEXT` | Waits up to 30 seconds for a label | No |
 | `tap --text TEXT` | Taps one exact label or its measured Home Screen icon | **Yes, once** |
+| `search` | Inspect controls, look up an app or search Messages | Only requested steps |
+| `chat` | Inspect Korean KakaoTalk, locate a friend or send one authorized message | Sending requires `--send-stdin` |
 | `focus-test` | Samples focus and the pointer | No |
 | `skill install` | Copies the agent skill. A dry run unless you pass `--apply --dest` | No |
 
-Typing, scrolling, swiping, dragging, key presses, screenshots, launching the mirror, unlocking, and the clipboard return `UNSUPPORTED_ACTION`. They are not faked and there is no foreground fallback.
+Arbitrary `type`, `scroll`, `swipe`, `drag` and `key` commands, screenshot export, mirror launch, unlocking and clipboard access return `UNSUPPORTED_ACTION`. Supported guided actions stay in the background.
 
 ## Two modes
 
@@ -216,7 +220,7 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## Limitations
 
-- Only one gesture is available. A tap needs a visible label. Typing, scrolling, and unlabeled icons are unsupported.
+- Input is limited to verified controls. Message previews can be truncated. A visible result alone cannot establish whether a message was received, or that the entire history was searched.
 - `auto` uses the measured center on a recognized four-column icon grid and a text center on ordinary controls. Use `--target home-icon` for a known Home Screen app. Sparse layouts, badges, and low contrast can prevent detection.
 - A visible label verifies only what was read. OCR and visual layout cannot authenticate an app.
 - Screen text is read as English and Korean. Labels in other languages have not been tried and may not be found.

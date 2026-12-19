@@ -1,6 +1,6 @@
 ---
 name: quietphone
-description: "Read and tap an approved iPhone Mirroring window in the background. Find exact labels and labeled Home Screen icons, then verify the result of one tap while the person works in other Mac apps."
+description: "Use QuietPhone for background iPhone Mirroring while the person works in other Mac apps. Verify app icons and taps, search Messages, and handle explicitly requested Korean KakaoTalk or room controls."
 metadata:
   version: 0.3.0
 ---
@@ -53,13 +53,27 @@ These are separate examples. Never run one as a fallback for the other. The dedi
 - A tap without an expectation has `effect: unverified`. If appropriate, use a read-only check for a known change that was absent before input, such as `quietphone verify --text "taps 1" --exact --json` or `quietphone wait --text "Done" --exact --timeout 10 --json`. Use `--exact` so `taps 10` cannot satisfy `taps 1`.
 - Stop on a refusal. If `EFFECT_UNVERIFIED` follows submission, inspect `data.verification.reason`. Never replay input when `retry_safe` is false or `delivery` is `unknown`, including after a timeout. Never run a second action while the device is busy.
 
+## Choose the shortest verified path
+
+Prefer one bounded command per intent. Reuse a valid approval for the accepted window within the user's scope. Never ask for a second approval for the same task just because the Mac is busy. Use `find` with multiple exact labels for independent questions about one screen. Avoid repeated launches of the same check. Never run two input commands on one mirror at once.
+
+- Start with `quietphone search --inspect --json` in an approved session when the screen is unknown. It returns structural cues without typing. If the starting screen is already known, go directly to the appropriate checked command.
+- For a named iPhone app, use `search --app NAME --expect-any NEW_LABEL ...` from a confirmed Home Screen or empty Spotlight. With an exact source label in another app, add `--from-label LABEL`. Add `--replace-app OLD` only for a known earlier app query. QuietPhone checks the old top hit and clear button and requires an empty field before input. Never put a personal content query in Spotlight.
+- Omit `--expect-any` to stop at app results. `--app-result NAME` checks the current result without typing. `--open-app NAME --expect-any NEW_LABEL ...` opens only a measured top app icon. Never repeat an opening attempt after a timeout. `--home-from LABEL` returns to Home from a confirmed source. `--apps` can inspect up to ten verified Home page changes while looking for Messages.
+- For an expressly requested Messages search, `search --text PHRASE --pages 2` can open a measured Messages icon on Home, focus the inbox search field, enter the phrase once and check up to two downward steps. Omit `--pages` for no scrolling. `--results PHRASE` checks an existing search without retyping. The phrase is 2–16 UTF-16 units of letters, digits and single spaces. Search never opens a conversation or presses Return.
+- Results scrolling requires an exposed section of the list. Never bring the mirror forward to uncover it. Use `--snippets` only if the user requested the matches and output is private. Treat each OCR line as a candidate. Direction, completeness and truncation remain uncertain. No motion does not prove the end.
+- For the experimental Korean KakaoTalk path, use `chat --inspect --to NAME` without input or `chat --locate --to NAME` to find a friend. Never infer a recipient from a partial match or a group. Only when the user explicitly requested the exact recipient and message, use `chat --send-stdin` with one private JSON object containing only the string fields `to` and `text`. Do not log the input or pass the body as a command argument. Use `--return-to-list` if another recipient is requested. Verify `data.outgoing_verified` even if navigation failed afterward. A new bubble does not establish recipient delivery.
+- A room start is a real appliance action. Only for an explicit request on a supported room map, check `find ROOM CONTROL --exact --panel` for the requested name in `data.panel.selected_rooms`. Require a single selected room. Use `tap --text ROOM --target room-start --expect STATUS` with an exact room-specific status. Inspect any unverified change without replaying the start.
+
+The guided actions require full input readiness, valid approval, and a fresh agent-desktop window check for each action. Inspect `data.steps`, `data.unverified_action`, `data.reason`, `delivery`, `effect` and `retry_safe`. A sequence can stop after earlier steps succeeded. Stop on `authentication-keypad`. Only the person authenticates. Never request or enter a passcode. After they return to another Mac app, check the session and observe the new screen before proceeding.
+
 ## Keep the Mac usable
 
-`find`, `verify`, `wait`, and `tap` default to `parallel`. Typing, moving the pointer, or switching between other apps can continue. `focus.human_activity_observed`, `foreground_changed`, and `pointer_changed` alone are informational. Stop on `conflict_detected`, `mirror_received_system_focus`, or `attribution_unknown`. Keep the mirror on the current Space, behind another app, away from the pointer and without keyboard focus.
+`find`, `verify`, `wait`, `tap`, `search` and `chat` default to `parallel`. Typing, moving the pointer, or switching between other apps can continue. `focus.human_activity_observed`, `foreground_changed`, and `pointer_changed` alone are informational. Stop on `conflict_detected`, `mirror_received_system_focus`, or `attribution_unknown`. Keep the mirror on the current Space, behind another app, away from the pointer and without keyboard focus.
 
 Use `--mode strict` on each command when the person wants to yield to activity anywhere on the Mac. Also stop if `foreground_preserved`, `keyboard_preserved`, or `pointer_unchanged_at_samples` is false. Never switch modes or target kinds to bypass a refusal. Sampling can miss brief changes. A tap briefly notifies the mirror app of activity without requesting system focus or moving the pointer.
 
-Never activate the mirror, drive it with a desktop click, use a headed fallback, paste, type, scroll, swipe, drag, send keys, or retain screenshots. Unsupported gestures return `UNSUPPORTED_ACTION`. Stop on sensitive or disconnected screens. Do not read mail, messages, photos, passwords, payments, or one-time codes.
+Never activate the mirror, use a desktop click, use a headed fallback or the clipboard, retain captures or improvise inputs. Arbitrary text, key and gesture commands return `UNSUPPORTED_ACTION`. Use only the scoped operations above. Stop on sensitive or disconnected screens. Never inspect unrelated personal content, passwords, payments or one-time codes.
 
 ## Installation and exit codes
 

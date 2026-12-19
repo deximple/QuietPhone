@@ -234,7 +234,8 @@ def test_src_has_no_foreground_fallback() -> None:
         "_SLPSSetFrontProcessWithOptions",
         "activateWithOptions_",
         "CGEventPost",
-        "CGEventPostToPid",
+        "CGEventTapPostEvent",
+        "CGWarpMouseCursorPosition",
         "NSPasteboard",
         "pbcopy",
         "--headed",
@@ -242,7 +243,13 @@ def test_src_has_no_foreground_fallback() -> None:
     )
     for path in root.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
-        for item in banned:
+        if path.relative_to(root).as_posix() == "quietphone/backends/native_search.py":
+            # Only the reviewed, PID-directed key sink and guarded wheel adapter.
+            assert text.count("self.q.CGEventPostToPid(pid, event)") == 1
+            text = text.replace("self.q.CGEventPostToPid(pid, event)", "")
+            assert text.count("sky.SLSPostEventRecord") == 1
+            text = text.replace("sky.SLSPostEventRecord", "")
+        for item in (*banned, "SLSPostEventRecord"):
             assert item not in text
 
 
