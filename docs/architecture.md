@@ -17,7 +17,7 @@ The session never imports SkyLight. Tests pass a fake platform. Importing `quiet
 2. For input, require the same dependency set doctor uses for `input_ready`, including Accessibility. Observation still requires screen capture.
 3. Select one portrait `com.apple.ScreenContinuity` window. Two candidates is `WINDOW_AMBIGUOUS`. The largest window is not chosen.
 4. In the default `parallel` mode, record recent Mac activity when available. With `--mode strict`, yield if the Mac was used in the last 1.5 seconds.
-5. Refuse when focus is unknown, the mirror is frontmost or has keyboard focus, or the topmost window under the pointer is the mirror or cannot be identified. Parallel mode also requires the mirror to be on the current Space.
+5. Refuse when focus is unknown, the mirror is frontmost or has keyboard focus, or the topmost window under the pointer is the mirror or cannot be identified. Both modes require the mirror to be on the current Space.
 6. For input, require an agent-desktop snapshot whose app and window id match and whose interactive ref count is 0. `unavailable` refuses the tap.
 7. For input, require `quietphone session confirm` for this pid, window id, and geometry, plus the process launch epoch, mirror generation, and an unexpired wall-clock time. The record does not store a title or a model. `session status` reports why it is invalid. `session clear` deletes it.
 8. OCR the window in a private temp directory and delete the file.
@@ -32,7 +32,7 @@ The session never imports SkyLight. Tests pass a fake platform. Importing `quiet
 17. Check again before preparing the app. Send an "application activated" record, then a press with no location that makes its window key. Check throughout both preparation waits. A veto here prevents the positioned press.
 18. Post mouse-down, hold for about 50 ms, then send mouse-up. If a conflict occurs during the hold, finish the pair once and return `DELIVERY_UNKNOWN`.
 19. Keep checking during the 200 ms settling period. Skip deactivation if the mirror has focus or the focus owner is unknown. Checks during preparation, hold, and settling target 25 ms intervals. System calls may take longer.
-20. Sample focus again. A change after a finished pair is reported and not retried.
+20. Recheck the window, session, Space, focus, and pointer once more after the pair. Report any conflict without repeating input.
 
 ## Modes
 

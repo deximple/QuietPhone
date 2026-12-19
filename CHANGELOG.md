@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.1] - 2026-12-19
+
+- Fixed a gap in `--mode strict` that allowed a mirror on another macOS Space. Both modes now require the mirror to be on the current Space for reads and taps, including checks after OCR and during delivery.
+- Both modes recheck the approved target at the end of a tap. A lost or uncertain target at that point returns unknown delivery. The tap is never repeated.
+
 ## [0.2.0] - 2026-12-19
 
 ### Parallel by default

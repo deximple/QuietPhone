@@ -223,19 +223,23 @@ def _conflict_refusal(
     return refusal(
         command,
         errors.ACTIVITY_UNKNOWN,
-        "The mirror focus or the window under the pointer could not be determined.",
-        "Nothing was sent. Do not guess which window was under the pointer.",
+        "Could not confirm mirror visibility, focus, or the window under the pointer.",
+        "Check that the mirror is on the current Space and the pointer is over another app.",
         retry_safe=False,
         focus=focus,
     )
 
 
-def _note_parallel(platform: Platform, watch: ConflictWatch, sample: FocusSample, window: Window) -> None:
+def _on_current_space(platform: Platform, window: Window) -> bool:
+    """The full window list includes other Spaces. Require positive visibility evidence."""
     try:
-        visible = platform.mirror_on_screen(window)
+        return platform.mirror_on_screen(window) is True
     except Exception:
-        visible = None
-    if visible is not True:
+        return False
+
+
+def _note_parallel(platform: Platform, watch: ConflictWatch, sample: FocusSample, window: Window) -> None:
+    if not _on_current_space(platform, window):
         watch.unknown = True
     try:
         hit = platform.pointer_window_id()
@@ -301,7 +305,15 @@ def _read_screen(
 
 
 def _resting_pointer(platform: Platform, command: str, window: Window) -> dict[str, Any] | None:
-    """Strict input also yields to a pointer that rests on the phone while the Mac is idle."""
+    """Strict reads and taps require the current Space even while the Mac is idle."""
+    if not _on_current_space(platform, window):
+        return refusal(
+            command,
+            errors.ACTIVITY_UNKNOWN,
+            "Could not confirm the mirror is on the current Space.",
+            "Keep the mirror on the current Space, behind another Mac app.",
+            retry_safe=False,
+        )
     try:
         hit = platform.pointer_window_id()
     except Exception:
@@ -852,59 +864,26 @@ def _report_tap(
     watch: ConflictWatch | None,
 ) -> dict[str, Any]:
     """Describe a pair that was already posted. Nothing here sends input."""
-    after = platform.sample_focus()
-    report = focus_report([*guarded, after], window.pid)
-    # The backend told the mirror app it was active for the press. That is not a front-process change.
+    veto = _commit_gate(platform, window, baseline, "tap", mode, watch, guarded)
+    report = focus_report(guarded, window.pid)
     report["mirror_app_notified_active"] = True
-    if mode == "parallel" and watch is not None:
-        _note_parallel(platform, watch, after, window)
-        if _after_read(platform, "tap", watch, window, baseline) is not None or not _session_matches(platform, window):
-            return refusal(
-                "tap",
-                errors.DELIVERY_UNKNOWN,
-                "The mirror could no longer be confirmed after the tap. It was not repeated.",
-                "Check the phone visually before any other action.",
-                retry_safe=False,
-                delivery="unknown",
-                effect="unverified",
-                focus=report,
-            )
-        return make_result(
-            "tap",
-            ok=True,
-            message="Tap submitted at the text center. Check for the expected change with verify or wait. Do not replay.",
-            delivery="submitted",
-            effect="unverified",
-            retry_safe=False,
-            focus=report,
-            data={"label": query, "x": point[0], "y": point[1]},
-        )
-    if not same_owner(baseline, after) or mirror_has_focus(after, window.pid):
+    if veto is not None:
+        # The positioned pair was already sent. Never return a pre-press refusal here.
+        strict_change = mode == "strict" and veto["code"] in (errors.FOCUS_CHANGED, errors.POINTER_CHANGED)
         return refusal(
             "tap",
-            errors.FOCUS_CHANGED,
-            "Focus changed around the submitted tap. It was not repeated.",
+            veto["code"] if strict_change else errors.DELIVERY_UNKNOWN,
+            "The final check after the tap failed. The tap was not repeated.",
             "Check the phone visually. Do not repeat the tap.",
             retry_safe=False,
-            delivery="submitted",
-            effect="unverified",
-            focus=report,
-        )
-    if not same_pointer(baseline, after):
-        return refusal(
-            "tap",
-            errors.POINTER_CHANGED,
-            "The pointer changed around the submitted tap. It was not repeated.",
-            "Check the phone visually. Do not repeat the tap.",
-            retry_safe=False,
-            delivery="submitted",
+            delivery="submitted" if strict_change else "unknown",
             effect="unverified",
             focus=report,
         )
     return make_result(
         "tap",
         ok=True,
-        message="Tap was submitted to the mirror window. The phone-side effect was not verified.",
+        message="Tap submitted at the text center. Check for the expected change with verify or wait. Do not replay.",
         delivery="submitted",
         effect="unverified",
         retry_safe=False,

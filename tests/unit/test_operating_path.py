@@ -704,3 +704,19 @@ def test_default_mode_does_not_replay_an_ineffective_home_screen_label_tap(world
     waited, _ = world.run("wait", "--text", "일반", "--timeout", "1")
     assert not waited["ok"] and not waited["retry_safe"]
     assert world.kinds == [1, 2]
+
+
+@pytest.mark.parametrize("mode", ["strict", "parallel"])
+@pytest.mark.parametrize("during_press", [False, True])
+def test_space_switch_during_post_never_triggers_a_second_press(world, mode, during_press):
+    def leave(w):
+        if w.sent and bool(w.records) == during_press:
+            w.visible = False
+
+    world.hooks["sleep"] = leave
+    result, _ = world.run("tap", "--text", "Settings", "--mode", mode)
+    assert not result["ok"] and not result["retry_safe"]
+    if during_press:
+        assert result["delivery"] == "unknown" and world.kinds == [1, 2]
+    else:
+        assert result["code"] == "ACTIVITY_UNKNOWN" and not world.records
