@@ -62,4 +62,4 @@ PYTHONPATH=. uv run --locked python scripts/benchmark_observation.py --samples 3
 PYTHONPATH=. uv run --locked python scripts/benchmark_observation.py --samples 30 --host
 ```
 
-The optional host mode queries real Mac metadata and permissions only. To interpret a real observation, inspect `data.elapsed_ms`, `data.readings`, `data.ocr_reused` and `data.timing_ms`. See the [0.6 experiments and stop conditions](performance-next.md) and [0.4 baseline](performance.md).
+The optional host mode queries real Mac metadata and permissions only. To interpret a real observation, inspect `data.elapsed_ms`, `data.readings`, `data.ocr_reused` and `data.timing_ms`. See the [0.6 experiments and stop conditions](https://github.com/deximple/QuietPhone/blob/v0.5.0/docs/performance-next.md) and [0.4 baseline](performance.md).

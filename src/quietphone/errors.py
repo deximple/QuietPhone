@@ -67,3 +67,7 @@ class NotDeliveredError(QuietPhoneError):
 
 class DeliveryUnknownError(QuietPhoneError):
     """An event may have reached WindowServer. Do not post it again."""
+
+
+class VisionTimeout(TimeoutError):
+    """The native reader missed its deadline. No late result can be used."""

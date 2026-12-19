@@ -15,7 +15,9 @@ class FramePoll:
     the two positive readings, or across commands. Never keep a screenshot.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, measure_only: bool = False, deadline: float | None = None) -> None:
+        self.measure_only = measure_only
+        self.deadline = deadline
         self.reused = 0
         self._capture = 0.0
         self._recognition = 0.0
@@ -42,11 +44,13 @@ class FramePoll:
         self._last = None
 
     def read(
-        self, path: Path, window: Window, command: str, recognize: Callable[[], list[OcrToken]]
+        self, path: Path | bytes, window: Window, command: str, recognize: Callable[[], list[OcrToken]]
     ) -> list[OcrToken]:
+        if self.measure_only:
+            return recognize()
         previous, self._last = self._last, None
         # Include all image data and metadata. A different encoding is a miss.
-        digest = hashlib.sha256(path.read_bytes()).digest()
+        digest = hashlib.sha256(path if isinstance(path, bytes) else path.read_bytes()).digest()
         if previous is not None and previous[:3] == (window, command, digest):
             self.reused += 1
             self._last = previous

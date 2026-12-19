@@ -21,6 +21,7 @@ from quietphone.config import (
     OBSERVE_IDLE_SECONDS,
     OBSERVE_MAX_BYTES,
     OBSERVE_MAX_REQUESTS,
+    VISION_TIMEOUT_SECONDS,
     WAIT_POLL_SECONDS,
 )
 from quietphone.conflict import ConflictWatch
@@ -123,6 +124,13 @@ def _host_failure(command: str, exc: Exception, *, posted: bool = False) -> dict
             delivery="unknown",
             effect="unverified",
             data=data,
+        )
+    if isinstance(exc, errors.VisionTimeout):
+        return refusal(
+            command, errors.HOST_FAILURE,
+            "Local OCR exceeded its time limit. Nothing was sent.",
+            "Check the host and phone state before deciding on a new action.",
+            retry_safe=False, data=data,
         )
     return refusal(
         command,
@@ -279,13 +287,19 @@ def _note_parallel(platform: Platform, watch: ConflictWatch, sample: FocusSample
             watch.recent_input = platform.idle_seconds() < IDLE_SECONDS
 
 
-def _watched(platform: Platform, window: Window, watch: ConflictWatch | None, work: Callable[[], T]) -> T:
+def _watched(
+    platform: Platform, window: Window, watch: ConflictWatch | None, work: Callable[[], T],
+    *, interrupt: Callable[[], None] | None = None,
+) -> T:
     """Run a slow read. Parallel mode keeps sampling, so a short visit to the phone is not missed."""
     if watch is None:
         return work()
 
     def tick() -> None:
+        first = watch.blocked() is None
         _note_parallel(platform, watch, platform.sample_focus(), window)
+        if first and interrupt is not None and watch.blocked() is not None:
+            interrupt()
 
     result = platform.while_busy(work, tick)
     # Even a fast call may finish between ticks with a different owner or hit.
@@ -335,7 +349,15 @@ def _read_screen(
             return getattr(platform, "recognize_chat", platform.recognize)(window)
         return platform.recognize(window)
 
-    tokens = _watched(platform, window, watch, read)
+    try:
+        tokens = _watched(
+            platform, window, watch, read, interrupt=getattr(platform, "interrupt_reader", None)
+        )
+    except OSError:
+        # A shutdown wakes the native channel with EOF or a socket error.
+        if watch is not None and (conflict := _conflict_refusal(command, watch)) is not None:
+            return [], conflict
+        raise
     failure = _after_read(platform, command, watch, window, baseline, samples)
     if failure is not None:
         return [], failure
@@ -459,7 +481,16 @@ def _preface(
         resting = _resting_pointer(platform, command, window)
         if resting is not None:
             return None, None, resting
-    confirmation = _watched(platform, window, watch, lambda: platform.confirm_window(window))
+
+    def confirm() -> str:
+        # Preparation accepts no window or query. Only the subsequent checked read
+        # can capture a frame. A readiness probe never starts the reader.
+        prepare = getattr(platform, "prepare_reader", None)
+        if command != "status" and prepare is not None:
+            prepare()
+        return platform.confirm_window(window)
+
+    confirmation = _watched(platform, window, watch, confirm)
     blocked = _after_read(platform, command, watch, window, sample)
     if blocked is not None:
         return None, None, blocked
@@ -571,6 +602,26 @@ def _timing(
     return {key: round(value * 1000) for key, value in spans.items()}
 
 
+def _run_read(
+    platform: Platform, command: str, mode: str, body: Callable[[], dict[str, Any]],
+    watch: ConflictWatch | None,
+) -> dict[str, Any]:
+    """Overlap a helper-free reader's imports with host imports under the lock."""
+    if mode not in MODES:
+        return refusal(
+            command, errors.USAGE, "Mode must be strict or parallel.",
+            "Pass --mode strict or --mode parallel.", retry_safe=False,
+        )
+
+    def checked() -> dict[str, Any]:
+        preload = getattr(platform, "preload_reader", None)
+        if platform.supported and preload is not None:
+            preload()
+        return _accept_mode(platform, command, mode) or body()
+
+    return _run_action(platform, command, checked, watch)
+
+
 def find_text(
     platform: Platform,
     query: str,
@@ -589,7 +640,7 @@ def find_text(
             retry_safe=False,
         )
     queries = (query, *additional)
-    rejected = _invalid_query("find", queries, exact) or _accept_mode(platform, "find", mode)
+    rejected = _invalid_query("find", queries, exact)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
@@ -608,7 +659,8 @@ def find_text(
                 retry_safe=False,
             )
         preflight = perf_counter()
-        tokens, blocked = _read_screen(platform, window, "find", watch, baseline)
+        timer = FramePoll(measure_only=True)
+        tokens, blocked = _read_screen(platform, window, "find", watch, baseline, poll=timer)
         if blocked is not None:
             return blocked
         if not tokens:
@@ -661,24 +713,30 @@ def find_text(
                 "ambiguous": any(len(group) > 1 for group in groups),
                 "counts": [len(group) for group in groups],
                 "matches": [_target_match(token, window) for token in found],
-                "timing_ms": _timing(start, preflight, perf_counter()),
+                "timing_ms": {
+                    **_timing(start, preflight, perf_counter()),
+                    **timer.timing().get("timing_ms", {}),
+                },
             },
         )
 
-    return _run_action(platform, "find", body, watch)
+    return _run_read(platform, "find", mode, body, watch)
 
 
 def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE, exact: bool = False) -> dict[str, Any]:
-    rejected = _invalid_query("verify", (query,), exact) or _accept_mode(platform, "verify", mode)
+    rejected = _invalid_query("verify", (query,), exact)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
 
     def body() -> dict[str, Any]:
+        start = perf_counter()
         window, baseline, failed = _preface(platform, "verify", needs_input=False, mode=mode, watch=watch)
         if failed is not None or window is None or baseline is None:
             return failed or refusal("verify", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-        tokens, blocked = _read_screen(platform, window, "verify", watch, baseline)
+        preflight = perf_counter()
+        timer = FramePoll(measure_only=True)
+        tokens, blocked = _read_screen(platform, window, "verify", watch, baseline, poll=timer)
         if blocked is not None:
             return blocked
         if not tokens:
@@ -704,7 +762,13 @@ def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE, exa
                 message="The label is visible.",
                 effect="verified",
                 ocr_text_returned=True,
-                data={"matches": [_public_match(found[0])]},
+                data={
+                    "matches": [_public_match(found[0])],
+                    "timing_ms": {
+                        **_timing(start, preflight, perf_counter()),
+                        **timer.timing().get("timing_ms", {}),
+                    },
+                },
             )
         if len(found) > 1:
             return refusal(
@@ -726,7 +790,7 @@ def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE, exa
             effect="contradicted",
         )
 
-    return _run_action(platform, "verify", body, watch)
+    return _run_read(platform, "verify", mode, body, watch)
 
 
 def wait_for_text(
@@ -744,7 +808,7 @@ def wait_for_text(
             f"Use --text with one label or --any/--all with 2 to {MAX_WAIT_LABELS} labels.",
             retry_safe=False,
         )
-    rejected = _invalid_query("wait", labels, grouped or exact) or _accept_mode(platform, "wait", mode)
+    rejected = _invalid_query("wait", labels, grouped or exact)
     if rejected is not None:
         return rejected
     if not 0 < timeout <= MAX_WAIT_SECONDS:  # Also refuses NaN.
@@ -761,7 +825,7 @@ def wait_for_text(
         start = platform.monotonic()
         deadline = start + timeout
         anchor = None
-        poll = FramePoll()
+        poll = FramePoll(deadline=deadline)
         readings = 0
         preflight = 0.0
 
@@ -844,7 +908,7 @@ def wait_for_text(
             data=metrics(),
         )
 
-    return _run_action(platform, "wait", body, watch)
+    return _run_read(platform, "wait", mode, body, watch)
 
 
 def _expectation_present(
@@ -1163,6 +1227,7 @@ def _verify_after_tap(
 
     try:
         deadline = platform.monotonic() + timeout
+        poll.deadline = deadline
         while platform.monotonic() < deadline:
             blocked = _commit_gate(platform, window, baseline, "tap", mode, watch, guarded)
             if blocked is not None:
@@ -1612,6 +1677,11 @@ def capabilities() -> dict[str, Any]:
                 "clipboard",
             ],
             "foreground_fallback": False,
+            "ocr": {
+                "local": True,
+                "isolated": True,
+                "frame_timeout_seconds": VISION_TIMEOUT_SECONDS,
+            },
             "observe": {
                 "read_only": True,
                 "protocol": "jsonl",

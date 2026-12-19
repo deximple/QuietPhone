@@ -55,4 +55,4 @@ uv sync --locked
 PYTHONPATH=. uv run --locked python scripts/benchmark_observe.py --samples 30
 ```
 
-See the [0.7 experiments](performance-next.md) for live measurements, remaining errors and stop conditions.
+See the [0.7 experiments](https://github.com/deximple/QuietPhone/blob/v0.6.0/docs/performance-next.md) for live measurements, remaining errors and stop conditions.

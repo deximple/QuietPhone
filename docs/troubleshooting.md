@@ -8,6 +8,12 @@ Use `find "Settings" "Bluetooth" "About" --exact` to check multiple known labels
 
 Never repeat a tap with `retry_safe: false` or `delivery: unknown`. If a read-only check is appropriate, use `verify --exact` or `wait --exact`. A timeout does not prove the tap failed. Check `data.timing_ms` to distinguish preflight, target detection, submission, and result-check time.
 
+### Slow first read
+
+Run `quietphone doctor --ocr --json` from the same installation. The opt-in check shows `data.ocr.ready` and `timing_ms.first`, `repeat` and `fixed` under `data.ocr`. It times the first worker call and two more calls on generated Korean and English text. The last uses the fixed languages used for guided actions. This diagnostic needs no connected mirror. The standard host readiness fields can still be false. A first-use model build can take much longer than the following reads, so the diagnostic allows 90 seconds in total for recognition.
+
+For successful live `find` and `verify` calls, compare `data.timing_ms.preflight`, `capture` and `recognition`. The last two are inside `target`. An ordinary frame and all its crops share at most eight seconds of worker time. A smaller remaining wait or effect budget takes precedence. The screen capture utility and window checks have separate limits. If an earlier input was submitted, inspect its receipt before considering any further action.
+
 | JSON `code` | What to do |
 | --- | --- |
 | `MIRROR_NOT_RUNNING` | Open iPhone Mirroring yourself. |
@@ -16,7 +22,7 @@ Never repeat a tap with `retry_safe: false` or `delivery: unknown`. If a read-on
 | `PERMISSION_REQUIRED` | Grant Screen Recording and Accessibility to the app that runs QuietPhone. See `permissions.md`. |
 | `HUMAN_ACTIVE` | Move the pointer off the mirror. In strict mode, also pause keyboard and pointer use. |
 | `FOCUS_CHANGED` / `POINTER_CHANGED` | The mirror took focus, or strict mode detected a change. Check `delivery` and inspect the phone before any new action. |
-| `HOST_FAILURE` | A macOS call or agent-desktop failed or timed out. Nothing was sent. `data.error` names the failure type. Run `doctor`. |
+| `HOST_FAILURE` | Read `delivery` first. For `data.error: VisionTimeout`, run the offline check above. For other host failures run `doctor`. Do not replay a submitted or uncertain event. |
 | `ACTIVITY_UNKNOWN` | Check that the mirror is on the current Space, another app has focus, and the pointer is over a known window. Run `doctor` to check `pointer_hit_test`. |
 | `TARGET_CHANGED` | The target changed between checks. Inspect the current window with `status` and the approval with `session status`. |
 | `TARGET_UNVERIFIED` | The icon geometry or required target kind could not be confirmed. Do not fall back to the label, an offset, or a desktop click. |

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "quietphone"
-version = "0.6.0"
+version = "0.7.0"
 description = "Background iPhone Mirroring control for local AI agents. The Mac stays in the foreground."
 readme = "README.md"
 license = "MIT"
@@ -30,6 +30,7 @@ classifiers = [
 dependencies = [
     "pyobjc-framework-ApplicationServices>=11; sys_platform == 'darwin'",
     "pyobjc-framework-Cocoa>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-CoreText>=11; sys_platform == 'darwin'",
     "pyobjc-framework-Quartz>=11; sys_platform == 'darwin'",
     "pyobjc-framework-Vision>=11; sys_platform == 'darwin'",
 ]

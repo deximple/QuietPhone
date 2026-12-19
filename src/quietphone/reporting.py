@@ -51,6 +51,16 @@ def _details(result: dict[str, Any], output: TextIO) -> None:
         output.write(
             f"Observation ready {data['observation_ready']} · input ready {data['input_ready']}\n"
         )
+    if result["command"] == "doctor" and "ocr" in data:
+        diagnostic = data["ocr"]
+        if diagnostic["ready"]:
+            timing = diagnostic["timing_ms"]
+            output.write(
+                f"Synthetic OCR passed · first {timing['first']} ms · repeat {timing['repeat']} ms"
+                f" · fixed languages {timing['fixed']} ms\n"
+            )
+        elif diagnostic["timeout"]:
+            output.write("Synthetic OCR timed out.\n")
     if "window_id" in data:
         output.write(
             f"Window {data['window_id']} · {data['window_identity']} · {data['device_identity']}\n"

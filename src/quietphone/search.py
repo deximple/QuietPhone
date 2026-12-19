@@ -246,8 +246,8 @@ class _Run:
         self.guard(before, anchor)
         self.post(action, point, before)
         previous: SearchView | None = None
-        poll = FramePoll()
         deadline = self.platform.monotonic() + 6
+        poll = FramePoll(deadline=deadline)
         while self.platform.monotonic() < deadline:
             if chain and previous is not None:
                 self.check_host()

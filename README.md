@@ -50,7 +50,9 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 
 ## What it does
 
-**v0.6.0** · For a series of reads, keep `quietphone observe --json` open. Ask the next question after each response. Each request checks the same mirror again and takes a fresh capture. [Client example](docs/observe.md) · [Measurements](docs/performance-0.6.md)
+**v0.7.0** · Run `uv run --locked quietphone doctor --ocr` to time Korean and English recognition without a phone capture. A local OCR process prepares while the window helper checks the mirror. In parallel mode, detecting a mirror conflict interrupts a pending OCR reply. [Results and limitations](docs/performance-0.7.md)
+
+For a series of reads, keep `quietphone observe --json` open. Ask the next question after each response. Each request checks the same mirror again and takes a fresh capture. [Client example](docs/observe.md) · [Four-read comparison](docs/performance-0.6.md)
 
 **v0.5.0** · Check several labels in one read-only wait. Use `wait --any "Bluetooth" "About"` for alternative destinations or `wait --all "Settings" "Bluetooth"` when both must appear together. Each poll checks one fresh screen. [Measurements and limits](docs/performance-0.5.md) · [Next experiments](docs/performance-next.md)
 
@@ -139,7 +141,8 @@ Run `quietphone skill` for the installed guide. `status --check` tests readiness
 
 | Command | What it does | Sends input |
 |---|---|---|
-| `doctor` | Checks the Mac: permissions, helper programs, the pointer hit test | No |
+| `doctor` | Checks permissions, helper programs and pointer hit testing | No |
+| `doctor --ocr` | Times first and repeated Korean and English recognition on a generated image | No |
 | `status` · `inspect` | Finds the mirror window. Never prints screen text | No |
 | `session confirm` · `status` · `clear` | Approves, checks, or drops the target window | No |
 | `find TEXT` | Lists labels that contain the text | No |
@@ -185,7 +188,7 @@ Check `code` and `delivery` together. A conflict can occur after a press starts.
 | `MIRROR_NOT_CONNECTED` · `MIRROR_NOT_RUNNING` | The mirror is paused, interrupted, or closed | Reconnect it yourself |
 | `DEVICE_IDENTITY_UNVERIFIED` | The session approval is missing or agent-desktop could not confirm this window | Check the connection and `session status`. Approve only the intended window |
 | `DELIVERY_UNKNOWN` | A press may have landed | Check with `verify`. Do not tap again |
-| `HOST_FAILURE` | A macOS call or agent-desktop failed | Run `doctor` |
+| `HOST_FAILURE` | A system call, window check or OCR failed | For `data.error: VisionTimeout`, run `doctor --ocr`. Never replay an input |
 
 Exit codes: `0` done, `2` usage, `3` refused, `4` not found or no mirror, `5` ambiguous, `6` delivery or effect unknown.
 

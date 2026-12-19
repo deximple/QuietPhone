@@ -6,7 +6,9 @@ CLI
        -> discovery, matching, targets, expectations, focus comparison
        -> platform
             MacPlatform delegates to injected services
-            live_mac.py talks to Quartz, Vision, agent-desktop, SkyLight
+            live_mac.py handles window capture, agent-desktop and SkyLight
+            vision_process.py owns a local child via an anonymous socket pair
+                 -> vision_worker.py -> native_vision.py reads PNG bytes
             home_icons.py measures labeled squares in private pixels
 ```
 
@@ -15,6 +17,16 @@ The session never imports SkyLight. Tests pass a fake platform. Importing `quiet
 ## Fresh host checks
 
 Each readiness pass queries Accessibility, screen recording and event posting once each. Input keeps both passes around window discovery. The adapter filters the fresh all-Spaces window list by owner PID in Foundation when available, then checks the PID again in Python. All eligible windows still participate in ambiguity checks. Current-Space membership uses the on-screen window IDs. Failed queries return an unknown state. No permission, window decision, focus sample or approval is cached.
+
+## OCR lifetime
+
+One device command or one observation stream owns a single Vision child. The command first acquires the device lock. For label reads without the optional window helper, the child can import Vision while the parent first imports the host frameworks. This step receives no image. With the helper available, after the initial activity checks the child starts alongside the helper. It can exercise recognition on a generated word if no frame is waiting. Neither operation confirms a window. A failed check prevents capture.
+
+The parent reads a single private PNG into memory and removes its temporary directory before OCR. It sends the PNG, dimensions, reading mode, optional crop and a sequence number over an anonymous local socket pair. The child receives no query, title, window ID, session record or input instruction. It returns word boxes and confidence scores. The parent validates the reply and owns icon measurement, safety classification, match selection and input decisions. A detail request reuses the same PNG bytes and deadline. There is no worker cache of results.
+
+A worker exchange has an eight-second budget, shortened by an earlier wait or effect deadline. All sends, partial replies and crops share that deadline. The budget starts after capture and covers any unfinished initialization. It excludes the initial host checks, capture utility, cleanup and result formatting. The command can take longer. A parallel veto shuts down the private channel to interrupt blocked I/O. A helper or screen capture already in progress can still take time to return. The host discards unverified results, reaps the child and preserves any existing delivery receipt. There is no automatic restart or replay within a failed request.
+
+Plain `doctor`, `status` and approval management never start the child. `doctor --ocr` explicitly exercises a separate worker on a generated bilingual image. It allows 90 seconds across its three reads for first-use model initialization. It cannot approve a window or prove that an app is ready.
 
 ## Order for a tap
 
@@ -25,7 +37,7 @@ Each readiness pass queries Accessibility, screen recording and event posting on
 5. Refuse when focus is unknown, the mirror is frontmost or has keyboard focus, or the topmost window under the pointer is the mirror or cannot be identified. Both modes require the mirror to be on the current Space.
 6. For input, require an agent-desktop snapshot whose app and window id match and whose interactive ref count is 0. `unavailable` refuses the tap.
 7. For input, require `quietphone session confirm` for this pid, window id, and geometry, plus the process launch epoch, mirror generation, and an unexpired wall-clock time. The record does not store a title or a model. `session status` reports why it is invalid. `session clear` deletes it.
-8. OCR one private window capture with Vision. For plausible four-column layouts, extract icon geometry from the same file. Delete it before returning.
+8. Read one private window capture into memory and delete the file. Use Vision for text and the same bytes for icon geometry on plausible four-column layouts.
 9. Refuse disconnected, sensitive, and instruction-like text without echoing it.
 10. Require exactly one whole label at confidence 0.5 or higher inside the safe region. A second copy at any confidence is ambiguous. Resolve the target kind and point. A required kind mismatch or a detected grid cell without a reliable icon refuses the action.
 11. Reject any expected label already present at any confidence. Recheck the window, focus, pointer, and session.
@@ -64,7 +76,7 @@ When a candidate appears, the caller clears the prior reading before another obs
 
 A grouped wait matches 2–20 distinct normalized whole labels in one pass. Ambiguity in any requested label stops the observation, even if a different label matches. `--any` accepts one or more confident matches. `--all` requires every label in the same reading. Successful groups expose only matching caller-supplied spellings. The app-open verifier also refuses a duplicate destination even if a different goal is unique.
 
-`wait` and `verify` omit icon geometry after full text recognition and any necessary room detail pass. Native waits report cumulative preflight, private capture and recognition time in milliseconds. The recognition interval includes digest checks and copying reused tokens. Tap verification and verified guided steps expose the two post-action capture and recognition totals. These intervals omit work such as focus checks outside preflight and time between polls. They do not sum to elapsed time.
+`wait` and `verify` omit icon geometry after full text recognition and any necessary room detail pass. Successful native finds and verifications report capture and recognition within the target interval. Native waits report cumulative preflight, private capture and recognition time in milliseconds. The recognition interval includes digest checks and copying reused tokens. Tap verification and verified guided steps expose the two post-action capture and recognition totals. These intervals omit work such as focus checks outside preflight and time between polls. They do not sum to elapsed time.
 
 ## Read-only stream
 

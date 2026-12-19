@@ -76,8 +76,11 @@ def parser() -> QuietParser:
         item.add_argument("--json", action="store_true")
         return item
 
-    add("doctor", "Inspect the host without changing it").add_argument(
-        "--strict", action="store_true"
+    diagnostic = add("doctor", "Inspect the host without changing it")
+    diagnostic.add_argument("--strict", action="store_true")
+    diagnostic.add_argument(
+        "--ocr", action="store_true",
+        help="Time isolated Korean and English OCR on a generated image without reading the phone",
     )
     status = add("status", "Show whether one mirror window is selected")
     status_options = status.add_mutually_exclusive_group()
@@ -327,7 +330,12 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
     if platform is None:
         platform = default_platform()
     if command == "doctor":
-        return doctor(platform.doctor_readers(), strict=args.strict)
+        report = doctor(platform.doctor_readers(), strict=args.strict)
+        if args.ocr:
+            from quietphone.backends.vision_diagnostic import check
+
+            return check(report, supported=platform.supported)
+        return report
     if command == "status":
         if args.check:
             return check_status(platform, mode=args.mode or DEFAULT_MODE)

@@ -18,6 +18,22 @@ pytestmark = [
 ]
 
 
+@pytest.fixture(scope="module")
+def read_generated():
+    from quietphone.backends.live_mac import _read_capture
+    from quietphone.backends.vision_process import VisionProcess
+
+    worker = VisionProcess()
+
+    def read(path, window, command, poll=None):
+        return _read_capture(path.read_bytes(), window, command, poll, reader=worker)
+
+    try:
+        yield read
+    finally:
+        worker.close()
+
+
 def card(path, labels, scale, dark, state=None):
     import CoreText as ct
     import Quartz as q
@@ -105,14 +121,13 @@ cases = {
 @pytest.mark.parametrize("scale", [2, 3])
 @pytest.mark.parametrize("dark", [False, True])
 @pytest.mark.parametrize("screen", list(cases))
-def test_generated_screen_uses_production_ocr(tmp_path, scale, dark, screen):
-    from quietphone.backends.live_mac import _read_capture
+def test_generated_screen_uses_production_ocr(tmp_path, scale, dark, screen, read_generated):
 
     window = Window(312, 219, "", 0, 0, 400, 866)
     path = tmp_path / "generated.png"
     card(path, cases[screen], scale, dark)
     chat = screen in ("contact-found", "profile")
-    tokens = _read_capture(path, window, "chat" if chat else "search")
+    tokens = read_generated(path, window, "chat" if chat else "search")
     view = (
         classify_chat(tokens, window, "테스트")
         if chat
@@ -130,9 +145,8 @@ def test_generated_screen_uses_production_ocr(tmp_path, scale, dark, screen):
 @pytest.mark.parametrize("state", ["one-to-one", "focused", "draft-ready", "outgoing"])
 @pytest.mark.parametrize("body", ["회의 준비?", "hello there"])
 def test_generated_private_room_never_confuses_the_plus_or_caret_with_a_draft(
-    tmp_path, scale, dark, state, body
+    tmp_path, scale, dark, state, body, read_generated
 ):
-    from quietphone.backends.live_mac import _read_capture
 
     path = tmp_path / "room.png"
     window = Window(312, 219, "", 0, 0, 400, 866)
@@ -142,7 +156,7 @@ def test_generated_private_room_never_confuses_the_plus_or_caret_with_a_draft(
     if state == "draft-ready":
         labels.append((body, 132, 822, 16))
     card(path, labels, scale, dark, state)
-    tokens = _read_capture(path, window, "chat")
+    tokens = read_generated(path, window, "chat")
     view = classify_chat(tokens, window, "테스트", body)
     if state == "focused":
         assert view.screen == "one-to-one" and view.field is not None
@@ -157,9 +171,8 @@ def test_generated_private_room_never_confuses_the_plus_or_caret_with_a_draft(
 
 @pytest.mark.parametrize("warning", ["비밀번호", "Passcode", "결제", "인증번호"])
 @pytest.mark.parametrize("dark", [False, True])
-def test_repeated_general_frame_never_hides_a_new_barrier(tmp_path, warning, dark):
+def test_repeated_general_frame_never_hides_a_new_barrier(tmp_path, warning, dark, read_generated):
     from quietphone.backends.frame_poll import FramePoll
-    from quietphone.backends.live_mac import _read_capture
     from quietphone.matching import screen_blocks_input
 
     window = Window(312, 219, "", 0, 0, 400, 866)
@@ -168,9 +181,9 @@ def test_repeated_general_frame_never_hides_a_new_barrier(tmp_path, warning, dar
     labels = [("General", 86, 135, 20), ("검색", 84, 205, 17), ("Continue", 110, 402, 17)]
     card(first, labels, 2, dark)
     second.write_bytes(first.read_bytes())
-    tokens = _read_capture(first, window, "tap", poll)
+    tokens = read_generated(first, window, "tap", poll)
     assert tokens and not screen_blocks_input(tokens)
-    assert _read_capture(second, window, "tap", poll) == tokens and poll.reused == 1
+    assert read_generated(second, window, "tap", poll) == tokens and poll.reused == 1
     card(second, [*labels, (warning, 185, 310, 20)], 2, dark)
-    assert screen_blocks_input(_read_capture(second, window, "tap", poll)) == "sensitive"
+    assert screen_blocks_input(read_generated(second, window, "tap", poll)) == "sensitive"
     assert poll.reused == 1

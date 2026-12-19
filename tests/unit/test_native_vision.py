@@ -161,13 +161,12 @@ def test_restores_independent_korean_list_label_for_readers_only(tmp_path):
 
 def test_empty_caption_crop_does_not_open_a_vision_request(tmp_path, monkeypatch):
     import Vision
-    from Foundation import NSURL
 
-    from quietphone.backends import live_mac
+    from quietphone.backends import native_vision
 
     path = tmp_path / "blank-band.png"
     synthetic_page(path, grid=False)
-    url = NSURL.fileURLWithPath_(str(path))
+    image = native_vision.image_data(path.read_bytes())
 
     class Unexpected:
         @staticmethod
@@ -175,4 +174,4 @@ def test_empty_caption_crop_does_not_open_a_vision_request(tmp_path, monkeypatch
             pytest.fail("Uniform background should not open another text request")
 
     monkeypatch.setattr(Vision, "VNRecognizeTextRequest", Unexpected)
-    assert live_mac._detail_vision(url, 400, 866, (230, 400, 72, 32), box_zoom=1) == []
+    assert native_vision._detail_vision(image, 400, 866, (230, 400, 72, 32), box_zoom=1) == []
