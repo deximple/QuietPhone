@@ -250,3 +250,48 @@ def test_space_change_after_the_last_delivery_probe_is_unknown(phone, mode):
     result = tap_text(phone, "설정", mode=mode)
     assert result["delivery"] == "unknown" and not result["retry_safe"]
     assert len(phone.submitted) == 1
+
+
+@pytest.mark.parametrize("change", ["focus", "pointer"])
+@pytest.mark.parametrize("cause", ["space", "visibility", "hit", "none"])
+def test_strict_final_change_only_preserves_submission_for_a_known_target(phone, change, cause):
+    phone.idle = 20
+    submit = phone.submit_tap
+
+    def change_after_submit(*args):
+        submit(*args)
+        if change == "focus":
+            phone.sample_default = FocusSample(15, 15, 3, 3)
+        else:
+            phone.sample_default = FocusSample(9, 9, 56, 23)
+        if cause == "space":
+            phone.on_screen = False
+        elif cause == "visibility":
+            phone.on_screen = None
+        elif cause == "hit":
+            phone.pointer_window = None
+
+    phone.submit_tap = change_after_submit
+    result = tap_text(phone, "설정", mode="strict")
+    assert not result["ok"] and not result["retry_safe"]
+    assert result["effect"] == "unverified" and len(phone.submitted) == 1
+    if cause == "none":
+        assert result["code"] == ("FOCUS_CHANGED" if change == "focus" else "POINTER_CHANGED")
+        assert result["delivery"] == "submitted"
+    else:
+        assert (result["code"], result["delivery"]) == ("DELIVERY_UNKNOWN", "unknown")
+
+
+@pytest.mark.parametrize("owner", [0, 42])
+def test_strict_unknown_or_mirror_focus_after_submission_is_uncertain(phone, owner):
+    phone.idle = 20
+    submit = phone.submit_tap
+
+    def focus_after_submit(*args):
+        submit(*args)
+        phone.sample_default = FocusSample(9, owner, 3, 3)
+
+    phone.submit_tap = focus_after_submit
+    result = tap_text(phone, "설정", mode="strict")
+    assert (result["code"], result["delivery"]) == ("DELIVERY_UNKNOWN", "unknown")
+    assert len(phone.submitted) == 1 and not result["retry_safe"]

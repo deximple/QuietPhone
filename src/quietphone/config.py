@@ -35,7 +35,12 @@ WAIT_POLL_SECONDS = 0.2
 MAX_WAIT_SECONDS = 30
 SKILL_MARKER = f"quietphone-skill-marker: v{__version__}"
 SKILL_MARKERS = frozenset(
-    {SKILL_MARKER, "quietphone-skill-marker: v0.2.0", "quietphone-skill-marker: v0.1.0"}
+    {
+        SKILL_MARKER,
+        "quietphone-skill-marker: v0.2.1",
+        "quietphone-skill-marker: v0.2.0",
+        "quietphone-skill-marker: v0.1.0",
+    }
 )
 
 EVENT_RECORD_LENGTH = 0xF8
