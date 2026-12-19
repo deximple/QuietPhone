@@ -279,8 +279,12 @@ def _result_rows(
             and t.x > 0.65 * window.width
             and abs(t.y - titles[0].y) < 0.028 * window.width
         ]
-        if len(controls) == 1 and controls[0].confidence >= MIN_CONFIDENCE:
+        if controls:
+            if len(controls) != 1 or not controls[0].confidence >= MIN_CONFIDENCE:
+                return SearchView("unverified", cues)
             more = safe_local_point(controls[0], window)
+            if more is None:
+                return SearchView("unverified", cues)
     lines = tuple(t for t in rows if _name(t) not in _RESERVED)
     matches = tuple(t for t in lines if normalized_label(query) in _name(t))
     return SearchView("results", cues, point, lines=lines, matches=matches, more=more)

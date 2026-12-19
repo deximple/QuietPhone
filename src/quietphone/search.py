@@ -268,7 +268,7 @@ class _Run:
         self.collected.extend(view.matches)
         if view.screen == "no-results":
             return
-        for _ in range(pages):
+        for page in range(pages):
             _require(view.screen == "results" and bool(view.matches))
             _require(view.more is None, "expand_required")
             before = view
@@ -280,7 +280,7 @@ class _Run:
                     and movement(before, after) is not None
                 )
 
-            view = self.step("scroll", before, advanced)
+            view = self.step("scroll", before, advanced, chain=page + 1 < pages)
             shift = movement(before, view)
             assert shift is not None
             self.pages += 1
@@ -446,6 +446,7 @@ class _Run:
                 view,
                 lambda v: v.screen == "results" and v.more is None and bool(v.matches),
                 point=view.more,
+                chain=bool(pages),
             )
         self.walk(view, pages)
 

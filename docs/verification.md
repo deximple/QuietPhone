@@ -20,7 +20,7 @@ A separate app opened to an authentication keypad. QuietPhone stopped. The Korea
 
 On one arm64 Mac, four paired runs of three window checks gave medians of 3,446 ms with a new helper session per check and 1,721.5 ms sharing one trace-free session per command. The three fresh snapshots and the other preflight checks were retained. This measurement excludes phone capture, OCR, app animation and posting. Run `uv run python scripts/benchmark_preflight.py --pairs 4 --steps 3` with an approved window to repeat it. The benchmark makes no phone inputs or captures.
 
-A three-action simulated app lookup takes eight OCR readings in the stable case, down from ten. Each chained handoff rechecks the helper and guard before the second observation. A changed field or mirror conflict stops the sequence. These are reading counts, not device timing estimates.
+A three-action simulated app lookup takes eight OCR readings in the stable case, down from ten. In a simulated search with one query and 50 scrolls, the same 53 matching lines were collected in 104 readings, down from 153. All 51 actions received a fresh window check. Each chained handoff rechecks the helper and guard before the second observation. A changed field or mirror conflict stops the sequence. These are reading counts, not device timing estimates.
 
 ## Generated screens
 
@@ -61,7 +61,7 @@ Run `uv run pytest` for the current suite. The default coverage threshold is 80%
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
 
-The v0.3.0 guided-action build passed 650 automated tests with 89.58% local coverage. The suite includes scoped search, wheel routing, exact recipients, room selection and interrupted sequences. Four read-only Mac checks and 48 generated-screen Vision checks passed separately. The opt-in hardware protocol was excluded.
+The v0.3.0 guided-action build passed 655 automated tests with 89.66% local coverage. The suite includes scoped search, wheel routing, exact recipients, room selection and interrupted sequences. Four read-only Mac checks and 48 generated-screen Vision checks passed separately. The opt-in hardware protocol was excluded.
 
 On 2026-12-19, the v0.2.2 suite passed all 298 automated cases with 90.92% coverage, including checks for a mirror on another Space before, during, and after a tap. Three read-only Mac tests and one hardware test were excluded from that run.
 

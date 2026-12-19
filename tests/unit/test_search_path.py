@@ -220,6 +220,59 @@ def test_no_movement_never_means_complete_or_retries(phone):
     assert not report["retry_safe"]
 
 
+def _scrolling_results(index):
+    return results(*[(f"회의 {index + n}", 225 + 200 * n) for n in range(3)])
+
+
+def test_fifty_pages_keep_two_reads_per_step_and_one_fresh_host_check(phone):
+    phone.events.on_keys = lambda w: setattr(w, "screen", _scrolling_results(0))
+    phone.events.on_wheel = lambda w: setattr(
+        w, "screen", _scrolling_results(len(w.events.wheels) // 2)
+    )
+    report, code = phone.run("search", "--text", "회의", "--pages", "50", "--snippets")
+    assert code == 0 and report["data"]["pages_scrolled"] == 50
+    assert len(phone.events.keys) == 2 and len(phone.events.wheels) == 100
+    assert [r["text"] for r in report["data"]["matches"]] == [f"회의 {n}" for n in range(53)]
+    assert phone.reads.count("confirm") == 51
+    assert report["data"]["readings"] == 104
+
+
+def test_a_conflict_during_page_confirmation_blocks_the_next_scroll(phone):
+    phone.events.on_keys = lambda w: setattr(w, "screen", _scrolling_results(0))
+    phone.events.on_wheel = lambda w: setattr(w, "screen", _scrolling_results(1))
+    phone.hooks[("confirm", 3)] = lambda w: setattr(w, "hit", MIRROR_WID)
+    report, code = phone.run("search", "--text", "회의", "--pages", "2")
+    assert code and report["focus"]["conflict_detected"] and not report["retry_safe"]
+    assert len(phone.events.wheels) == 2 and len(phone.events.keys) == 2
+
+
+def test_expansion_hands_a_verified_list_to_the_next_scroll(phone):
+    phone.events.on_keys = lambda w: setattr(
+        w, "screen", [*_scrolling_results(0), tok("모두 보기", 331, 110)]
+    )
+    phone.on_tap = lambda w: setattr(w, "screen", _scrolling_results(0))
+    phone.events.on_wheel = lambda w: setattr(w, "screen", _scrolling_results(1))
+    report, code = phone.run("search", "--text", "회의", "--pages", "1")
+    assert code == 0 and report["data"]["matching_lines"] == 4
+    assert phone.kinds == [1, 2] and phone.records[0][-1] == (331, 110)
+    assert [s["action"] for s in report["data"]["steps"]] == ["query", "expand", "scroll"]
+    assert report["data"]["readings"] == 8 and phone.reads.count("confirm") == 3
+
+
+@pytest.mark.parametrize(
+    "controls",
+    [
+        [tok("모두 보기", 331, 110, 0.2)],
+        [tok("모두 보기", 331, 110), tok("전체 보기", 346, 112)],
+    ],
+)
+def test_uncertain_expansion_never_starts_a_scroll(phone, controls):
+    phone.screen = [*_scrolling_results(0), *controls]
+    report, code = phone.run("search", "--results", "회의", "--pages", "1")
+    assert code and report["delivery"] == "refused"
+    assert not phone.records and not phone.events.wheels
+
+
 def test_scroll_covered_is_refused_before_post(phone):
     phone.screen = results(("회의 일정", 300))
     phone.platform._services.hit_at = lambda *_: 1234
