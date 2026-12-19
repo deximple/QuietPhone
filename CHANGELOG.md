@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-19
+
+- On a supported four-column Home Screen, `tap --text` can resolve the labeled icon from the same frame as its caption. The default `auto` still uses text centers on ordinary buttons. Use `--target home-icon` or `--target label` to reject a different kind. No coordinate input was added.
+- `--expect` verifies all requested new exact labels on two consecutive readings after one tap. `--expect-any` accepts a stable alternative when an app restores a previous screen. The lock, session, and activity policy continue through verification. A timeout never replays a tap.
+- `find --exact` can search several labels in one reading. `verify --exact` and `wait --exact` distinguish counts such as `taps 1` and `taps 10`. Timing information is local to the result.
+- `status --check` tests the input preflight without taking a phone screenshot. Window checks report a limited reason code. `session confirm --window-id ID` pins approval to the accepted window. `quietphone skill` prints the installed guide.
+- A [single real-device trial](docs/verification.md#home-screen-trial) reached a different Settings page than expected. The initial check timed out. A separate exact reading found a label on the restored page. The alternative matcher was added afterwards and exercised on synthetic screens.
+
 ## [0.2.2] - 2026-12-19
 
 - In strict mode, a simultaneous focus or pointer change could mask loss of the current Space during the last check after a tap. Uncertain visibility or ownership now takes precedence and reports `delivery: unknown`. The tap is never repeated.

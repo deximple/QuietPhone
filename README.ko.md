@@ -50,6 +50,14 @@
 
 ## 하는 일
 
+**v0.3.0부터 명령 한 번으로 홈 화면의 앱 아이콘을 누르고 어느 화면이 열렸는지 확인합니다.** 사용자가 승인한 창에서 `find --exact`로 아이콘을 먼저 확인하세요. 아래는 설정의 첫 화면과 이전에 보던 정보 화면을 모두 허용하는 예입니다.
+
+```bash
+uv run quietphone tap --text "설정" --target home-icon --expect-any "Bluetooth" "정보" --json
+```
+
+앱이 마지막으로 보던 화면을 다시 열 수도 있습니다. 한 번만 누르고, 같은 새 라벨이 연속 두 번 확인되면 `data.verification.matched`에 그 라벨을 돌려줍니다. [에이전트 사용 예](examples/agent-session.md)와 [실기기 기록](docs/verification.md#home-screen-trial)을 참고하세요.
+
 **v0.2.0부터 `parallel`이 기본입니다.** `find`, `tap`, `verify`, `wait`를 실행하는 동안 다른 맥 앱에서 글을 쓰거나 스크롤하고 앱을 전환해도 됩니다. 이전처럼 맥을 사용할 때마다 멈추려면 각 명령에 `--mode strict`를 붙이세요.
 
 | | |
@@ -110,14 +118,14 @@ iPhone Mirroring은 직접 열고 연결합니다. QuietPhone은 앱을 실행�
 ```bash
 uv run quietphone status --json                  # 미러링 창이 하나인지 확인
 uv run quietphone session confirm --json         # 그 창을 15분 동안 승인
-uv run quietphone find "Settings" --json         # 일치하는 라벨 확인
+uv run quietphone find "Settings" --exact --json  # 일치하는 라벨 확인
 uv run quietphone session status --json          # data.valid가 true인지 확인
-uv run quietphone tap --text "Settings" --json   # parallel 모드로 한 번 누르기
-uv run quietphone verify --text "English Passed" --json
-uv run quietphone verify --text "taps 1" --json
+uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
 ```
 
-어느 명령이든 `--json`을 붙이면 결과를 구조화된 형식으로 받습니다. 탭을 보내도 화면이 바뀌지 않을 수 있으니 `verify`나 `wait`로 기대한 변화가 있는지 확인하세요.
+`--expect`를 여러 번 쓰면 모든 라벨이 함께 보여야 합니다. 기대한 라벨이 탭 전에 이미 있으면 누르지 않습니다. 탭이 전송됐는데 `effect: unverified`이면 다시 누르지 말고 `verify --exact`나 `wait --exact`로 확인하세요. 탭의 `--timeout`은 전송 후 결과를 확인하는 시간이며 기본값은 5초입니다.
+
+`quietphone skill`로 현재 버전의 안내를 읽을 수 있습니다. `status --check`는 화면 캡처 없이 탭 준비 상태를 점검합니다. `find "설정" "정보" --exact`는 한 화면에서 두 라벨을 함께 찾습니다.
 
 ## 명령
 
@@ -129,7 +137,7 @@ uv run quietphone verify --text "taps 1" --json
 | `find 글` | 그 글이 들어 있는 라벨을 나열합니다 | 아니요 |
 | `verify --text 글` | 라벨 하나가 화면에 있는지 알려 줍니다 | 아니요 |
 | `wait --text 글` | 라벨이 나타날 때까지 최대 30초 기다립니다 | 아니요 |
-| `tap --text 글` | 정확히 그 글인 라벨 하나를 누릅니다 | **예, 한 번** |
+| `tap --text 글` | 정확히 일치하는 라벨이나 그 위에서 확인된 홈 화면 아이콘을 한 번 누릅니다 | **예, 한 번** |
 | `focus-test` | 포커스와 포인터를 표본으로 봅니다 | 아니요 |
 | `skill install` | 에이전트 스킬을 복사합니다. `--apply --dest`가 없으면 미리 보기입니다 | 아니요 |
 
@@ -208,9 +216,9 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## 한계
 
-- 동작은 하나입니다: 글자 라벨 탭. 타이핑, 스크롤, 아이콘만 있는 버튼은 안 됩니다.
-- 탭을 보냈는데 효과가 없을 수 있습니다. 항상 `verify`로 확인하세요.
-- `tap --text "설정"`은 글자 중앙을 누릅니다. 홈 화면에서 아이콘 아래의 글자가 터치 영역을 벗어나면 앱이 열리지 않을 수 있습니다.
+- 라벨이 있는 대상을 한 번 누를 수 있습니다. 타이핑, 스크롤, 글자가 없는 아이콘은 지원하지 않습니다.
+- 기본값 `auto`는 4열 아이콘 배열이 확인되면 아이콘 중앙을, 일반 버튼은 글자 중앙을 누릅니다. 홈 화면 앱을 열 때는 `--target home-icon`으로 대상을 한정하세요. 아이콘이 적거나 배지가 겹치거나 명암 차이가 작으면 인식이 어려울 수 있습니다.
+- 확인된 라벨은 화면에 보인 글자만 증명합니다. 글자와 배치만으로 앱의 신원을 보장할 수 없습니다.
 - 화면 글자는 영어와 한국어로 읽습니다. 다른 언어의 라벨은 시험하지 않았고 찾지 못할 수 있습니다.
 - 포커스는 계속 지켜보는 것이 아니라 표본으로 봅니다. 표본 간격보다 짧은 변화는 놓칠 수 있습니다.
 - 같은 창에서 다른 폰으로 다시 연결된 것은 알아채지 못합니다. 폰을 바꿨다면 `session clear`를 실행하세요.

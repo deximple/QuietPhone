@@ -2,9 +2,11 @@
 
 from collections.abc import Callable
 from contextlib import suppress
+from time import perf_counter
 from typing import Any, Protocol, TypeVar
 
 from quietphone import __version__, errors
+from quietphone.backends.agent_desktop import CHECK_RESULTS
 from quietphone.config import (
     DEFAULT_MODE,
     FOCUS_GUARD_INTERVAL_SECONDS,
@@ -17,6 +19,7 @@ from quietphone.config import (
 )
 from quietphone.conflict import ConflictWatch
 from quietphone.discovery import select_mirror, title_class
+from quietphone.expectations import Verification
 from quietphone.focus import (
     focus_known,
     focus_report,
@@ -26,9 +29,16 @@ from quietphone.focus import (
 )
 from quietphone.hit_test import interpret_window_number
 from quietphone.hostfacts import input_failed_without_mirror, required_input_met
-from quietphone.matching import candidates, safe_local_point, screen_blocks_input, whole_labels
+from quietphone.matching import (
+    distinct_labels,
+    safe_local_point,
+    screen_blocks_input,
+    visible_matches,
+    whole_labels,
+)
 from quietphone.models import FocusSample, OcrToken, Window
 from quietphone.results import make_result, refusal
+from quietphone.targets import TARGETS, TapTarget, resolve_target
 
 T = TypeVar("T")
 
@@ -78,7 +88,7 @@ class Platform(Protocol):
 
     def while_busy(self, work: Callable[[], T], tick: Callable[[], None]) -> T: ...
 
-    def host_facts(self) -> dict[str, Any]: ...
+    def doctor_readers(self) -> dict[str, Callable[[], Any]]: ...
 
 
 def _retryable(code: str) -> bool:
@@ -137,7 +147,7 @@ def _run_action(
 ) -> dict[str, Any]:
     """Give reads and taps the same mode and activity reporting, including refusals."""
     result = _locked(platform, command, body)
-    if result["ok"]:
+    if result["ok"] or result["delivery"] == "submitted":
         result["data"]["mode"] = "parallel" if watch is not None else "strict"
     if watch is not None and watch.samples:
         verified = result["ok"] and result["delivery"] == "submitted"
@@ -269,7 +279,8 @@ def _watched(platform: Platform, window: Window, watch: ConflictWatch | None, wo
 
 
 def _after_read(
-    platform: Platform, command: str, watch: ConflictWatch | None, window: Window, baseline: FocusSample
+    platform: Platform, command: str, watch: ConflictWatch | None, window: Window, baseline: FocusSample,
+    samples: list[FocusSample] | None = None,
 ) -> dict[str, Any] | None:
     if watch is not None:
         conflict = _conflict_refusal(command, watch)
@@ -280,7 +291,10 @@ def _after_read(
         return _changed_window(command)
     if watch is None:
         # Strict reads also yield when the person returns during a blocking call.
-        return _observe_guard(platform, baseline, window, command, [baseline], mode="strict")
+        return _observe_guard(
+            platform, baseline, window, command,
+            samples if samples is not None else [baseline], mode="strict",
+        )
     return None
 
 
@@ -295,10 +309,11 @@ def _changed_window(command: str) -> dict[str, Any]:
 
 
 def _read_screen(
-    platform: Platform, window: Window, command: str, watch: ConflictWatch | None, baseline: FocusSample
+    platform: Platform, window: Window, command: str, watch: ConflictWatch | None, baseline: FocusSample,
+    samples: list[FocusSample] | None = None,
 ) -> tuple[list[OcrToken], dict[str, Any] | None]:
     tokens = _watched(platform, window, watch, lambda: platform.recognize(window))
-    failure = _after_read(platform, command, watch, window, baseline)
+    failure = _after_read(platform, command, watch, window, baseline, samples)
     if failure is not None:
         return [], failure
     return tokens, _classify(command, tokens)
@@ -424,32 +439,33 @@ def _preface(
     blocked = _after_read(platform, command, watch, window, sample)
     if blocked is not None:
         return None, None, blocked
-    if needs_input and confirmation != "confirmed":
+    if confirmation != "confirmed" and (needs_input or confirmation != "unavailable"):
+        check = confirmation if confirmation in CHECK_RESULTS else "rejected"
+        recovery = {
+            "interactive_controls": "Check iPhone Mirroring for a connection prompt. Only the person can dismiss it.",
+            "unavailable": "Install agent-desktop and check quietphone doctor.",
+            "start_failed": "Check that agent-desktop can start a local session without tracing.",
+            "snapshot_failed": "Check the agent-desktop installation and Accessibility permission.",
+            "invalid_response": "Check the agent-desktop installation and version.",
+        }.get(check, "Check the mirror connection and window. Session approval cannot override this refusal.")
         return None, None, refusal(
             command,
             errors.DEVICE_IDENTITY_UNVERIFIED,
-            "The mirror window is not confirmed, so input is refused.",
-            "agent-desktop must identify this window. A missing tool is not confirmation.",
+            "agent-desktop could not confirm the mirror window.",
+            recovery,
             retry_safe=False,
             focus=focus_report([sample], window.pid),
+            data={"window_check": check},
         )
     if needs_input and not _session_matches(platform, window):
         return None, None, refusal(
             command,
             errors.DEVICE_IDENTITY_UNVERIFIED,
             "This session has no explicit target window.",
-            "Read status, then run quietphone session confirm. The window title is not a device model.",
+            "Only after the person accepts this window, run quietphone session confirm --window-id ID.",
             retry_safe=False,
             focus=focus_report([sample], window.pid),
-        )
-    if not needs_input and confirmation not in {"confirmed", "unavailable"}:
-        return None, None, refusal(
-            command,
-            errors.DEVICE_IDENTITY_UNVERIFIED,
-            "agent-desktop could not confirm the mirror window for reading.",
-            "Check the connection and quietphone status. Session approval cannot override a failed window check.",
-            retry_safe=False,
-            focus=focus_report([sample], window.pid),
+            data={"window_check": "confirmed"},
         )
     return window, sample, None
 
@@ -492,18 +508,63 @@ def _public_match(token: OcrToken) -> dict[str, Any]:
     }
 
 
-def find_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE) -> dict[str, Any]:
-    rejected = _accept_mode(platform, "find", mode)
+def _target_match(token: OcrToken, window: Window) -> dict[str, Any]:
+    target = resolve_target(token, window)
+    kind = target.kind if target and token.confidence >= MIN_CONFIDENCE else "unresolved"
+    return {**_public_match(token), "target": kind}
+
+
+def _invalid_query(command: str, queries: tuple[str, ...], exact: bool) -> dict[str, Any] | None:
+    if (len(queries) > 1 and not exact) or (exact and not distinct_labels(queries)):
+        return refusal(
+            command,
+            errors.USAGE,
+            "Exact queries need distinct labels of at least two characters.",
+            "Use --exact for multiple searches and check the label lengths.",
+            retry_safe=False,
+        )
+    return None
+
+
+def _timing(
+    start: float, preflight: float, target: float, delivery: float | None = None
+) -> dict[str, int]:
+    """Monotonic durations only. Excludes process startup and lock acquisition."""
+    end = perf_counter()
+    spans = {"total": end - start, "preflight": preflight - start, "target": target - preflight}
+    if delivery is not None:
+        spans.update(delivery=delivery - target, verification=end - delivery)
+    return {key: round(value * 1000) for key, value in spans.items()}
+
+
+def find_text(
+    platform: Platform,
+    query: str,
+    *,
+    mode: str = DEFAULT_MODE,
+    exact: bool = False,
+    additional: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    queries = (query, *additional)
+    rejected = _invalid_query("find", queries, exact) or _accept_mode(platform, "find", mode)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
 
     def body() -> dict[str, Any]:
-        window, baseline, failed = _preface(platform, "find", needs_input=False, mode=mode, watch=watch)
+        start = perf_counter()
+        window, baseline, failed = _preface(
+            platform, "find", needs_input=False, mode=mode, watch=watch
+        )
         if failed is not None or window is None or baseline is None:
             return failed or refusal(
-                "find", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False
+                "find",
+                errors.MIRROR_NOT_CONNECTED,
+                "No mirror.",
+                "Connect the phone.",
+                retry_safe=False,
             )
+        preflight = perf_counter()
         tokens, blocked = _read_screen(platform, window, "find", watch, baseline)
         if blocked is not None:
             return blocked
@@ -516,21 +577,27 @@ def find_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE) -> di
                 retry_safe=False,
                 effect="unverified",
             )
-        found = candidates(tokens, query)
+        groups = [visible_matches(tokens, text, exact=exact) for text in queries]
+        found = [item for group in groups for item in group]
         return make_result(
             "find",
             ok=True,
             message="Matching labels only. Other screen text was not returned.",
             effect="not_checked",
             ocr_text_returned=bool(found),
-            data={"ambiguous": len(found) > 1, "matches": [_public_match(token) for token in found]},
+            data={
+                "ambiguous": any(len(group) > 1 for group in groups),
+                "counts": [len(group) for group in groups],
+                "matches": [_target_match(token, window) for token in found],
+                "timing_ms": _timing(start, preflight, perf_counter()),
+            },
         )
 
     return _run_action(platform, "find", body, watch)
 
 
-def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE) -> dict[str, Any]:
-    rejected = _accept_mode(platform, "verify", mode)
+def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE, exact: bool = False) -> dict[str, Any]:
+    rejected = _invalid_query("verify", (query,), exact) or _accept_mode(platform, "verify", mode)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
@@ -551,8 +618,14 @@ def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE) -> 
                 retry_safe=False,
                 effect="unverified",
             )
-        found = candidates(tokens, query)
+        found = visible_matches(tokens, query, exact=exact)
         if len(found) == 1:
+            if not found[0].confidence >= MIN_CONFIDENCE:
+                return refusal(
+                    "verify", errors.EFFECT_UNVERIFIED,
+                    "The exact label was too uncertain to verify.",
+                    "Do not repeat any previous tap.", retry_safe=False, effect="unverified",
+                )
             return make_result(
                 "verify",
                 ok=True,
@@ -584,8 +657,8 @@ def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE) -> 
     return _run_action(platform, "verify", body, watch)
 
 
-def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str = DEFAULT_MODE) -> dict[str, Any]:
-    rejected = _accept_mode(platform, "wait", mode)
+def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str = DEFAULT_MODE, exact: bool = False) -> dict[str, Any]:
+    rejected = _invalid_query("wait", (query,), exact) or _accept_mode(platform, "wait", mode)
     if rejected is not None:
         return rejected
     if not 0 < timeout <= MAX_WAIT_SECONDS:  # Also refuses NaN.
@@ -613,8 +686,8 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
             tokens, blocked = _read_screen(platform, window, "wait", watch, baseline)
             if blocked is not None:
                 return blocked
-            found = candidates(tokens, query)
-            if len(found) == 1:
+            found = visible_matches(tokens, query, exact=exact)
+            if len(found) == 1 and found[0].confidence >= MIN_CONFIDENCE:
                 return make_result(
                     "wait",
                     ok=True,
@@ -654,29 +727,50 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
     return _run_action(platform, "wait", body, watch)
 
 
+def _expectation_present(
+    tokens: list[OcrToken], expected: tuple[str, ...]
+) -> dict[str, Any] | None:
+    if any(whole_labels(tokens, label) for label in expected):
+        return refusal(
+            "tap",
+            errors.EXPECTATION_PRESENT,
+            "An expected label was already visible before the tap.",
+            "Choose an exact label that will first appear after the tap.",
+            retry_safe=False,
+        )
+    return None
+
+
 def _recheck_screen(
     platform: Platform,
     window: Window,
     query: str,
-    point: tuple[int, int],
+    original: TapTarget,
     baseline: FocusSample,
-    require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None = None,
-    watch: ConflictWatch | None = None,
+    require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None,
+    watch: ConflictWatch | None,
+    expected: tuple[str, ...],
 ) -> dict[str, Any] | None:
     tokens, blocked = _read_screen(platform, window, "tap", watch, baseline)
     if blocked is not None:
         return blocked
+    present = _expectation_present(tokens, expected)
+    if present is not None:
+        return present
     if require is None:
         found = whole_labels(tokens, query)
-        sure = len(found) == 1 and found[0].confidence >= MIN_CONFIDENCE
-        fresh = safe_local_point(found[0], window) if sure else None
+        matches = (
+            len(found) == 1
+            and found[0].confidence >= MIN_CONFIDENCE
+            and resolve_target(found[0], window, original.kind) == original
+        )
     else:
-        fresh = require(tokens, window)
-    if fresh is None or fresh != point:
+        matches = require(tokens, window) == original.point
+    if not matches:
         return refusal(
             "tap",
             errors.TARGET_CHANGED,
-            "The label, screen, or match changed immediately before input.",
+            "The label, target type, position, or match changed before input.",
             "Look again. The previous point was discarded and was not tapped.",
             retry_safe=False,
         )
@@ -755,7 +849,7 @@ def _guard_focus(
     return samples, _commit_gate(platform, window, baseline, command, mode, watch, samples)
 
 
-def confirm_session(platform: Platform) -> dict[str, Any]:
+def confirm_session(platform: Platform, *, window_id: int | None = None) -> dict[str, Any]:
     """Record the current window as this session's target. Does not send input."""
 
     def body() -> dict[str, Any]:
@@ -764,6 +858,8 @@ def confirm_session(platform: Platform) -> dict[str, Any]:
             return failed or refusal(
                 "session", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False
             )
+        if window_id is not None and window.window_id != window_id:
+            return _changed_window("session")
         platform.accept_target(window)
         return make_result(
             "session",
@@ -864,7 +960,7 @@ def _report_tap(
     window: Window,
     baseline: FocusSample,
     guarded: list[FocusSample],
-    point: tuple[int, int],
+    resolved: TapTarget,
     mode: str,
     watch: ConflictWatch | None,
 ) -> dict[str, Any]:
@@ -893,13 +989,82 @@ def _report_tap(
     return make_result(
         "tap",
         ok=True,
-        message="Tap submitted at the text center. Check for the expected change with verify or wait. Do not replay.",
+        message="Tap submitted. Check for the expected change with verify or wait. Do not replay.",
         delivery="submitted",
         effect="unverified",
         retry_safe=False,
         focus=report,
-        data={"label": query, "x": point[0], "y": point[1]},
+        data={"label": query, "target": resolved.kind, "x": resolved.point[0], "y": resolved.point[1]},
     )
+
+
+def _verify_after_tap(
+    platform: Platform,
+    window: Window,
+    baseline: FocusSample,
+    guarded: list[FocusSample],
+    mode: str,
+    watch: ConflictWatch | None,
+    receipt: dict[str, Any],
+    verification: Verification,
+    timeout: float,
+) -> dict[str, Any]:
+    """Read-only phase under the original lock. No return path can resubmit a press."""
+
+    def finish(reason: str | None) -> dict[str, Any]:
+        receipt["data"]["verification"] = verification.report(reason)
+        receipt["focus"].update(focus_report(guarded, window.pid))
+        if reason is None:
+            receipt.update(
+                effect="verified",
+                message="One tap submitted. The expected change appeared on two consecutive readings.",
+            )
+        else:
+            receipt.update(
+                ok=False,
+                code=errors.EFFECT_UNVERIFIED,
+                effect="unverified",
+                message="One tap was submitted. The expected change could not be verified.",
+                recovery="Stop. Check the result without repeating the tap.",
+            )
+        return receipt
+
+    try:
+        deadline = platform.monotonic() + timeout
+        while platform.monotonic() < deadline:
+            blocked = _commit_gate(platform, window, baseline, "tap", mode, watch, guarded)
+            if blocked is not None:
+                return finish(blocked["code"])
+            if not platform.permissions().capture_ready:
+                return finish(errors.PERMISSION_REQUIRED)
+            if platform.monotonic() >= deadline:
+                break
+            verification.readings += 1
+            tokens, blocked = _read_screen(platform, window, "tap", watch, baseline, guarded)
+            if blocked is not None:
+                return finish(blocked["code"])
+            blocked = _commit_gate(platform, window, baseline, "tap", mode, watch, guarded)
+            if blocked is not None:
+                return finish(blocked["code"])
+            if platform.monotonic() > deadline:
+                break
+            failure = verification.observe(tokens)
+            if failure or verification.matched:
+                return finish(failure)
+            wake = min(deadline, platform.monotonic() + verification.delay())
+            while (remaining := wake - platform.monotonic()) > 0:
+                platform.sleep(min(FOCUS_GUARD_INTERVAL_SECONDS, remaining))
+                blocked = _observe_guard(
+                    platform, baseline, window, "tap", guarded, mode=mode, watch=watch
+                )
+                if blocked is not None:
+                    return finish(blocked["code"])
+        return finish("timeout")
+    except KeyboardInterrupt:
+        return finish("interrupted")
+    except Exception:
+        # A host exception during observation cannot turn a submitted tap into a refusal.
+        return finish(errors.HOST_FAILURE)
 
 
 def tap_text(
@@ -908,22 +1073,57 @@ def tap_text(
     *,
     require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None = None,
     mode: str = DEFAULT_MODE,
+    target: str = "auto",
+    expect: tuple[str, ...] = (),
+    expect_any: tuple[str, ...] = (),
+    timeout: float | None = None,
 ) -> dict[str, Any]:
+    expected = expect or expect_any
+    if (
+        target not in TARGETS
+        or (expect and expect_any)
+        or (expected and not distinct_labels((query, *expected)))
+        or (
+            timeout is not None
+            and (not expected or not WAIT_POLL_SECONDS < timeout <= MAX_WAIT_SECONDS)
+        )
+        or (require is not None and (target != "auto" or expected))
+    ):
+        return refusal(
+            "tap",
+            errors.USAGE,
+            "Use distinct labels of at least two characters. An expectation allows a timeout over 0.2 and up to 30 seconds.",
+            "Run quietphone tap --help.",
+            retry_safe=False,
+        )
     rejected = _accept_mode(platform, "tap", mode)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
 
     def body() -> dict[str, Any]:
-        window, baseline, failed = _preface(platform, "tap", needs_input=True, mode=mode, watch=watch)
+        start = perf_counter()
+        window, baseline, failed = _preface(
+            platform, "tap", needs_input=True, mode=mode, watch=watch
+        )
         if failed is not None or window is None or baseline is None:
-            return failed or refusal("tap", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
+            return failed or refusal(
+                "tap",
+                errors.MIRROR_NOT_CONNECTED,
+                "No mirror.",
+                "Connect the phone.",
+                retry_safe=False,
+            )
+        preflight = perf_counter()
         tokens, blocked = _read_screen(platform, window, "tap", watch, baseline)
         if blocked is not None:
             return blocked
+        present = _expectation_present(tokens, expected)
+        if present is not None:
+            return present
         if require is None:
             found = whole_labels(tokens, query)
-            if not found or (len(found) == 1 and found[0].confidence < MIN_CONFIDENCE):
+            if not found or (len(found) == 1 and not found[0].confidence >= MIN_CONFIDENCE):
                 return refusal(
                     "tap",
                     errors.TARGET_NOT_FOUND,
@@ -941,14 +1141,22 @@ def tap_text(
                     ocr_text_returned=True,
                     data={"matches": [_public_match(token) for token in found]},
                 )
-            point = safe_local_point(found[0], window)
-            if point is None:
+            if safe_local_point(found[0], window) is None:
                 return refusal(
                     "tap",
                     errors.TARGET_NOT_FOUND,
                     "The label is outside the safe window region.",
                     "Scrolling is not supported. Move to the control on the phone yourself.",
                     retry_safe=True,
+                )
+            resolved = resolve_target(found[0], window, target)
+            if resolved is None:
+                return refusal(
+                    "tap",
+                    errors.TARGET_UNVERIFIED,
+                    "The requested target could not be confirmed from the label and its surroundings.",
+                    "Inspect the exact label with find. Do not try a different target type as a fallback.",
+                    retry_safe=False,
                 )
         else:
             point = require(tokens, window)
@@ -960,27 +1168,29 @@ def tap_text(
                     "Open the prepared page. A same-named button on another screen was not tapped.",
                     retry_safe=False,
                 )
+            resolved = TapTarget("label", point, point)
+        point = resolved.point
         drifted = _commit_gate(platform, window, baseline, "tap", mode, watch)
         if drifted is not None:
             return drifted
-        restale = _recheck_screen(platform, window, query, point, baseline, require, watch)
-        if restale is not None:
-            return restale
-        guarded, guard_failure = _guard_focus(platform, baseline, window, "tap", mode=mode, watch=watch)
+        if require is not None:
+            # The synthetic hardware protocol requires a third fixture reading.
+            restale = _recheck_screen(
+                platform, window, query, resolved, baseline, require, watch, expected
+            )
+            if restale is not None:
+                return restale
+        guarded, guard_failure = _guard_focus(
+            platform, baseline, window, "tap", mode=mode, watch=watch
+        )
         if guard_failure is not None:
             return guard_failure
-        if require is not None:
-            final_tokens, final_block = _read_screen(platform, window, "tap", watch, baseline)
-            if final_block is not None:
-                return final_block
-            if require(final_tokens, window) != point:
-                return refusal(
-                    "tap",
-                    errors.TARGET_CHANGED,
-                    "The fixture changed immediately before input.",
-                    "Nothing was tapped. Look again before any other action.",
-                    retry_safe=False,
-                )
+        # Take the last reading after the guard interval, immediately before the commit gate.
+        restale = _recheck_screen(
+            platform, window, query, resolved, baseline, require, watch, expected
+        )
+        if restale is not None:
+            return restale
         posture = _commit_gate(platform, window, baseline, "tap", mode, watch)
         if posture is not None:
             return posture
@@ -992,9 +1202,10 @@ def tap_text(
             if veto is not None:
                 raise errors.NotDeliveredError(veto["code"], veto["message"])
 
+        resolved_at = perf_counter()
         try:
             platform.submit_tap(window, point[0], point[1], probe)
-        except errors.DeliveryUnknownError:
+        except (errors.DeliveryUnknownError, KeyboardInterrupt):
             return refusal(
                 "tap",
                 errors.DELIVERY_UNKNOWN,
@@ -1015,9 +1226,39 @@ def tap_text(
         except Exception as exc:
             return _host_failure("tap", exc, posted=True)
         try:
-            return _report_tap(platform, query, window, baseline, guarded, point, mode, watch)
+            receipt = _report_tap(platform, query, window, baseline, guarded, resolved, mode, watch)
         except Exception as exc:
             return _host_failure("tap", exc, posted=True)
+
+        if not receipt["ok"]:
+            return receipt
+        try:
+            delivered = perf_counter()
+            if expected:
+                receipt = _verify_after_tap(
+                    platform,
+                    window,
+                    baseline,
+                    guarded,
+                    mode,
+                    watch,
+                    receipt,
+                    Verification(expected, bool(expect_any)),
+                    timeout if timeout is not None else 5.0,
+                )
+            receipt["data"]["timing_ms"] = _timing(start, preflight, resolved_at, delivered)
+            return receipt
+        except Exception:
+            return refusal(
+                "tap",
+                errors.EFFECT_UNVERIFIED,
+                "One tap was submitted. Reporting its effect failed.",
+                "Do not repeat the tap.",
+                delivery="submitted",
+                effect="unverified",
+                retry_safe=False,
+                focus=receipt["focus"],
+            )
 
     return _run_action(platform, "tap", body, watch)
 
@@ -1105,6 +1346,48 @@ def status(platform: Platform, *, show_title: bool) -> dict[str, Any]:
     return make_result("status", ok=True, message=message, data=data)
 
 
+def check_status(platform: Platform, *, mode: str = DEFAULT_MODE) -> dict[str, Any]:
+    """Dry-run the actual tap preface. Never approve, capture, OCR, or post."""
+    watch = ConflictWatch() if mode == "parallel" else None
+
+    def body() -> dict[str, Any]:
+        failed = _accept_mode(platform, "status", mode)
+        checked = None
+        if failed is None:
+            checked, _, failed = _preface(
+                platform, "status", needs_input=True, mode=mode, watch=watch
+            )
+        checks = platform.input_checks()
+        windows = platform.list_windows() if platform.supported else []
+        window, code = select_mirror(windows, process_running=platform.process_running())
+        reason = platform.session_block_reason(window)
+        approved = window is not None and reason is None and _session_matches(platform, window)
+        ready = required_input_met(checks)
+        if failed is None and (window != checked or not approved or not ready):
+            failed = _changed_window("status")
+        result = failed or make_result(
+            "status",
+            ok=True,
+            message="The tap preflight passed. The screen and target label have not been read.",
+        )
+        result["data"] = {
+            "mode": mode,
+            "window_id": window.window_id if window else None,
+            "window_identity": _window_identity(window, code),
+            "device_identity": "session_confirmed" if approved else "unverified",
+            "device_model": "unverified",
+            "window_check": result["data"].get(
+                "window_check", "confirmed" if checked else "not_checked"
+            ),
+            "session_reason": reason,
+            "input_ready": ready,
+            "tap_ready": failed is None,
+        }
+        return result
+
+    return _run_action(platform, "status", body, watch)
+
+
 def inspect(platform: Platform) -> dict[str, Any]:
     report = status(platform, show_title=False)
     window, _code = select_mirror(
@@ -1168,10 +1451,14 @@ def capabilities() -> dict[str, Any]:
             "supported": ["doctor", "status", "inspect", "permissions", "capabilities", "find", "verify", "wait", "session", "tap", "focus-test", "skill"],
             "unsupported": ["type", "scroll", "swipe", "drag", "key", "screenshot", "launch", "unlock", "clipboard"],
             "foreground_fallback": False,
-            "effect_of_tap": "unverified until a later verify or wait",
+            "effect_of_tap": "unverified by default. --expect checks new exact labels on two consecutive readings",
+            "tap_expect": {"policies": ["all", "any"], "consecutive_readings": 2, "max_seconds": MAX_WAIT_SECONDS, "replays": 0},
+            "exact_observation": ["find", "verify", "wait"],
+            "preflight": "status --check",
             "modes": {"default": DEFAULT_MODE, "parallel": "default", "strict": "opt-in"},
             "parallel_activity": "Other Mac activity is reported in focus.human_activity_observed and does not block.",
-            "tap_target": "center of the exact text label",
+            "tap_target": "one exact label or its measured icon in a supported Home Screen grid",
+            "tap_targets": list(TARGETS),
             "parallel_blocks": [
                 "mirror foreground or keyboard focus",
                 "pointer on the mirror window",

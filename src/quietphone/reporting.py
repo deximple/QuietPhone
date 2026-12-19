@@ -2,6 +2,7 @@
 
 import json
 import sys
+import unicodedata
 from typing import Any, TextIO
 
 from quietphone.errors import (
@@ -36,12 +37,58 @@ def exit_code(result: dict[str, Any]) -> int:
     return 3
 
 
+def _quoted(text: str) -> str:
+    """Make untrusted text inert on a terminal, including direction and ANSI controls."""
+    return "".join(
+        ch if ch.isprintable() and unicodedata.category(ch) != "Cf" else ascii(ch)[1:-1]
+        for ch in json.dumps(text, ensure_ascii=False)
+    )
+
+
+def _details(result: dict[str, Any], output: TextIO) -> None:
+    data = result["data"]
+    if "observation_ready" in data:
+        output.write(
+            f"Observation ready {data['observation_ready']} · input ready {data['input_ready']}\n"
+        )
+    if "window_id" in data:
+        output.write(
+            f"Window {data['window_id']} · {data['window_identity']} · {data['device_identity']}\n"
+        )
+    if "valid" in data:
+        output.write(f"Session valid {data['valid']} · {data.get('reason') or 'confirmed'}\n")
+    if "window_check" in data:
+        output.write(f"Window check {data['window_check']}\n")
+    if "tap_ready" in data:
+        output.write(f"Tap ready {data['tap_ready']} · {data['mode']}\n")
+    if "matches" in data:
+        for match in data["matches"]:
+            output.write(
+                f"{_quoted(match['text'])} · {match.get('target', 'label')} · {match['confidence']:.2f}\n"
+            )
+        if not data["matches"]:
+            output.write("No matches.\n")
+        if data.get("ambiguous"):
+            output.write("Ambiguous match. Do not tap.\n")
+    if result["command"] == "tap":
+        output.write(f"{result['delivery']} · {result['effect']}\n")
+        verification = data.get("verification", {})
+        if verification.get("matched"):
+            output.write("Matched " + ", ".join(map(_quoted, verification["matched"])) + "\n")
+        if verification.get("reason"):
+            output.write(f"Verification stopped ({verification['reason']}).\n")
+
+
 def emit(result: dict[str, Any], *, json_mode: bool, stream: TextIO | None = None) -> None:
     output = stream or sys.stdout
     if json_mode:
         output.write(json.dumps(result, ensure_ascii=False, sort_keys=True) + "\n")
         return
+    if result["command"] == "skill" and "guide" in result["data"]:
+        output.write(result["data"]["guide"])
+        return
     status = "ok" if result["ok"] else f"error {result['code']}"
     output.write(f"{result['command']}: {status}\n{result['message']}\n")
+    _details(result, output)
     if result.get("recovery"):
         output.write(f"{result['recovery']}\n")

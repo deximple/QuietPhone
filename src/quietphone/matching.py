@@ -54,9 +54,14 @@ def candidates(tokens: list[OcrToken], query: str) -> list[OcrToken]:
     ]
 
 
-def _label(text: str) -> str:
+def normalized_label(text: str) -> str:
     """One spelling for comparison: composed characters, single spaces, no case."""
     return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def distinct_labels(labels: tuple[str, ...]) -> bool:
+    names = {normalized_label(text) for text in labels}
+    return len(names) == len(labels) and all(len(name) >= MIN_QUERY_LENGTH for name in names)
 
 
 def whole_labels(tokens: list[OcrToken], query: str) -> list[OcrToken]:
@@ -65,10 +70,15 @@ def whole_labels(tokens: list[OcrToken], query: str) -> list[OcrToken]:
     Input uses this instead of candidates. "Allow" is not "Don't Allow", and a
     blurry second copy of a label still makes it ambiguous.
     """
-    needle = _label(query)
+    needle = normalized_label(query)
     if len(needle) < MIN_QUERY_LENGTH:
         return []
-    return [token for token in tokens if _label(token.text) == needle]
+    return [token for token in tokens if normalized_label(token.text) == needle]
+
+
+def visible_matches(tokens: list[OcrToken], query: str, *, exact: bool) -> list[OcrToken]:
+    # Keep weak exact matches so callers can distinguish doubt from absence.
+    return whole_labels(tokens, query) if exact else candidates(tokens, query)
 
 
 _RUN_ID = re.compile(r"\AQP-RUN-[0-9A-F]{8}\Z")

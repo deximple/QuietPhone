@@ -2,7 +2,11 @@
 
 Since v0.2.0, `parallel` is the default for `find`, `tap`, `verify`, and `wait`. An agent can continue if `focus.human_activity_observed` is true and the only activity is in other apps. To yield to all activity, set `--mode strict` on each command. Do not switch modes to bypass a refusal.
 
-If `tap --text "Settings"` reports `delivery: submitted` and the app stays closed, check for an expected new label with `verify` or `wait`. The tap targets the center of the text. On the Home Screen that point may be outside the app icon's touch area. Never repeat a tap with `retry_safe: false` or `delivery: unknown`, even if a wait times out.
+Use `quietphone status --check --json` to test the tap preflight without taking a screenshot or approving a window. `input_ready` covers host dependencies. `tap_ready` additionally requires a current approval, a positive window check, and the activity checks. It makes no claim about the phone screen or a particular label.
+
+Use `find "Settings" "Bluetooth" "About" --exact` to check multiple known labels in one reading. For a labeled Home Screen app, require `target: home-icon` and pin `--target home-icon`. A destination can be a restored page. Use `--expect-any` with known alternatives only. Check the matched label before deciding where you landed.
+
+Never repeat a tap with `retry_safe: false` or `delivery: unknown`. If a read-only check is appropriate, use `verify --exact` or `wait --exact`. A timeout does not prove the tap failed. Check `data.timing_ms` to distinguish preflight, target detection, submission, and result-check time.
 
 | JSON `code` | What to do |
 | --- | --- |
@@ -15,10 +19,13 @@ If `tap --text "Settings"` reports `delivery: submitted` and the app stays close
 | `HOST_FAILURE` | A macOS call or agent-desktop failed or timed out. Nothing was sent. `data.error` names the failure type. Run `doctor`. |
 | `ACTIVITY_UNKNOWN` | Check that the mirror is on the current Space, another app has focus, and the pointer is over a known window. Run `doctor` to check `pointer_hit_test`. |
 | `TARGET_CHANGED` | The target changed between checks. Inspect the current window with `status` and the approval with `session status`. |
+| `TARGET_UNVERIFIED` | The icon geometry or required target kind could not be confirmed. Do not fall back to the label, an offset, or a desktop click. |
+| `EXPECTATION_PRESENT` | An expected label was visible before input. No tap was sent. Check whether you are already at the destination. |
+| `EFFECT_UNVERIFIED` | Read `delivery` first. After a submitted tap, check `data.verification.reason` for the timeout, conflict, or other failure. Do not resubmit. |
 | `TARGET_AMBIGUOUS` | Use a label that appears once. |
 | `TARGET_NOT_FOUND` | The label was missing or sat in the window chrome. `tap` needs the whole label, so copy it from `find`. |
 | `SENSITIVE_SCREEN` | Leave that screen yourself. |
-| `DEVICE_IDENTITY_UNVERIFIED` | Read the message. If agent-desktop could not confirm the window, check the connection first. Session approval cannot override that refusal. Otherwise run `session status`. Confirm only a window you accept. A moved window, a restarted mirror process, an expired approval, or a changed mirror generation drops the old approval. A title is not a model. |
+| `DEVICE_IDENTITY_UNVERIFIED` | Read the message. Check `data.window_check` and `session status`. An `interactive_controls` result can indicate a prompt the person must handle. A window or app mismatch requires checking the intended mirror. Session approval cannot override that refusal. Otherwise run `session status`. Confirm only a window you accept. A moved window, a restarted mirror process, an expired approval, or a changed mirror generation drops the old approval. A title is not a model. |
 | `DEVICE_BUSY` | Another QuietPhone process holds the lock. |
 | `DELIVERY_UNKNOWN` | Check the screen with `verify` or `wait`. Do not resend the tap. |
 | `UNSUPPORTED_ACTION` | That gesture is unavailable. There is no fallback. |

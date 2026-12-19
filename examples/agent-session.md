@@ -1,21 +1,48 @@
-# Agent session
+# One tap, one result
 
-Have the person connect iPhone Mirroring and open the [synthetic page](../docs/hardware-verification.md#synthetic-page) first. `Settings` below is a button on that page. An ordinary tap presses the center of the text. A Home Screen label can sit outside the icon’s touch area.
-
-Run one command at a time. Check that `doctor` reports `input_ready`, that the mirror window is unique, and that the person accepts it. Confirm the page shows the expected run ID, `taps 0`, and one `Settings` button. Require `data.valid` from `session status` before the tap.
+Have the person open iPhone Mirroring, connect their phone, and leave the mirror on the current Space behind a different app. Keep the pointer off the mirror. Run one command at a time and check its result.
 
 ```bash
+uv run quietphone skill
 uv run quietphone doctor --json
 uv run quietphone status --json
 uv run quietphone capabilities --json
-uv run quietphone session confirm --json   # only after the person accepts this window
-uv run quietphone find "Settings" --json
 uv run quietphone session status --json
-uv run quietphone tap --text "Settings" --json
-uv run quietphone verify --text "English Passed" --json
-uv run quietphone verify --text "taps 1" --json
 ```
 
-By default, `find`, `tap`, `verify`, and `wait` use `parallel`. Activity in other apps can set `focus.human_activity_observed` without blocking a command. The mirror must stay on the current Space, out of focus and away from the pointer. To yield to any Mac activity, pass `--mode strict` on each command.
+Check `input_ready` and a unique window. If the person approves this window and the session is missing, use `uv run quietphone session confirm --window-id ID --json` with the accepted numeric ID. An unexpired session does not authorize an unrelated task. Do not silently approve a changed window. To diagnose a refusal, `uv run quietphone status --check --json` tests the input preflight without reading the phone.
 
-Stop input if `ok` is false. Never resend a tap if `retry_safe` is false or `delivery` is `unknown`. Only use `verify` or `wait` to check for the expected change. Do not replace a refusal with a desktop click.
+## Open an app with a known destination
+
+Choose only labels specific to the intended outcome. For an English Home Screen with a visible Settings icon, the app might show its start page or restore About. This example accepts either.
+
+```bash
+uv run quietphone find "Settings" "Bluetooth" "About" --exact --json
+```
+
+Require `data.counts` to be `[1, 0, 0]` and the one match to have `target: home-icon`. If a destination is already visible, inspect that result before considering input. Check that session status still reports `data.valid: true`. Send only the action the person authorized.
+
+```bash
+uv run quietphone session status --json
+uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetooth" "About" --json
+```
+
+A verified step has `ok: true`, `delivery: submitted`, and `effect: verified`. Check `data.verification.matched` to see which label appeared twice. App identity cannot be proven by visible text alone.
+
+## Check a button on the synthetic page
+
+This is a separate task on the [prepared page](../docs/hardware-verification.md#synthetic-page). The marker, the correct run ID, one Settings button, and `taps 0` must be present before the tap. Substitute the run ID displayed on that page.
+
+```bash
+uv run quietphone find "QP-SYNTHETIC-QA" "QP-RUN-1234ACDE" "Settings" "taps 0" --exact --json
+uv run quietphone session status --json
+uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
+```
+
+Repeated `--expect` requires both new labels in the same reading twice. The dedicated hardware test adds fixture identity checks. A regular CLI tap alone cannot certify the whole protocol.
+
+## Stop conditions
+
+`parallel` keeps working during activity in other Mac apps. Use `--mode strict` on each command if the person wants QuietPhone to yield to all input. Stop when the person uses the mirror, the window changes, or ownership becomes uncertain.
+
+If verification times out, `delivery` stays `submitted` and `effect` is `unverified`. Read `data.verification.reason`. Where safe, use `verify --exact` or `wait --exact` for observation only. Never resend a tap with `retry_safe: false` or `delivery: unknown`. Never use another target kind, a desktop click, a clipboard operation, or another mode to get around a refusal. Clear a spent one-time approval with `uv run quietphone session clear`.

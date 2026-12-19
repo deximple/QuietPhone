@@ -39,7 +39,7 @@ uv run python scripts/prepare_synthetic_qa.py
 
 Copy the contents of the `.url.txt` file, then in Safari on the iPhone touch and hold the address bar and choose Paste and Go. Close any Safari tip, and leave that page on the mirrored screen. Do not open the HTML file from Files. Its preview does not run the script and has no way to open Safari, as seen in an iOS 26.4 simulator. The address holds a shorter page with only the marker, run id, counter, and `Settings`. It counts with CSS, because Safari on a real iPhone did not run the script of a `data:` page. A second tap shows `taps 2`. `Script is off` means the full page is open without its script. Do not test on it. Do not use a personal site and do not publish the file.
 
-The hardware check does not call `session confirm`. A normal `tap` is unchanged. The fixture tap is separate: one OCR reading must contain `QP-SYNTHETIC-QA`, the exact run id `QP-RUN-` plus eight uppercase hex digits, `Settings`, no `English Passed`, and `taps 0`. The same reading is required again immediately before the post. A different screen is `TARGET_CHANGED` and submits nothing.
+The hardware check does not call `session confirm`. The fixture tap has extra safeguards. One OCR reading must contain `QP-SYNTHETIC-QA`, the exact run id `QP-RUN-` plus eight uppercase hex digits, `Settings`, no `English Passed`, and `taps 0`. The same reading is required again immediately before the post. A different screen is `TARGET_CHANGED` and submits nothing.
 
 ## Success
 

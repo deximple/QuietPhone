@@ -50,6 +50,14 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
 
 ## Qué hace
 
+**En v0.3.0 puedes tocar un icono con nombre en la pantalla de inicio y comprobar qué página se abrió con un solo comando.** Primero autoriza la ventana y comprueba el icono con `find --exact`. Este ejemplo usa la interfaz en inglés y admite dos destinos.
+
+```bash
+uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetooth" "About" --json
+```
+
+La app puede volver a la última página visitada. QuietPhone envía un solo toque. Si detecta la misma etiqueta nueva en dos lecturas seguidas, la devuelve en `data.verification.matched`. Consulta el [ejemplo](examples/agent-session.md) y la [prueba en un iPhone](docs/verification.md#home-screen-trial).
+
 **Novedad de v0.2.0** — `find`, `tap`, `verify` y `wait` usan `parallel` de forma predeterminada. Puedes seguir escribiendo, desplazándote y cambiando de app en el Mac. Para mantener el comportamiento anterior, añade `--mode strict` a cada comando.
 
 |  |  |
@@ -114,14 +122,14 @@ Abre la [página de prueba](docs/hardware-verification.md#synthetic-page) en Saf
 ```bash
 uv run quietphone status --json                       # Comprueba que hay una sola ventana de destino
 uv run quietphone session confirm --json              # Autoriza esa ventana durante 15 minutos
-uv run quietphone find "Settings" --json              # Comprueba que solo hay una coincidencia
+uv run quietphone find "Settings" --exact --json       # Comprueba que solo hay una coincidencia
 uv run quietphone session status --json               # Continúa solo si data.valid es true
-uv run quietphone tap --text "Settings" --json        # Pulsa el botón de prueba una vez
-uv run quietphone verify --text "English Passed" --json
-uv run quietphone verify --text "taps 1" --json
+uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
 ```
 
-Añade `--json` a cualquier comando para obtener un resultado estructurado. Un toque enviado puede no tener efecto. Comprueba el cambio con `verify` o `wait`.
+Repite `--expect` para exigir que todas las etiquetas aparezcan juntas. Si alguna ya estaba visible, se cancela el toque. Si se envió y aparece `effect: unverified`, no lo repitas. Usa `verify --exact` o `wait --exact` para leer la pantalla. `--timeout` limita la verificación posterior al envío y vale 5 segundos por defecto.
+
+`quietphone skill` muestra la guía instalada. `status --check` comprueba si se puede tocar sin capturar la pantalla. `find "Settings" "About" --exact` busca ambas etiquetas en una sola lectura.
 
 ## Comandos
 
@@ -133,7 +141,7 @@ Añade `--json` a cualquier comando para obtener un resultado estructurado. Un t
 | `find TEXT` | Lista las etiquetas que contienen el texto | No |
 | `verify --text TEXT` | Dice si una etiqueta está en pantalla | No |
 | `wait --text TEXT` | Espera una etiqueta hasta 30 segundos | No |
-| `tap --text TEXT` | Pulsa la única etiqueta que es exactamente ese texto | **Sí, una vez** |
+| `tap --text TEXT` | Toca una etiqueta exacta o el icono identificado sobre ella en la pantalla de inicio | **Sí, una vez** |
 | `focus-test` | Muestrea el foco y el puntero | No |
 | `skill install` | Copia la skill para agentes. Es un simulacro salvo que pases `--apply --dest` | No |
 
@@ -212,9 +220,9 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## Limitaciones
 
-- Solo se puede tocar una etiqueta de texto. No se admite escribir, desplazarse ni pulsar botones que solo tienen un icono.
-- Un toque puede enviarse y no tener efecto. Usa siempre `verify`.
-- `tap --text` pulsa el centro de la etiqueta. En la pantalla de inicio, el nombre de una app puede quedar fuera de la zona táctil de su icono. Tocar el nombre no garantiza que se abra la app.
+- El toque requiere un nombre visible. No se admite escribir, desplazarse ni tocar iconos sin etiqueta.
+- El modo `auto` toca el centro del icono al reconocer una cuadrícula de cuatro columnas y el centro del texto en botones normales. Para abrir una app desde la pantalla de inicio, indica `--target home-icon`. Pocos iconos, globos de notificación o poco contraste pueden impedir la detección.
+- Una etiqueta visible confirma el texto observado. El reconocimiento visual no autentica la app.
 - El texto de la pantalla se lee como inglés y coreano. Las etiquetas en otros idiomas, incluido el español, no se han probado y puede que no se encuentren.
 - El muestreo del foco puede pasar por alto cambios que duren menos que el intervalo entre muestras.
 - No se detecta si otro teléfono se reconecta en la misma ventana. Ejecuta `session clear` después de cambiar de teléfono.

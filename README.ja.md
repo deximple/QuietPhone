@@ -50,6 +50,14 @@
 
 ## できること
 
+**v0.3.0 では 1 つのコマンドでホーム画面のアイコンをタップし、開いた画面を確認できます。** ウインドウを承認し、`find --exact` で対象を確認してから使います。英語表示の iPhone で、どちらの画面でもよい場合の例です。
+
+```bash
+uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetooth" "About" --json
+```
+
+アプリが前の画面を復元することもあります。タップは 1 回だけです。同じ新しいラベルを 2 回連続で読み取ると `data.verification.matched` にそのラベルが入ります。[使用例](examples/agent-session.md)と[実機の記録](docs/verification.md#home-screen-trial)を参照してください。
+
 **v0.2.0 での変更** — `find`、`tap`、`verify`、`wait` の既定は `parallel` です。Mac ではほかのアプリで入力やスクロールをしたり、アプリを切り替えたりできます。従来の動作にするには、各コマンドに `--mode strict` を付けてください。
 
 |  |  |
@@ -114,14 +122,14 @@ iPhone の Safari で[テストページ](docs/hardware-verification.md#syntheti
 ```bash
 uv run quietphone status --json                       # 対象のウインドウが 1 つだけあるか確認
 uv run quietphone session confirm --json              # そのウインドウを 15 分間承認
-uv run quietphone find "Settings" --json              # 一致するラベルが 1 つだけあるか確認
+uv run quietphone find "Settings" --exact --json       # 一致するラベルが 1 つだけあるか確認
 uv run quietphone session status --json               # data.valid が true の場合のみ続行
-uv run quietphone tap --text "Settings" --json        # テストページのボタンを 1 回タップ
-uv run quietphone verify --text "English Passed" --json
-uv run quietphone verify --text "taps 1" --json
+uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
 ```
 
-各コマンドは `--json` で構造化された結果を返します。送信しても変化がないことがあるため、`verify` または `wait` で画面を確認します。
+`--expect` を繰り返すと、すべてのラベルが同時に表示される必要があります。タップ前にどれかが見えていれば送信しません。送信後に `effect: unverified` が返っても再送せず、`verify --exact` または `wait --exact` で確認します。`--timeout` は送信後の確認時間で既定は 5 秒です。
+
+`quietphone skill` で現在のガイドを表示します。`status --check` は画面をキャプチャせずに準備状態を調べます。`find "Settings" "About" --exact` は 1 回の読み取りで両方を探します。
 
 ## コマンド
 
@@ -133,7 +141,7 @@ uv run quietphone verify --text "taps 1" --json
 | `find TEXT` | その文字を含むラベルを一覧 | いいえ |
 | `verify --text TEXT` | ラベル 1 つが画面にあるかを答える | いいえ |
 | `wait --text TEXT` | ラベルを最大 30 秒待つ | いいえ |
-| `tap --text TEXT` | ちょうどその文字のラベル 1 つを押す | **はい、1 回** |
+| `tap --text TEXT` | 完全に一致するラベルか、その上にあるホーム画面のアイコンを押す | **はい、1 回** |
 | `focus-test` | フォーカスとポインタをサンプリング | いいえ |
 | `skill install` | エージェント用スキルをコピー。`--apply --dest` を付けなければ試行のみ | いいえ |
 
@@ -212,9 +220,9 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## 制限
 
-- 文字ラベルを 1 回タップできます。文字入力、スクロール、アイコンだけのボタンには対応していません。
-- タップは送信されても効果がないことがあります。必ず `verify` してください。
-- `tap --text` は文字ラベルの中央をタップします。ホーム画面のアプリ名はアイコンのタップ範囲外にあることがあり、アプリが開くとは限りません。
+- タップには文字ラベルが必要です。文字入力、スクロール、ラベルのないアイコンには対応していません。
+- 既定の `auto` は 4 列の配置を認識するとアイコンの中央を、通常のボタンでは文字の中央を押します。ホーム画面では `--target home-icon` を指定してください。アイコンが少ない、バッジが重なる、コントラストが低い場合は検出できないことがあります。
+- ラベルの検出だけでアプリの身元まで保証することはできません。
 - 画面の文字は英語と韓国語として読み取ります。日本語を含むほかの言語のラベルは試しておらず、見つからないことがあります。
 - フォーカスの変化がサンプリング間隔より短いと、検出できないことがあります。
 - 同じウインドウに別の iPhone が再接続しても検出しません。iPhone を替えたら `session clear` を実行してください。

@@ -322,9 +322,8 @@ def _read_vision(path: Path, width: float, height: float) -> list[OcrToken]:
     request = vision.VNRecognizeTextRequest.alloc().init()
     request.setRecognitionLanguages_(["ko-KR", "en-US"])
     request.setRecognitionLevel_(vision.VNRequestTextRecognitionLevelAccurate)
-    handler = vision.VNImageRequestHandler.alloc().initWithURL_options_(
-        foundation.NSURL.fileURLWithPath_(str(path)), None
-    )
+    url = foundation.NSURL.fileURLWithPath_(str(path))
+    handler = vision.VNImageRequestHandler.alloc().initWithURL_options_(url, None)
     ok, _error = handler.performRequests_error_([request], None)
     if not ok:
         raise RuntimeError("Vision could not read the capture")
@@ -345,5 +344,35 @@ def _read_vision(path: Path, width: float, height: float) -> list[OcrToken]:
             )
         )
     from quietphone.backends.vision_tokens import tokens_from_normalized
+    from quietphone.home_icons import FRAME_WIDTH, annotate_icons
 
-    return tokens_from_normalized(rows, width, height)
+    tokens = tokens_from_normalized(rows, width, height)
+    return annotate_icons(tokens, width, height, lambda: _icon_pixels(url, round(height * (FRAME_WIDTH / width))))
+
+
+def _icon_pixels(url: Any, rows: int) -> bytearray:
+    """Downsample the same private PNG as Vision. There is no second window capture."""
+    from quietphone.home_icons import FRAME_WIDTH
+
+    if not FRAME_WIDTH <= rows <= 3 * FRAME_WIDTH:
+        raise ValueError("Unsupported mirror aspect ratio")
+    quartz = _quartz()
+    source = quartz.CGImageSourceCreateWithURL(url, None)
+    if source is None:
+        raise RuntimeError("Unreadable frame")
+    image = quartz.CGImageSourceCreateImageAtIndex(source, 0, None)
+    if image is None:
+        raise RuntimeError("Unreadable image")
+    ratio = quartz.CGImageGetHeight(image) / quartz.CGImageGetWidth(image)
+    if abs(ratio * FRAME_WIDTH - rows) > 2:
+        raise ValueError("Frame and window disagree")
+    stride = FRAME_WIDTH * 4
+    pixels = bytearray(rows * stride)
+    context = quartz.CGBitmapContextCreate(
+        pixels, FRAME_WIDTH, rows, 8, stride, quartz.CGColorSpaceCreateDeviceRGB(),
+        quartz.kCGImageAlphaPremultipliedLast | quartz.kCGBitmapByteOrder32Big,
+    )
+    if context is None:
+        raise RuntimeError("No image context")
+    quartz.CGContextDrawImage(context, ((0, 0), (FRAME_WIDTH, rows)), image)
+    return pixels

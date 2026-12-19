@@ -17,11 +17,25 @@ class Window:
 
 
 @dataclass(frozen=True)
+class IconBox:
+    """Window-local center and extent measured on the same frame as the label."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True)
 class OcrToken:
     text: str
     confidence: float
     x: float
     y: float
+    width: float = 0
+    height: float = 0
+    icon_grid: bool = False
+    icon: IconBox | None = None
 
 
 @dataclass(frozen=True)
