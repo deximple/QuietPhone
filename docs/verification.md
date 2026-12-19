@@ -1,6 +1,6 @@
 # Verification
 
-Status words: planned, implemented, locally tested, hardware verified, release ready, published.
+The v0.2.0 checks below use a simulated phone. The [recorded hardware runs](evidence/2026-12-18/) cover the v0.1 development build.
 
 | Claim | Status |
 | --- | --- |
@@ -9,34 +9,34 @@ Status words: planned, implemented, locally tested, hardware verified, release r
 | A pointer on the mirror refuses a tap | Implemented, locally tested, and checked read-only on one Mac |
 | `tap` needs the whole label | Implemented, locally tested |
 | Doctor splits observation, input, and device verification | Implemented, locally tested |
-| Stable interpreter outside `/tmp` | Implemented in the install path; rechecked when the virtualenv is recreated |
-| Phone-side effect of a tap | Strict mode: hardware verified once, on 2026-12-18. One run is not a success rate. See below. |
-| Parallel mode | Implemented and locally tested. Experimental. Not hardware verified. Strict remains the default. |
-| Hardware mode switch | Implemented. `QUIETPHONE_HARDWARE_MODE` defaults to strict and rejects other values before the live platform loads. Strict was used once on a phone. |
+| Stable interpreter outside `/tmp` | Implemented in the install path. Rechecked when the virtualenv is recreated |
+| Phone-side effect of a tap | The records below cover strict and parallel on one iPhone before v0.2.0 |
+| Default mode | `find`, `verify`, `wait`, and `tap` use parallel. `--mode strict` also yields to recent activity in other Mac apps |
+| Hardware mode switch | `QUIETPHONE_HARDWARE_MODE` defaults to parallel. Invalid values are rejected before loading the live platform |
 | Post-tap target identity | Implemented, locally tested. A changed window, restarted mirror process, or expired approval during effect checks is unverified and is not tapped again. |
-| Public release | Not release ready, not published |
 
 ## Automated
 
-Command: `uv run pytest`
+Run `uv run pytest` for the current suite. The default coverage threshold is 80%.
 
-- 210 passed, 1 skipped
-- 1 hardware test and 3 live tests deselected
-- Coverage 89.28%. `src/quietphone/backends/live_mac.py` is the only omitted module, because it captures and posts on a real desktop.
+- `tests/unit/test_parallel_default.py` covers typing in another app, an unavailable idle timer, mirror conflicts, changes during screen reads and between `wait` polls, and the strict override.
+- `tests/unit/test_post_guard.py` uses a simulated clock and event sink to check conflicts during preparation, hold, and settling.
 - `tests/unit/test_operating_path.py` runs the production CLI, platform, lock, session file, and record encoder. Only the operating-system boundary is simulated.
 - Importing the CLI does not import `live_mac`.
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
-- `uv run ruff check src tests` is part of the same check.
+- CI also runs `uv run ruff check src tests scripts`.
+
+On 2026-12-19, the v0.2.0 suite passed all 256 automated cases with 90.83% coverage. Three read-only Mac tests and one hardware test were excluded from that run.
 
 ## Read-only on a real Mac
 
-Command: `QUIETPHONE_LIVE_READONLY=1 uv run pytest -m live`
+Run `QUIETPHONE_LIVE_READONLY=1 uv run pytest -m live --no-cov` for the separate host checks.
 
-On 2026-12-18, macOS 27.2.1, 3 passed. They send no input and capture nothing. They compare the AppKit hit test with the window list, check the value `doctor` reports, and check that a pointer location over the mirror refuses a tap. With the `sharedApplication` line removed, the same test matched 0 of 25 windows and failed.
+On 2026-12-19, all three read-only tests passed on macOS 27.2.1. They send no input and capture nothing. They compare the AppKit hit test with the window list, check the value `doctor` reports, and check that a pointer location over the mirror refuses a tap. In the earlier v0.1 check with the `sharedApplication` line removed, the same test matched 0 of 25 windows and failed.
 
-## On a real iPhone
+## On a real iPhone during v0.1 development
 
-2026-12-18, macOS 27.2.1, a synthetic page in Safari that counts taps. The iOS version and phone model were not recorded. The runs used the working tree that became the first public commit. Records and a file-by-file list are in `docs/evidence/2026-12-18/`.
+The 2026-12-18 runs used macOS 27.2.1 and synthetic pages in Safari that count taps. The iOS version and phone model were not recorded. The runs used the working tree that became the first public commit. The [records](evidence/2026-12-18/) use “current” for the sequence with mirror preparation introduced that day.
 
 | Run | Mode | Tap sequence | What happened |
 | --- | --- | --- | --- |
@@ -54,17 +54,17 @@ On 2026-12-18, macOS 27.2.1, 3 passed. They send no input and capture nothing. T
 | 12 | parallel, a person working | current | Six more in a row on the same page. Each changed the count. |
 | 13 | strict | current | Two taps in quiet moments changed the count. Six attempts while a person worked were refused with `HUMAN_ACTIVE`, and the count did not move. |
 
-- With the current tap sequence, 17 taps on the counter pages were submitted and 17 changed the phone. Ten of them were in a row with no real activation of the mirror in between. Before that sequence it was 3 of 5. Neither number is a success rate.
-- The two that did nothing were the second and third presses after the mirror had last been really active. Runs 07, 08 and 10 to 13 include second and later presses with the current sequence, and those worked.
+- With the added preparation step, 17 taps on the counter pages were submitted and 17 changed the phone. Ten of them were in a row with no real activation of the mirror in between. Before that sequence it was 3 of 5. Neither number is a success rate.
+- The two that did nothing were the second and third presses after the mirror had last been really active. Runs 07, 08 and 10 to 13 include second and later presses with the preparation step, and those worked.
 - `tap --text "data:"` also opened Safari's address bar, which is a real control and not part of a test page.
 - No tap was counted twice.
 - A separate observer took 53,003 samples across the twelve runs that sent input, at most about 50 ms apart. The mirror had the foreground or the keyboard in none of them. In runs 12 and 13 the front app did change, because the person switched apps.
 - In runs 01, 02 and 05, where nobody touched the Mac, posting the tap did not reset the system idle timer.
-- An ordinary `tap` command took about 2.6 seconds end to end with the current sequence. The tap call inside it takes about 0.55 seconds, and each capture with OCR 150 to 670 ms.
+- An ordinary `tap` command took about 2.6 seconds end to end with the preparation step. The tap call inside it took about 0.55 seconds, and each capture with OCR 150 to 670 ms.
 - Twice during testing the mirror paused or lost its connection. The same screen classifier that every command uses marked it as disconnected, so no command was run against it. There is no record file for this.
 - The pages for runs 11 to 13 were loaded by a QA harness outside this repository, which sends keys to the mirror process only. QuietPhone has no typing command.
 
-Not run on a phone: real apps, any macOS version or phone other than this one, and runs longer than ten taps.
+These runs did not cover Home Screen app launches, other phones or macOS versions, or sequences longer than ten taps.
 
 ## What the omission does not hide
 
@@ -77,6 +77,6 @@ Not run on a phone: real apps, any macOS version or phone other than this one, a
 ## Not claimed
 
 - Zero focus changes between the 25 ms samples.
-- A success rate for taps. There has been one run.
+- A success rate for taps across devices or apps.
 - A device model derived from a window title.
 - Support on every Mac that can run iPhone Mirroring.

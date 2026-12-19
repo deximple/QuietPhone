@@ -2,9 +2,10 @@
 
 import argparse
 import sys
+from typing import NoReturn
 
 from quietphone import __version__
-from quietphone.config import FOCUS_TEST_SAMPLES
+from quietphone.config import DEFAULT_MODE, FOCUS_TEST_SAMPLES, MODES
 from quietphone.errors import USAGE
 from quietphone.hostfacts import doctor
 from quietphone.reporting import emit, exit_code
@@ -36,7 +37,7 @@ class UsageError(Exception):
 
 
 class QuietParser(argparse.ArgumentParser):
-    def error(self, message: str) -> None:
+    def error(self, message: str) -> NoReturn:
         raise UsageError(message)
 
 
@@ -58,7 +59,7 @@ def parser() -> QuietParser:
     add("capabilities", "List supported and refused actions")
     find = add("find", "List labels that match text")
     find.add_argument("text")
-    tap = add("tap", "Tap one unique label")
+    tap = add("tap", "Tap the center of one unique text label")
     tap.add_argument("--text", required=True)
     verify = add("verify", "Check whether one label is visible")
     verify.add_argument("--text", required=True)
@@ -66,13 +67,18 @@ def parser() -> QuietParser:
     wait.add_argument("--text", required=True)
     wait.add_argument("--timeout", type=float, default=10)
     for item in (find, tap, verify, wait):
-        item.add_argument("--mode", choices=("strict", "parallel"), default="strict")
+        item.add_argument(
+            "--mode",
+            choices=MODES,
+            default=DEFAULT_MODE,
+            help="Keep working in other Mac apps (default: %(default)s). Use strict to require an idle Mac.",
+        )
     session = add("session", "Confirm, inspect, or clear the approved mirror window")
     session.add_argument("action", choices=("confirm", "status", "clear"))
     focus = add("focus-test", "Sample focus and the pointer without sending input")
     focus.add_argument("--samples", type=int, default=FOCUS_TEST_SAMPLES)
     for name in REFUSED:
-        add(name, "Refused in v0.1.0").add_argument("rest", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
+        add(name, f"Refused in v{__version__}").add_argument("rest", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
     skill = add("skill", "Install or uninstall the agent skill")
     skill.add_argument("action", choices=("install", "uninstall"))
     skill.add_argument("--apply", action="store_true")

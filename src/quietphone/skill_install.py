@@ -3,9 +3,15 @@
 import shutil
 from pathlib import Path
 
-from quietphone.config import SKILL_MARKER
+from quietphone.config import SKILL_MARKERS
 from quietphone.errors import USAGE
 from quietphone.results import make_result, refusal
+
+
+def _managed_skill(target: Path) -> bool:
+    if target.is_symlink() or not target.is_file():
+        return False
+    return not SKILL_MARKERS.isdisjoint(target.read_text(encoding="utf-8").splitlines())
 
 
 def skill_source() -> Path:
@@ -45,7 +51,7 @@ def install_skill(dest: Path | None, *, apply: bool) -> dict[str, object]:
         )
     dest.mkdir(parents=True, exist_ok=True)
     target = dest / "SKILL.md"
-    if target.exists() and SKILL_MARKER not in target.read_text(encoding="utf-8"):
+    if target.is_symlink() or (target.exists() and not _managed_skill(target)):
         return refusal(
             "skill",
             USAGE,
@@ -67,8 +73,7 @@ def uninstall_skill(dest: Path | None, *, apply: bool) -> dict[str, object]:
     target = dest / "SKILL.md"
     if not target.is_file():
         return refusal("skill", USAGE, "No SKILL.md was found at the destination.", "Nothing was deleted.", retry_safe=False, data=planned)
-    text = target.read_text(encoding="utf-8")
-    if SKILL_MARKER not in text:
+    if not _managed_skill(target):
         return refusal(
             "skill",
             USAGE,

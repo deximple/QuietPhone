@@ -9,7 +9,7 @@ npm install -g agent-desktop
 uv run quietphone doctor
 ```
 
-agent-desktop is a separate program. `tap` refuses without it. `find`, `verify`, and `wait` do not need it.
+agent-desktop is a separate program. `tap` refuses without it. `find`, `verify`, and `wait` work when it is absent. If the tool is installed and its window check fails, QuietPhone stops before capturing the screen.
 
 `.uv-python/` and `.venv/` stay on the machine. They are gitignored.
 
@@ -22,3 +22,9 @@ An isolated `uv tool install --from . quietphone` into a temporary tool director
 Uninstall the checkout by deleting the directory. `uv tool uninstall quietphone` removes a tool install. The skill installer removes a `SKILL.md` only when it contains the QuietPhone marker and you pass `--apply --dest`.
 
 This does not change macOS permissions.
+
+## Upgrading from v0.1
+
+After updating the checkout, sync the environment again and check `uv run quietphone capabilities --json`. The v0.2 default in `data.modes.default` is `parallel`. To keep a workflow that requires an idle Mac, add `--mode strict` to each `find`, `tap`, `verify`, and `wait`.
+
+An installed skill is a separate copy. To refresh a v0.1 copy, run `uv run quietphone skill install --apply --dest PATH` with the directory you originally chose. This replaces the marked `SKILL.md` there. Review any local edits first.

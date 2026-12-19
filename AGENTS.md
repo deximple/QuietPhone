@@ -5,9 +5,9 @@ QuietPhone is the command line. Do not drive iPhone Mirroring with a desktop cli
 1. Run `quietphone doctor --json` and `quietphone status --json`.
 2. `window_identity` is the mirror window. `device_identity` is the session target. `device_model` stays `unverified`.
 3. Run `quietphone session confirm` only for the window the person accepted. Check `quietphone session status` before input. Use `quietphone session clear` when that approval is stale. A tap also needs agent-desktop confirmation of that window, and the same input dependencies `doctor` reports as `input_ready`.
-4. Use `find`, `verify`, `wait`, and `tap --text`. The default mode is strict.
+4. Use `find`, `verify`, `wait`, and `tap --text`. All four default to `parallel`. Typing, moving the pointer, or switching between other Mac apps can continue. `focus.human_activity_observed` is informational.
 5. If `retry_safe` is false, or `delivery` is `unknown`, do not repeat the action.
-6. In strict mode, stop when the person is using the Mac. `--mode parallel` is experimental. Stop when the person uses the mirror window, when that window is frontmost, or when the window under the pointer cannot be identified.
+6. Stop if the mirror is frontmost, has keyboard focus, is under the pointer, or is off the current Space. Stop if focus or the window under the pointer is unknown. Use `--mode strict` to also yield to activity anywhere on the Mac. Never switch modes to bypass a refusal.
 
 The skill text is `skills/quietphone/SKILL.md`. Installing it is `quietphone skill install` and does not write until `--apply --dest` is set.
 

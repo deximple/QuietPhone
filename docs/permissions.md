@@ -11,11 +11,13 @@ Minimum grants, both on that app:
 | Screen Recording | Capture one mirror window for OCR |
 | Accessibility | agent-desktop snapshot, and the post-event preflight on this OS |
 
-Nothing else is required for v0.1.0. Full Disk Access, Input Monitoring, and Automation prompts are not requested.
+QuietPhone does not request Full Disk Access, Input Monitoring, or Automation permissions.
 
-`observation_ready` needs macOS, Python 3, PyObjC, Screen Recording, and a running mirror process.
+`observation_ready` needs macOS, Python 3, PyObjC, Screen Recording, a running mirror process, and a working pointer hit test.
 
-`input_ready` also needs Accessibility, the post-event preflight, a loadable SkyLight tap symbol, agent-desktop on `PATH`, a working pointer hit test, and an interpreter path outside temporary directories. `tap` uses that same set. Accessibility false makes `input_ready` false and submits nothing.
+Check `data.checks.pointer_hit_test` in `doctor --json`. If the current focus or window under the pointer cannot be determined, parallel commands stop.
+
+`input_ready` also needs Accessibility, the post-event preflight, a loadable SkyLight tap symbol, agent-desktop on `PATH`, and an interpreter path outside temporary directories. `tap` uses that same set. Accessibility false makes `input_ready` false and submits nothing.
 
 `device_verified` stays false until a separate hardware run records it. Doctor does not set it.
 

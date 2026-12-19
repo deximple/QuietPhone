@@ -123,7 +123,10 @@ class FakePlatform:
             raise self.submit_error
         self.submitted.append((window.window_id, local_x, local_y))
         if probe is not None:
-            probe()  # type: ignore[operator]
+            try:
+                probe()  # type: ignore[operator]
+            except NotDeliveredError as exc:
+                raise DeliveryUnknownError("conflict after submission") from exc
 
     def try_lock(self) -> bool:
         self.lock_attempts += 1

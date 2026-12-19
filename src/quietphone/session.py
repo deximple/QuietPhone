@@ -4,13 +4,15 @@ from collections.abc import Callable
 from contextlib import suppress
 from typing import Any, Protocol, TypeVar
 
-from quietphone import errors
+from quietphone import __version__, errors
 from quietphone.config import (
+    DEFAULT_MODE,
     FOCUS_GUARD_INTERVAL_SECONDS,
     FOCUS_GUARD_SAMPLES,
     IDLE_SECONDS,
     MAX_WAIT_SECONDS,
     MIN_CONFIDENCE,
+    MODES,
     WAIT_POLL_SECONDS,
 )
 from quietphone.conflict import ConflictWatch
@@ -22,6 +24,7 @@ from quietphone.focus import (
     same_owner,
     same_pointer,
 )
+from quietphone.hit_test import interpret_window_number
 from quietphone.hostfacts import input_failed_without_mirror, required_input_met
 from quietphone.matching import candidates, safe_local_point, screen_blocks_input, whole_labels
 from quietphone.models import FocusSample, OcrToken, Window
@@ -129,6 +132,19 @@ def _locked(platform: Platform, command: str, body: Callable[[], dict[str, Any]]
             platform.release_lock()
 
 
+def _run_action(
+    platform: Platform, command: str, body: Callable[[], dict[str, Any]], watch: ConflictWatch | None
+) -> dict[str, Any]:
+    """Give reads and taps the same mode and activity reporting, including refusals."""
+    result = _locked(platform, command, body)
+    if result["ok"]:
+        result["data"]["mode"] = "parallel" if watch is not None else "strict"
+    if watch is not None and watch.samples:
+        verified = result["ok"] and result["delivery"] == "submitted"
+        result["focus"] = {**(result["focus"] or {}), **watch.report(target_verified=verified)}
+    return result
+
+
 def _require_window(platform: Platform, command: str) -> tuple[Window | None, dict[str, Any] | None]:
     window, code = select_mirror(platform.list_windows(), process_running=platform.process_running())
     if code == errors.WINDOW_AMBIGUOUS:
@@ -159,14 +175,20 @@ def _require_window(platform: Platform, command: str) -> tuple[Window | None, di
 
 
 def _accept_mode(platform: Platform, command: str, mode: str) -> dict[str, Any] | None:
-    if mode not in {"strict", "parallel"}:
+    if mode not in MODES:
         return refusal(command, errors.USAGE, "Mode must be strict or parallel.", "Pass --mode strict or --mode parallel.", retry_safe=False)
-    if mode == "parallel" and not platform.hit_testing_available():
+    if not platform.supported:
+        return None
+    try:
+        available = platform.hit_testing_available()
+    except Exception:
+        available = False
+    if not available:
         return refusal(
             command,
             errors.ACTIVITY_UNKNOWN,
-            "Parallel mode cannot see which window is under the pointer.",
-            "Use --mode strict on this host.",
+            "QuietPhone cannot see which window is under the pointer.",
+            "Check the pointer hit test with quietphone doctor.",
             retry_safe=False,
         )
     return None
@@ -175,13 +197,11 @@ def _accept_mode(platform: Platform, command: str, mode: str) -> dict[str, Any] 
 def _conflict_refusal(
     command: str,
     watch: ConflictWatch,
-    window: Window,
 ) -> dict[str, Any] | None:
     reason = watch.blocked()
     if reason is None:
         return None
-    focus = focus_report(watch.samples, window.pid)
-    focus.update(watch.fields(target_verified=False))
+    focus = watch.report(target_verified=False)
     if reason == "focus":
         return refusal(
             command,
@@ -196,7 +216,7 @@ def _conflict_refusal(
             command,
             errors.HUMAN_ACTIVE,
             "The pointer is on the mirror window.",
-            "Move the pointer off the phone window, then retry.",
+            "Keep the pointer off the phone window. Check the screen before any new action.",
             retry_safe=False,
             focus=focus,
         )
@@ -223,23 +243,60 @@ def _note_parallel(platform: Platform, watch: ConflictWatch, sample: FocusSample
         watch.unknown = True
         hit = None
     watch.note(sample, hit, window)
+    # Typing in another app can leave both the pointer and the owner unchanged.
+    # An unavailable idle timer never vetoes parallel work.
+    if not watch.recent_input:
+        with suppress(Exception):
+            watch.recent_input = platform.idle_seconds() < IDLE_SECONDS
 
 
 def _watched(platform: Platform, window: Window, watch: ConflictWatch | None, work: Callable[[], T]) -> T:
     """Run a slow read. Parallel mode keeps sampling, so a short visit to the phone is not missed."""
     if watch is None:
         return work()
-    return platform.while_busy(work, lambda: _note_parallel(platform, watch, platform.sample_focus(), window))
+
+    def tick() -> None:
+        _note_parallel(platform, watch, platform.sample_focus(), window)
+
+    result = platform.while_busy(work, tick)
+    # Even a fast call may finish between ticks with a different owner or hit.
+    tick()
+    return result
+
+
+def _after_read(
+    platform: Platform, command: str, watch: ConflictWatch | None, window: Window, baseline: FocusSample
+) -> dict[str, Any] | None:
+    if watch is not None:
+        conflict = _conflict_refusal(command, watch)
+        if conflict is not None:
+            return conflict
+    current, _ = select_mirror(platform.list_windows(), process_running=platform.process_running())
+    if current != window:
+        return _changed_window(command)
+    if watch is None:
+        # Strict reads also yield when the person returns during a blocking call.
+        return _observe_guard(platform, baseline, window, command, [baseline], mode="strict")
+    return None
+
+
+def _changed_window(command: str) -> dict[str, Any]:
+    return refusal(
+        command,
+        errors.TARGET_CHANGED,
+        "The mirror changed during the command.",
+        "Look again. The previous reading was discarded.",
+        retry_safe=False,
+    )
 
 
 def _read_screen(
-    platform: Platform, window: Window, command: str, watch: ConflictWatch | None
+    platform: Platform, window: Window, command: str, watch: ConflictWatch | None, baseline: FocusSample
 ) -> tuple[list[OcrToken], dict[str, Any] | None]:
     tokens = _watched(platform, window, watch, lambda: platform.recognize(window))
-    if watch is not None:
-        conflict = _conflict_refusal(command, watch, window)
-        if conflict is not None:
-            return [], conflict
+    failure = _after_read(platform, command, watch, window, baseline)
+    if failure is not None:
+        return [], failure
     return tokens, _classify(command, tokens)
 
 
@@ -249,7 +306,7 @@ def _resting_pointer(platform: Platform, command: str, window: Window) -> dict[s
         hit = platform.pointer_window_id()
     except Exception:
         hit = None
-    if hit is None or hit <= 0:
+    if interpret_window_number(hit) is None:
         return refusal(
             command,
             errors.ACTIVITY_UNKNOWN,
@@ -262,7 +319,7 @@ def _resting_pointer(platform: Platform, command: str, window: Window) -> dict[s
             command,
             errors.HUMAN_ACTIVE,
             "The pointer is on the mirror window.",
-            "Move the pointer off the phone window, then retry.",
+            "Keep the pointer off the phone window. Check the screen before any new action.",
             retry_safe=False,
         )
     return None
@@ -273,7 +330,8 @@ def _preface(
     command: str,
     *,
     needs_input: bool,
-    mode: str = "strict",
+    mode: str,
+    anchor: Window | None = None,
     watch: ConflictWatch | None = None,
 ) -> tuple[Window | None, FocusSample | None, dict[str, Any] | None]:
     if not platform.supported:
@@ -305,6 +363,8 @@ def _preface(
     window, failed = _require_window(platform, command)
     if failed is not None or window is None:
         return None, None, failed
+    if anchor is not None and window != anchor:
+        return None, None, _changed_window(command)
     if needs_input and not required_input_met(platform.input_checks()):
         return None, None, refusal(
             command,
@@ -328,11 +388,11 @@ def _preface(
                 command,
                 errors.ACTIVITY_UNKNOWN,
                 "Parallel mode has no conflict watch.",
-                "Use --mode strict.",
+                "Run quietphone doctor.",
                 retry_safe=False,
             )
         _note_parallel(platform, watch, sample, window)
-        blocked = _conflict_refusal(command, watch, window)
+        blocked = _conflict_refusal(command, watch)
         if blocked is not None:
             return None, None, blocked
     elif not focus_known(sample) or mirror_has_focus(sample, window.pid):
@@ -344,15 +404,14 @@ def _preface(
             retry_safe=False,
             focus=focus_report([sample], window.pid),
         )
-    elif needs_input:
+    else:
         resting = _resting_pointer(platform, command, window)
         if resting is not None:
             return None, None, resting
     confirmation = _watched(platform, window, watch, lambda: platform.confirm_window(window))
-    if watch is not None:
-        blocked = _conflict_refusal(command, watch, window)
-        if blocked is not None:
-            return None, None, blocked
+    blocked = _after_read(platform, command, watch, window, sample)
+    if blocked is not None:
+        return None, None, blocked
     if needs_input and confirmation != "confirmed":
         return None, None, refusal(
             command,
@@ -375,8 +434,8 @@ def _preface(
         return None, None, refusal(
             command,
             errors.DEVICE_IDENTITY_UNVERIFIED,
-            "The accessibility snapshot does not match the mirror window.",
-            "Run quietphone status. Do not continue against a different window.",
+            "agent-desktop could not confirm the mirror window for reading.",
+            "Check the connection and quietphone status. Session approval cannot override a failed window check.",
             retry_safe=False,
             focus=focus_report([sample], window.pid),
         )
@@ -389,72 +448,6 @@ def _target_key(window: Window) -> tuple[int, int, float, float, float, float]:
 
 def _session_matches(platform: Platform, window: Window) -> bool:
     return platform.session_target() == _target_key(window)
-
-
-def _same_window(before: Window, after: Window) -> bool:
-    return (
-        before.pid == after.pid
-        and before.window_id == after.window_id
-        and before.x == after.x
-        and before.y == after.y
-        and before.width == after.width
-        and before.height == after.height
-        and before.title == after.title
-    )
-
-
-def _reread(
-    platform: Platform,
-    window: Window,
-    command: str,
-    baseline: FocusSample,
-    *,
-    mode: str = "strict",
-    watch: ConflictWatch | None = None,
-) -> dict[str, Any] | None:
-    current, code = select_mirror(platform.list_windows(), process_running=platform.process_running())
-    if current is None or code is not None or not _same_window(window, current):
-        return refusal(
-            command,
-            errors.TARGET_CHANGED,
-            "The mirror changed before the action.",
-            "Look again. The previous coordinates were discarded.",
-            retry_safe=False,
-        )
-    if mode == "parallel":
-        sample = platform.sample_focus()
-        if watch is None:
-            return refusal(command, errors.ACTIVITY_UNKNOWN, "Parallel mode has no conflict watch.", "Use --mode strict.", retry_safe=False)
-        _note_parallel(platform, watch, sample, window)
-        return _conflict_refusal(command, watch, window)
-    if platform.idle_seconds() < IDLE_SECONDS:
-        return refusal(
-            command,
-            errors.HUMAN_ACTIVE,
-            "The Mac became active before the action.",
-            "QuietPhone did not send input.",
-            retry_safe=False,
-        )
-    sample = platform.sample_focus()
-    if not same_owner(baseline, sample) or mirror_has_focus(sample, window.pid):
-        return refusal(
-            command,
-            errors.FOCUS_CHANGED,
-            "Focus changed before the action.",
-            "QuietPhone did not send input.",
-            retry_safe=False,
-            focus=focus_report([baseline, sample], window.pid),
-        )
-    if not same_pointer(baseline, sample):
-        return refusal(
-            command,
-            errors.POINTER_CHANGED,
-            "The pointer moved before the action.",
-            "QuietPhone did not send input.",
-            retry_safe=False,
-            focus=focus_report([baseline, sample], window.pid),
-        )
-    return None
 
 
 def _classify(command: str, tokens: list[OcrToken]) -> dict[str, Any] | None:
@@ -487,19 +480,19 @@ def _public_match(token: OcrToken) -> dict[str, Any]:
     }
 
 
-def find_text(platform: Platform, query: str, *, mode: str = "strict") -> dict[str, Any]:
+def find_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE) -> dict[str, Any]:
     rejected = _accept_mode(platform, "find", mode)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
 
     def body() -> dict[str, Any]:
-        window, _baseline, failed = _preface(platform, "find", needs_input=False, mode=mode, watch=watch)
-        if failed is not None or window is None:
+        window, baseline, failed = _preface(platform, "find", needs_input=False, mode=mode, watch=watch)
+        if failed is not None or window is None or baseline is None:
             return failed or refusal(
                 "find", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False
             )
-        tokens, blocked = _read_screen(platform, window, "find", watch)
+        tokens, blocked = _read_screen(platform, window, "find", watch, baseline)
         if blocked is not None:
             return blocked
         if not tokens:
@@ -521,20 +514,20 @@ def find_text(platform: Platform, query: str, *, mode: str = "strict") -> dict[s
             data={"ambiguous": len(found) > 1, "matches": [_public_match(token) for token in found]},
         )
 
-    return _locked(platform, "find", body)
+    return _run_action(platform, "find", body, watch)
 
 
-def verify_text(platform: Platform, query: str, *, mode: str = "strict") -> dict[str, Any]:
+def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE) -> dict[str, Any]:
     rejected = _accept_mode(platform, "verify", mode)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
 
     def body() -> dict[str, Any]:
-        window, _baseline, failed = _preface(platform, "verify", needs_input=False, mode=mode, watch=watch)
-        if failed is not None or window is None:
+        window, baseline, failed = _preface(platform, "verify", needs_input=False, mode=mode, watch=watch)
+        if failed is not None or window is None or baseline is None:
             return failed or refusal("verify", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-        tokens, blocked = _read_screen(platform, window, "verify", watch)
+        tokens, blocked = _read_screen(platform, window, "verify", watch, baseline)
         if blocked is not None:
             return blocked
         if not tokens:
@@ -576,10 +569,10 @@ def verify_text(platform: Platform, query: str, *, mode: str = "strict") -> dict
             effect="contradicted",
         )
 
-    return _locked(platform, "verify", body)
+    return _run_action(platform, "verify", body, watch)
 
 
-def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str = "strict") -> dict[str, Any]:
+def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str = DEFAULT_MODE) -> dict[str, Any]:
     rejected = _accept_mode(platform, "wait", mode)
     if rejected is not None:
         return rejected
@@ -595,13 +588,17 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
 
     def body() -> dict[str, Any]:
         deadline = platform.monotonic() + timeout
-        while True:
-            window, _baseline, failed = _preface(platform, "wait", needs_input=False, mode=mode, watch=watch)
+        anchor = None
+        while anchor is None or platform.monotonic() < deadline:
+            window, baseline, failed = _preface(
+                platform, "wait", needs_input=False, mode=mode, watch=watch, anchor=anchor
+            )
             if failed is not None:
                 return failed
-            if window is None:
+            if window is None or baseline is None:
                 return refusal("wait", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-            tokens, blocked = _read_screen(platform, window, "wait", watch)
+            anchor = window
+            tokens, blocked = _read_screen(platform, window, "wait", watch, baseline)
             if blocked is not None:
                 return blocked
             found = candidates(tokens, query)
@@ -623,18 +620,26 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
                     retry_safe=True,
                     effect="unverified",
                 )
-            if platform.monotonic() >= deadline:
-                return refusal(
-                    "wait",
-                    errors.TARGET_NOT_FOUND,
-                    "The label did not appear before the timeout.",
-                    "Do not repeat an earlier tap just because the wait expired.",
-                    retry_safe=False,
-                    effect="unverified",
-                )
-            platform.sleep(WAIT_POLL_SECONDS)
+            wake = min(deadline, platform.monotonic() + WAIT_POLL_SECONDS)
+            while (remaining := wake - platform.monotonic()) > 0:
+                if watch is None:
+                    platform.sleep(remaining)
+                    break
+                platform.sleep(min(FOCUS_GUARD_INTERVAL_SECONDS, remaining))
+                _note_parallel(platform, watch, platform.sample_focus(), window)
+                conflict = _conflict_refusal("wait", watch)
+                if conflict is not None:
+                    return conflict
+        return refusal(
+            "wait",
+            errors.TARGET_NOT_FOUND,
+            "The label did not appear before the timeout.",
+            "Do not repeat an earlier tap just because the wait expired.",
+            retry_safe=False,
+            effect="unverified",
+        )
 
-    return _locked(platform, "wait", body)
+    return _run_action(platform, "wait", body, watch)
 
 
 def _recheck_screen(
@@ -642,10 +647,11 @@ def _recheck_screen(
     window: Window,
     query: str,
     point: tuple[int, int],
+    baseline: FocusSample,
     require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None = None,
     watch: ConflictWatch | None = None,
 ) -> dict[str, Any] | None:
-    tokens, blocked = _read_screen(platform, window, "tap", watch)
+    tokens, blocked = _read_screen(platform, window, "tap", watch, baseline)
     if blocked is not None:
         return blocked
     if require is None:
@@ -672,32 +678,31 @@ def _observe_guard(
     command: str,
     samples: list[FocusSample],
     *,
-    mode: str = "strict",
+    mode: str,
     watch: ConflictWatch | None = None,
+    sample: FocusSample | None = None,
 ) -> dict[str, Any] | None:
+    sample = sample or platform.sample_focus()
+    samples.append(sample)
     if mode == "parallel":
-        sample = platform.sample_focus()
-        samples.append(sample)
         if watch is None:
-            return refusal(command, errors.ACTIVITY_UNKNOWN, "Parallel mode has no conflict watch.", "Use --mode strict.", retry_safe=False)
+            return refusal(command, errors.ACTIVITY_UNKNOWN, "Parallel mode has no conflict watch.", "Run quietphone doctor.", retry_safe=False)
         _note_parallel(platform, watch, sample, window)
-        return _conflict_refusal(command, watch, window)
+        return _conflict_refusal(command, watch)
     if platform.idle_seconds() < IDLE_SECONDS:
         return refusal(
             command,
             errors.HUMAN_ACTIVE,
-            "The Mac became active immediately before input.",
+            "The Mac became active during the command.",
             "QuietPhone did not send input.",
             retry_safe=False,
             focus=focus_report(samples, window.pid),
         )
-    sample = platform.sample_focus()
-    samples.append(sample)
-    if not same_owner(baseline, sample) or mirror_has_focus(sample, window.pid):
+    if not focus_known(sample) or not same_owner(baseline, sample) or mirror_has_focus(sample, window.pid):
         return refusal(
             command,
             errors.FOCUS_CHANGED,
-            "Focus changed immediately before input.",
+            "Focus changed during the command.",
             "QuietPhone did not send input.",
             retry_safe=False,
             focus=focus_report(samples, window.pid),
@@ -706,12 +711,12 @@ def _observe_guard(
         return refusal(
             command,
             errors.POINTER_CHANGED,
-            "The pointer moved immediately before input.",
+            "The pointer moved during the command.",
             "QuietPhone did not send input.",
             retry_safe=False,
             focus=focus_report(samples, window.pid),
         )
-    return None
+    return _resting_pointer(platform, command, window)
 
 
 def _guard_focus(
@@ -720,7 +725,7 @@ def _guard_focus(
     window: Window,
     command: str,
     *,
-    mode: str = "strict",
+    mode: str,
     watch: ConflictWatch | None = None,
 ) -> tuple[list[FocusSample], dict[str, Any] | None]:
     samples = [baseline]
@@ -729,30 +734,8 @@ def _guard_focus(
         if failed is not None:
             return samples, failed
         platform.sleep(FOCUS_GUARD_INTERVAL_SECONDS)
-    # The last sleep is not proof. Recheck with no further wait.
-    failed = _observe_guard(platform, baseline, window, command, samples, mode=mode, watch=watch)
-    if failed is not None:
-        return samples, failed
-    current, code = select_mirror(platform.list_windows(), process_running=platform.process_running())
-    if current is None or code is not None or not _same_window(window, current):
-        return samples, refusal(
-            command,
-            errors.TARGET_CHANGED,
-            "The mirror changed immediately before input.",
-            "QuietPhone did not send input.",
-            retry_safe=False,
-            focus=focus_report(samples, window.pid),
-        )
-    if not _session_matches(platform, window):
-        return samples, refusal(
-            command,
-            errors.DEVICE_IDENTITY_UNVERIFIED,
-            "The approved target changed immediately before input.",
-            "Run quietphone session status. The previous approval was not used.",
-            retry_safe=False,
-            focus=focus_report(samples, window.pid),
-        )
-    return samples, None
+    # The last sleep is not proof. Recheck without another wait.
+    return samples, _commit_gate(platform, window, baseline, command, mode, watch, samples)
 
 
 def confirm_session(platform: Platform) -> dict[str, Any]:
@@ -833,18 +816,18 @@ def _commit_gate(
     command: str,
     mode: str,
     watch: ConflictWatch | None,
+    samples: list[FocusSample] | None = None,
 ) -> dict[str, Any] | None:
-    """Recheck the target immediately before mouse-down. Does not sleep or read OCR."""
-    current, code = select_mirror(platform.list_windows(), process_running=platform.process_running())
-    if current is None or code is not None or not _same_window(window, current):
-        return refusal(
-            command,
-            errors.TARGET_CHANGED,
-            "The mirror changed immediately before input.",
-            "Nothing was tapped.",
-            retry_safe=False,
-        )
-    if not _session_matches(platform, window):
+    """Recheck the approved target and take the last activity sample before posting."""
+    try:
+        current, code = select_mirror(platform.list_windows(), process_running=platform.process_running())
+        approved = _session_matches(platform, window)
+    finally:
+        # Release must see a fresh owner even when a window or session lookup fails.
+        sample = platform.sample_focus()
+    if code is not None or current != window:
+        return _changed_window(command)
+    if not approved:
         return refusal(
             command,
             errors.DEVICE_IDENTITY_UNVERIFIED,
@@ -852,40 +835,10 @@ def _commit_gate(
             "Run quietphone session status. Nothing was tapped.",
             retry_safe=False,
         )
-    if mode == "parallel":
-        sample = platform.sample_focus()
-        if watch is None:
-            return refusal(command, errors.ACTIVITY_UNKNOWN, "Parallel mode has no conflict watch.", "Use --mode strict.", retry_safe=False)
-        _note_parallel(platform, watch, sample, window)
-        return _conflict_refusal(command, watch, window)
-    if platform.idle_seconds() < IDLE_SECONDS:
-        return refusal(
-            command,
-            errors.HUMAN_ACTIVE,
-            "The Mac became active immediately before input.",
-            "QuietPhone did not send input.",
-            retry_safe=False,
-        )
-    sample = platform.sample_focus()
-    if not same_owner(baseline, sample) or mirror_has_focus(sample, window.pid):
-        return refusal(
-            command,
-            errors.FOCUS_CHANGED,
-            "Focus changed immediately before input.",
-            "QuietPhone did not send input.",
-            retry_safe=False,
-            focus=focus_report([baseline, sample], window.pid),
-        )
-    if not same_pointer(baseline, sample):
-        return refusal(
-            command,
-            errors.POINTER_CHANGED,
-            "The pointer moved immediately before input.",
-            "QuietPhone did not send input.",
-            retry_safe=False,
-            focus=focus_report([baseline, sample], window.pid),
-        )
-    return _resting_pointer(platform, command, window)
+    return _observe_guard(
+        platform, baseline, window, command, samples if samples is not None else [baseline],
+        mode=mode, watch=watch, sample=sample,
+    )
 
 
 def _report_tap(
@@ -905,12 +858,11 @@ def _report_tap(
     report["mirror_app_notified_active"] = True
     if mode == "parallel" and watch is not None:
         _note_parallel(platform, watch, after, window)
-        report.update(watch.fields(target_verified=watch.blocked() is None))
-        if watch.blocked() is not None:
+        if _after_read(platform, "tap", watch, window, baseline) is not None or not _session_matches(platform, window):
             return refusal(
                 "tap",
                 errors.DELIVERY_UNKNOWN,
-                "The mirror was touched around the submitted tap. It was not repeated.",
+                "The mirror could no longer be confirmed after the tap. It was not repeated.",
                 "Check the phone visually before any other action.",
                 retry_safe=False,
                 delivery="unknown",
@@ -920,19 +872,19 @@ def _report_tap(
         return make_result(
             "tap",
             ok=True,
-            message="Tap was submitted to the mirror window while other Mac apps stayed in use.",
+            message="Tap submitted at the text center. Check for the expected change with verify or wait. Do not replay.",
             delivery="submitted",
             effect="unverified",
             retry_safe=False,
             focus=report,
-            data={"label": query, "x": point[0], "y": point[1], "mode": "parallel"},
+            data={"label": query, "x": point[0], "y": point[1]},
         )
     if not same_owner(baseline, after) or mirror_has_focus(after, window.pid):
         return refusal(
             "tap",
             errors.FOCUS_CHANGED,
             "Focus changed around the submitted tap. It was not repeated.",
-            "Check the phone visually. Do not tap again unless the screen shows no change.",
+            "Check the phone visually. Do not repeat the tap.",
             retry_safe=False,
             delivery="submitted",
             effect="unverified",
@@ -943,7 +895,7 @@ def _report_tap(
             "tap",
             errors.POINTER_CHANGED,
             "The pointer changed around the submitted tap. It was not repeated.",
-            "Check the phone visually before trying again.",
+            "Check the phone visually. Do not repeat the tap.",
             retry_safe=False,
             delivery="submitted",
             effect="unverified",
@@ -966,7 +918,7 @@ def tap_text(
     query: str,
     *,
     require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None = None,
-    mode: str = "strict",
+    mode: str = DEFAULT_MODE,
 ) -> dict[str, Any]:
     rejected = _accept_mode(platform, "tap", mode)
     if rejected is not None:
@@ -977,7 +929,7 @@ def tap_text(
         window, baseline, failed = _preface(platform, "tap", needs_input=True, mode=mode, watch=watch)
         if failed is not None or window is None or baseline is None:
             return failed or refusal("tap", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-        tokens, blocked = _read_screen(platform, window, "tap", watch)
+        tokens, blocked = _read_screen(platform, window, "tap", watch, baseline)
         if blocked is not None:
             return blocked
         if require is None:
@@ -1019,17 +971,17 @@ def tap_text(
                     "Open the prepared page. A same-named button on another screen was not tapped.",
                     retry_safe=False,
                 )
-        drifted = _reread(platform, window, "tap", baseline, mode=mode, watch=watch)
+        drifted = _commit_gate(platform, window, baseline, "tap", mode, watch)
         if drifted is not None:
             return drifted
-        restale = _recheck_screen(platform, window, query, point, require, watch)
+        restale = _recheck_screen(platform, window, query, point, baseline, require, watch)
         if restale is not None:
             return restale
         guarded, guard_failure = _guard_focus(platform, baseline, window, "tap", mode=mode, watch=watch)
         if guard_failure is not None:
             return guard_failure
         if require is not None:
-            final_tokens, final_block = _read_screen(platform, window, "tap", watch)
+            final_tokens, final_block = _read_screen(platform, window, "tap", watch, baseline)
             if final_block is not None:
                 return final_block
             if require(final_tokens, window) != point:
@@ -1045,25 +997,11 @@ def tap_text(
             return posture
 
         def probe() -> None:
-            sample = platform.sample_focus()
-            if not _session_matches(platform, window):
-                raise errors.NotDeliveredError(
-                    errors.DEVICE_IDENTITY_UNVERIFIED, "The approval ended before the press. No tap was made."
-                )
-            if mode == "parallel":
-                if watch is None:
-                    raise errors.DeliveryUnknownError("activity during delivery")
-                _note_parallel(platform, watch, sample, window)
-                if watch.blocked() is not None:
-                    raise errors.DeliveryUnknownError("mirror conflict during delivery")
-                return
-            if (
-                platform.idle_seconds() < IDLE_SECONDS
-                or not same_owner(baseline, sample)
-                or not same_pointer(baseline, sample)
-                or mirror_has_focus(sample, window.pid)
-            ):
-                raise errors.DeliveryUnknownError("activity during delivery")
+            # The poster preserves this refusal up to mouse-down. Once a press has
+            # started, it finishes the pair and converts every veto to unknown delivery.
+            veto = _commit_gate(platform, window, baseline, "tap", mode, watch)
+            if veto is not None:
+                raise errors.NotDeliveredError(veto["code"], veto["message"])
 
         try:
             platform.submit_tap(window, point[0], point[1], probe)
@@ -1092,10 +1030,10 @@ def tap_text(
         except Exception as exc:
             return _host_failure("tap", exc, posted=True)
 
-    return _locked(platform, "tap", body)
+    return _run_action(platform, "tap", body, watch)
 
 
-def read_screen_tokens(platform: Platform, *, mode: str = "strict") -> tuple[list[OcrToken] | None, dict[str, Any] | None]:
+def read_screen_tokens(platform: Platform, *, mode: str = DEFAULT_MODE) -> tuple[list[OcrToken] | None, dict[str, Any] | None]:
     """One locked reading for in-process checks. Does not submit input."""
     rejected = _accept_mode(platform, "verify", mode)
     if rejected is not None:
@@ -1105,16 +1043,16 @@ def read_screen_tokens(platform: Platform, *, mode: str = "strict") -> tuple[lis
     watch = ConflictWatch() if mode == "parallel" else None
 
     def body() -> dict[str, Any]:
-        window, _baseline, failed = _preface(platform, "verify", needs_input=False, mode=mode, watch=watch)
-        if failed is not None or window is None:
+        window, baseline, failed = _preface(platform, "verify", needs_input=False, mode=mode, watch=watch)
+        if failed is not None or window is None or baseline is None:
             return failed or refusal("verify", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
-        tokens, blocked = _read_screen(platform, window, "verify", watch)
+        tokens, blocked = _read_screen(platform, window, "verify", watch, baseline)
         if blocked is not None:
             return blocked
         found.extend(tokens)
         return make_result("verify", ok=True, message="One screen reading.", effect="not_checked")
 
-    result = _locked(platform, "verify", body)
+    result = _run_action(platform, "verify", body, watch)
     if not result["ok"]:
         return None, result
     return found, None
@@ -1236,17 +1174,20 @@ def capabilities() -> dict[str, Any]:
     return make_result(
         "capabilities",
         ok=True,
-        message="v0.1.0 supports observation and one background tap. Parallel mode is experimental. Other gestures are refused.",
+        message=f"v{__version__} reads and taps in parallel by default. Use --mode strict to require an idle Mac.",
         data={
             "supported": ["doctor", "status", "inspect", "permissions", "capabilities", "find", "verify", "wait", "session", "tap", "focus-test", "skill"],
             "unsupported": ["type", "scroll", "swipe", "drag", "key", "screenshot", "launch", "unlock", "clipboard"],
             "foreground_fallback": False,
             "effect_of_tap": "unverified until a later verify or wait",
-            "modes": {"default": "strict", "parallel": "experimental"},
+            "modes": {"default": DEFAULT_MODE, "parallel": "default", "strict": "opt-in"},
+            "parallel_activity": "Other Mac activity is reported in focus.human_activity_observed and does not block.",
+            "tap_target": "center of the exact text label",
             "parallel_blocks": [
                 "mirror foreground or keyboard focus",
                 "pointer on the mirror window",
                 "unknown pointer window or focus",
+                "mirror off the current Space or visibility unknown",
                 "moved, resized, expired, or unverified target",
             ],
         },

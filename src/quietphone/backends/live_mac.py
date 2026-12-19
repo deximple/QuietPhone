@@ -3,7 +3,7 @@
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -140,7 +140,7 @@ def _live_services() -> MacServices:
             return "unavailable"
         from quietphone.backends.agent_desktop import confirm
 
-        def run(args: list[str], env: dict[str, str]) -> tuple[int, str]:
+        def run(args: Sequence[str], env: Mapping[str, str]) -> tuple[int, str]:
             completed = subprocess.run(
                 list(args), capture_output=True, text=True, timeout=8, env=dict(env), check=False
             )
@@ -315,14 +315,15 @@ def _skylight_present() -> bool:
 
 
 def _read_vision(path: Path, width: float, height: float) -> list[OcrToken]:
-    import Vision
-    from Foundation import NSURL
+    # PyObjC resolves these framework symbols dynamically.
+    vision: Any = __import__("Vision")
+    foundation: Any = __import__("Foundation")
 
-    request = Vision.VNRecognizeTextRequest.alloc().init()
+    request = vision.VNRecognizeTextRequest.alloc().init()
     request.setRecognitionLanguages_(["ko-KR", "en-US"])
-    request.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate)
-    handler = Vision.VNImageRequestHandler.alloc().initWithURL_options_(
-        NSURL.fileURLWithPath_(str(path)), None
+    request.setRecognitionLevel_(vision.VNRequestTextRecognitionLevelAccurate)
+    handler = vision.VNImageRequestHandler.alloc().initWithURL_options_(
+        foundation.NSURL.fileURLWithPath_(str(path)), None
     )
     ok, _error = handler.performRequests_error_([request], None)
     if not ok:

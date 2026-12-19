@@ -8,7 +8,9 @@ there is no call here that sets it.
 """
 
 import ctypes
+import math
 import struct
+import time
 from collections.abc import Callable
 
 from quietphone.config import (
@@ -16,6 +18,7 @@ from quietphone.config import (
     APP_DEACTIVATED,
     APP_EVENT,
     EVENT_RECORD_LENGTH,
+    FOCUS_GUARD_INTERVAL_SECONDS,
     MOUSE_DOWN,
     MOUSE_UP,
     TAP_HOLD_SECONDS,
@@ -24,7 +27,6 @@ from quietphone.config import (
 )
 from quietphone.errors import (
     DELIVERY_UNKNOWN,
-    FOCUS_CHANGED,
     HOST_FAILURE,
     UNSUPPORTED_OS,
     DeliveryUnknownError,
@@ -88,35 +90,52 @@ def post_tap(
     probe: Callable[[], None] | None = None,
     *,
     pause: Callable[[float], None] = _no_pause,
+    monotonic: Callable[[], float] = time.monotonic,
     taken_over: Callable[[], bool] | None = None,
 ) -> None:
     """Prepare the app, post one down and one up, then release the app.
 
-    probe runs three times: after the app is prepared, when a failure still means nothing
-    was pressed; while the press is held, when a failure completes the pair and is unknown;
-    and after the pair, when a failure is unknown. Nothing here ever posts a second press.
+    Probe before preparation and throughout all pauses. Before a positioned
+    down a veto prevents the tap. Once down is attempted, failures are unknown.
     """
-    serial = poster.process_serial(pid)
+
+    def guarded_pause(seconds: float) -> None:
+        if probe is None:
+            pause(seconds)
+            return
+        # Schedule against the start of this phase so probes don't add a
+        # full lookup's latency to every interval, especially during hold.
+        start = monotonic()
+        interval = FOCUS_GUARD_INTERVAL_SECONDS
+        for step in range(1, math.ceil(seconds / interval) + 1):
+            delay = start + min(step * interval, seconds) - monotonic()
+            if delay > 0:
+                pause(delay)
+            probe()
+            if monotonic() >= start + seconds:
+                break
+
     try:
-        _prepare(poster, serial, window_id, pause, probe)
-        poster.post_record(serial, encode_mouse_record(MOUSE_DOWN, window_id, gx, gy, lx, ly))
+        serial = poster.process_serial(pid)
+        if probe is not None:
+            probe()
+    except NotDeliveredError:
+        raise
+    except Exception as exc:
+        raise NotDeliveredError(HOST_FAILURE, "The mirror could not be checked before posting.") from exc
+
+    try:
+        _prepare(poster, serial, window_id, guarded_pause)
         try:
-            pause(TAP_HOLD_SECONDS)
-            if probe is not None:
-                probe()
-        except DeliveryUnknownError:
-            _complete_up(poster, serial, window_id, gx, gy, lx, ly)
-            raise
+            poster.post_record(serial, encode_mouse_record(MOUSE_DOWN, window_id, gx, gy, lx, ly))
+            try:
+                guarded_pause(TAP_HOLD_SECONDS)
+            finally:
+                # Even a takeover ends the press. Never repeat a failed up.
+                poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
+            guarded_pause(TAP_SETTLE_SECONDS)
         except Exception as exc:
-            _complete_up(poster, serial, window_id, gx, gy, lx, ly)
-            raise DeliveryUnknownError("mouse-up result is unknown") from exc
-        poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
-        pause(TAP_SETTLE_SECONDS)
-        try:
-            if probe is not None:
-                probe()
-        except Exception as exc:
-            raise DeliveryUnknownError("activity right after the press") from exc
+            raise DeliveryUnknownError("The press may have reached the mirror.") from exc
     finally:
         _release(poster, serial, window_id, taken_over)
 
@@ -126,7 +145,6 @@ def _prepare(
     serial: object,
     window_id: int,
     pause: Callable[[float], None],
-    probe: Callable[[], None] | None,
 ) -> None:
     """Make the app believe it is active and its window key. Nothing is pressed yet."""
     try:
@@ -135,17 +153,10 @@ def _prepare(
         poster.post_record(serial, encode_key_window_record(MOUSE_DOWN, window_id))
         poster.post_record(serial, encode_key_window_record(MOUSE_UP, window_id))
         pause(TAP_PREPARE_SECONDS)
-    except Exception as exc:
-        raise NotDeliveredError(HOST_FAILURE, "The mirror could not be prepared. No tap was made.") from exc
-    if probe is None:
-        return
-    try:
-        probe()
     except NotDeliveredError:
         raise
     except Exception as exc:
-        message = "Focus or the pointer changed while the mirror was being prepared. No tap was made."
-        raise NotDeliveredError(FOCUS_CHANGED, message) from exc
+        raise NotDeliveredError(HOST_FAILURE, "The mirror could not be prepared. No tap was made.") from exc
 
 
 def _release(poster: RecordPoster, serial: object, window_id: int, taken_over: Callable[[], bool] | None) -> None:
@@ -155,21 +166,6 @@ def _release(poster: RecordPoster, serial: object, window_id: int, taken_over: C
             return
         poster.post_record(serial, encode_app_record(window_id, APP_DEACTIVATED))
     except Exception:  # The tap result matters more. The next real activation resets this state.
-        return
-
-
-def _complete_up(
-    poster: RecordPoster,
-    serial: object,
-    window_id: int,
-    gx: float,
-    gy: float,
-    lx: float,
-    ly: float,
-) -> None:
-    try:
-        poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
-    except Exception:
         return
 
 

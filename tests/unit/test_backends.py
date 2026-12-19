@@ -177,7 +177,11 @@ def test_skill_apply_is_opt_in(tmp_path: Path) -> None:
     applied = install_skill(dest, apply=True)
     assert applied["ok"] is True
     text = (dest / "SKILL.md").read_text(encoding="utf-8")
-    assert "quietphone-skill-marker: v0.1.0" in text
+    assert "quietphone-skill-marker: v0.2.0" in text
+    assert text == (Path("skills") / "quietphone" / "SKILL.md").read_text(encoding="utf-8")
+    (dest / "SKILL.md").write_text("quietphone-skill-marker: v0.1.0\n", encoding="utf-8")
+    assert install_skill(dest, apply=True)["ok"] is True
+    assert (dest / "SKILL.md").read_text(encoding="utf-8") == text
     (dest / "SKILL.md").write_text("foreign", encoding="utf-8")
     assert uninstall_skill(dest, apply=True)["ok"] is False
     (dest / "SKILL.md").unlink()
@@ -238,3 +242,24 @@ def test_src_has_no_foreground_fallback() -> None:
         text = path.read_text(encoding="utf-8")
         for item in banned:
             assert item not in text
+
+
+def test_skill_upgrade_respects_unmanaged_files_and_symlinks(tmp_path: Path) -> None:
+    target = tmp_path / "SKILL.md"
+    target.write_text("Example: quietphone-skill-marker: v0.1.0", encoding="utf-8")
+    assert not install_skill(tmp_path, apply=True)["ok"]
+    assert not uninstall_skill(tmp_path, apply=True)["ok"]
+    target.unlink()
+    other = tmp_path / "other.md"
+    original = "quietphone-skill-marker: v0.1.0\n"
+    other.write_text(original, encoding="utf-8")
+    target.symlink_to(other)
+    assert not install_skill(tmp_path, apply=True)["ok"]
+    assert not uninstall_skill(tmp_path, apply=True)["ok"]
+    assert other.read_text(encoding="utf-8") == original
+
+
+@pytest.mark.parametrize("count", [None, False, "0", 0.0, 1, -1])
+def test_only_an_integer_zero_confirms_a_mirror(count) -> None:
+    data = {"app": "iPhone Mirroring", "window": {"id": "w-12"}, "ref_count": count}
+    assert interpret({"ok": True, "data": data}, 12) == "rejected"

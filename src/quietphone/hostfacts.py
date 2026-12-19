@@ -11,6 +11,7 @@ _OBSERVE = (
     "pyobjc_importable",
     "screen_capture",
     "mirror_process_running",
+    "pointer_hit_test",
 )
 _INPUT = _OBSERVE + (
     "post_event",
@@ -18,7 +19,6 @@ _INPUT = _OBSERVE + (
     "skylight_library_present",
     "agent_desktop_on_path",
     "interpreter_stable",
-    "pointer_hit_test",
 )
 
 

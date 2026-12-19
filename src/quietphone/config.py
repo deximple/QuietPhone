@@ -1,5 +1,10 @@
 """Fixed product limits. These are policy, not tuning knobs."""
 
+from quietphone import __version__
+
+DEFAULT_MODE = "parallel"
+MODES = (DEFAULT_MODE, "strict")
+
 BUNDLE_ID = "com.apple.ScreenContinuity"
 MIRROR_APP_NAMES = frozenset({"iPhone Mirroring", "iPhone 미러링"})
 GENERIC_TITLES = frozenset({"", "iphone", "iphone mirroring", "iphone 미러링"})
@@ -28,7 +33,8 @@ FOCUS_TEST_SAMPLES = 20
 MAX_FOCUS_SAMPLES = 200
 WAIT_POLL_SECONDS = 0.2
 MAX_WAIT_SECONDS = 30
-SKILL_MARKER = "quietphone-skill-marker: v0.1.0"
+SKILL_MARKER = f"quietphone-skill-marker: v{__version__}"
+SKILL_MARKERS = frozenset({SKILL_MARKER, "quietphone-skill-marker: v0.1.0"})
 
 EVENT_RECORD_LENGTH = 0xF8
 MOUSE_DOWN = 1

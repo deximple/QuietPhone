@@ -6,7 +6,9 @@ from typing import Any, TypeVar
 
 from quietphone.backends.locking import FileLock
 from quietphone.backends.skylight import RecordPoster, post_tap
+from quietphone.discovery import select_mirror
 from quietphone.errors import HOST_FAILURE, TARGET_CHANGED, NotDeliveredError
+from quietphone.focus import focus_known, mirror_has_focus
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
 
 T = TypeVar("T")
@@ -83,6 +85,8 @@ class MacPlatform:
         return self._services.idle_seconds()
 
     def sample_focus(self) -> FocusSample:
+        # A failed read must not authorize deactivation using a stale owner.
+        self._last_sample = None
         self._last_sample = self._services.sample_focus()
         return self._last_sample
 
@@ -139,7 +143,9 @@ class MacPlatform:
 
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
         try:
-            current = next((item for item in self.list_windows() if item.window_id == window.window_id), None)
+            current, _code = select_mirror(self.list_windows(), process_running=self.process_running())
+            if current != window:
+                raise NotDeliveredError(TARGET_CHANGED, "The mirror changed before posting")
             poster = self._services.open_poster()
         except NotDeliveredError:
             raise
@@ -149,15 +155,8 @@ class MacPlatform:
         def taken_over() -> bool:
             """The caller's last sample, so releasing the app never reads focus on its own."""
             sample = self._last_sample
-            return sample is None or window.pid in (sample.front_pid, sample.keyboard_pid)
+            return sample is None or not focus_known(sample) or mirror_has_focus(sample, window.pid)
 
-        if current is None or (current.x, current.y, current.width, current.height) != (
-            window.x,
-            window.y,
-            window.width,
-            window.height,
-        ):
-            raise NotDeliveredError(TARGET_CHANGED, "The mirror moved before posting")
         try:
             post_tap(
                 poster,
@@ -169,6 +168,7 @@ class MacPlatform:
                 float(local_y),
                 probe,  # type: ignore[arg-type]
                 pause=self._services.sleep,
+                monotonic=self._services.monotonic,
                 taken_over=taken_over,
             )
         except NotDeliveredError:

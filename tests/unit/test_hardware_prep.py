@@ -80,8 +80,8 @@ def test_post_tap_target_change_is_not_a_pass(mode: str, mutate, reason: str) ->
     assert report["verdict"]["state"] == "unverified"
 
 
-def test_hardware_mode_defaults_to_strict_and_rejects_other_values() -> None:
-    assert hardware_mode(None) == "strict"
+def test_hardware_mode_defaults_to_parallel_and_rejects_other_values() -> None:
+    assert hardware_mode(None) == "parallel"
     assert hardware_mode("strict") == "strict"
     assert hardware_mode("parallel") == "parallel"
     with pytest.raises(ValueError):

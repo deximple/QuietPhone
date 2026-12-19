@@ -11,48 +11,48 @@ CLI
 
 The session never imports SkyLight. Tests pass a fake platform. Importing `quietphone.cli` does not open the private framework.
 
-## Order for a tap in strict mode
+## Order for a tap
 
 1. Lock the device file so a second process is `DEVICE_BUSY`.
 2. For input, require the same dependency set doctor uses for `input_ready`, including Accessibility. Observation still requires screen capture.
 3. Select one portrait `com.apple.ScreenContinuity` window. Two candidates is `WINDOW_AMBIGUOUS`. The largest window is not chosen.
-4. Yield when the Mac was used in the last 1.5 seconds.
-5. Refuse when focus is unknown, the mirror is already frontmost, or the topmost window under the pointer is the mirror or cannot be identified.
+4. In the default `parallel` mode, record recent Mac activity when available. With `--mode strict`, yield if the Mac was used in the last 1.5 seconds.
+5. Refuse when focus is unknown, the mirror is frontmost or has keyboard focus, or the topmost window under the pointer is the mirror or cannot be identified. Parallel mode also requires the mirror to be on the current Space.
 6. For input, require an agent-desktop snapshot whose app and window id match and whose interactive ref count is 0. `unavailable` refuses the tap.
 7. For input, require `quietphone session confirm` for this pid, window id, and geometry, plus the process launch epoch, mirror generation, and an unexpired wall-clock time. The record does not store a title or a model. `session status` reports why it is invalid. `session clear` deletes it.
 8. OCR the window in a private temp directory and delete the file.
 9. Refuse disconnect, sensitive, and instruction-like text without echoing it.
-10. Require one token whose whole text is the label, at or above confidence 0.5, inside the safe region. A second copy at any confidence is ambiguous.
-11. Re-read the window, idle time, focus, and pointer.
+10. Require one token whose whole text is the label, at or above confidence 0.5, inside the safe region. A second copy at any confidence is ambiguous. The tap point is the text center. No icon position is inferred.
+11. Recheck the window, focus, pointer, and activity rule for the selected mode.
 12. OCR again. If the label, point, or match count changed, return `TARGET_CHANGED`. If the screen now looks sensitive or disconnected, return that code. Do not post.
-13. Sample focus four times, 25 ms apart. Any global change cancels the post.
-14. After the last wait, and with no extra sleep, check idle time, focus, pointer, and the approved window again.
+13. Sample focus four times, 25 ms apart. A conflict under the selected mode cancels the post.
+14. After the last wait, recheck the activity rule, focus, pointer, and approved window.
 15. A fixture tap reads the screen once more. One reading must still be the untouched fixture, including exactly one valid run id.
 16. Immediately after that reading, with no sleep and no further OCR, recheck the window, the session expiry, and the activity rule. A change here cancels the post. Nothing has been submitted.
-17. Prepare the mirror app: send it an "application activated" event record, then a press with no location that makes its window key. Check focus, the pointer, and the approval again. A change here means nothing was pressed, and the app is told it is inactive again.
-18. Post mouse-down, hold 50 ms, check again, then mouse-up. Activity during the hold completes the single pair and returns `DELIVERY_UNKNOWN`. It does not start a second tap.
-19. Wait 200 ms, check once more, and send "application deactivated", unless the person now has the mirror in front. Their session is not deactivated under them.
+17. Check again before preparing the app. Send an "application activated" record, then a press with no location that makes its window key. Check throughout both preparation waits. A veto here prevents the positioned press.
+18. Post mouse-down, hold for about 50 ms, then send mouse-up. If a conflict occurs during the hold, finish the pair once and return `DELIVERY_UNKNOWN`.
+19. Keep checking during the 200 ms settling period. Skip deactivation if the mirror has focus or the focus owner is unknown. Checks during preparation, hold, and settling target 25 ms intervals. System calls may take longer.
 20. Sample focus again. A change after a finished pair is reported and not retried.
 
 ## Modes
 
-`strict` is the default and follows the order above. Steps 4, 5, 11, 13, and 14 are the global idle and pointer rules. Parallel mode replaces those checks with the conflict watch and still runs the window, session, OCR, and post steps.
+`find`, `verify`, `wait`, and `tap` default to `parallel`. Explicit `--mode parallel` has the same effect. Typing, scrolling, pointer motion, and app switches in other Mac apps can continue. QuietPhone includes recent activity in `focus.human_activity_observed` when it can read the system idle timer. Neither recent activity nor an unavailable idle reading blocks a parallel command on its own. `--mode strict` keeps the previous Mac-wide idle rule and rejects changes to focus or the pointer around a tap.
 
-`parallel` is experimental. `find`, `verify`, `wait`, and `tap` accept `--mode parallel`. It does not read global idle. Typing, scrolling, pointer motion, and app switches in other Mac apps continue. It refuses when the mirror is frontmost, when the mirror process has keyboard focus, when the topmost window under the pointer is the mirror, when the mirror is not on the current Space, or when focus or the hit test cannot be trusted. The hit test is `NSWindow.windowNumberAtPoint` in the same coordinate space as `NSEvent.mouseLocation`. Rectangle inclusion is not the decision. A covered phone, a negative coordinate on another display, and a Retina scale stay inside that AppKit call.
+Parallel mode refuses even a read when the mirror is frontmost, holds keyboard focus, sits under the pointer, or is off the current Space. Unknown focus or an untrusted hit test also stops the command. AppKit’s `NSWindow.windowNumberAtPoint` and `NSEvent.mouseLocation` use the same coordinate space. A window covering the mirror can own the pointer even inside the mirror’s rectangle.
 
-A conflict seen once during the command stays. Capture, OCR, and the agent-desktop call run on a worker thread while the main thread samples. It waits 25 ms between samples, and 34 samples in 1.3 seconds were measured on one Mac. `NSWindow.windowNumberAtPoint` answers 0 for every point until the process has a shared `NSApplication`, so the adapter creates one and treats 0 as unknown. That does not activate anything. Observation also stops when the mirror itself is the conflict. It does not stop because another app is in use, and it does not change focus.
+A conflict seen once during the command stays. Capture, OCR, and the agent-desktop call run on a worker thread while the main thread samples. A `wait` that detects a different mirror between polls returns `TARGET_CHANGED`. On the development Mac, v0.1 recorded 34 samples in 1.3 seconds. `NSWindow.windowNumberAtPoint` returned 0 for every point until the process had a shared `NSApplication`. The adapter creates one without requesting activation and treats 0 as unknown.
 
 `foreground_preserved` and `pointer_unchanged_at_samples` remain in the focus report. In parallel mode they are not a failure on their own. The separate fields are `human_activity_observed`, `mirror_interaction_detected`, `mirror_received_system_focus`, `foreground_changed`, `pointer_changed`, `automation_requested_activation`, `automation_requested_pointer_movement`, `input_target_verified`, `conflict_detected`, and `attribution_unknown`. The two automation flags stay false. QuietPhone does not activate a window and does not move the pointer.
 
-A host that cannot hit-test refuses parallel commands and every tap. `doctor` reports it as `pointer_hit_test`.
+A host that cannot hit-test refuses all four commands. `doctor` reports it as `pointer_hit_test`.
 
-An unexpected failure before the post returns `HOST_FAILURE`. One after the post returns `DELIVERY_UNKNOWN`, so the caller still learns that input was sent. The default stays strict until a real parallel tap is hardware-verified.
+An unexpected host failure before the press returns `HOST_FAILURE`. An error once a positioned press may have started returns `DELIVERY_UNKNOWN`. Check `delivery` even on an error. Never replay a tap when `retry_safe` is false or `delivery` is `unknown`.
 
 The check in step 16 and the SkyLight mouse-down are still separate. A change in that gap can make delivery unknown. That pair is not replayed.
 
 ## Why the app is told it is active
 
-On a real iPhone, only the first press after a real activation of the mirror changed the phone. The next two were submitted and did nothing, with a 50 ms hold as well. With the activated and deactivated event records around the press, the same screen responded. Both upstream projects do the same. These are records sent to one process. They are not a request to WindowServer, the front process and the keyboard owner of the Mac stay where they were, and every tap checks that. A submitted tap reports `mirror_app_notified_active: true`.
+During [v0.1 hardware checks](verification.md), only the first press after a real activation of the mirror changed the phone. The next two were submitted and did nothing, even with a 50 ms hold. With the activated and deactivated event records around the press, the same screen responded. Both upstream projects do the same. These records go to one process. QuietPhone never asks WindowServer to bring the mirror forward. A submitted tap reports `mirror_app_notified_active: true`.
 
 `window_identity` answers whether one portrait mirror window is selected. `device_identity` is `session_confirmed` only after session confirm matches that window. `device_model` stays `unverified`.
 
