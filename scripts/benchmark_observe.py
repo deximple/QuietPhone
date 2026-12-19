@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 from statistics import median
-from time import perf_counter_ns
+from time import monotonic, perf_counter_ns
 from typing import Any
 
 STEPS = [
@@ -32,17 +32,23 @@ def child(folder: Path, index: int) -> int:
 
     from quietphone import cli
     from quietphone.backends.live_mac import _read_capture
+    from quietphone.backends.vision_process import VisionProcess
     from quietphone.models import Window
 
     world = World(folder, window=Window(123, 456, "", 0, 0, 400, 866))
     frame = max(index, 0)
+    worker = VisionProcess()
+    services = world.platform._services
+    services.monotonic = monotonic
+    services.prepare_reader = lambda: worker.start(warm=False)
+    services.end_observation = worker.close
 
     def read(win, command, poll):
         nonlocal frame
         path = folder / f"{frame}.png"
         frame += 1
         with objc.autorelease_pool():
-            return _read_capture(path, win, command, poll)
+            return _read_capture(path.read_bytes(), win, command, poll, reader=worker)
 
     world.platform._services.recognize_frame = read
     argv = ["observe"] if index < 0 else STEPS[index][0]

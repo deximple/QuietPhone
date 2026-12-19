@@ -246,15 +246,18 @@ class _Run:
         self.guard(before, anchor)
         self.post(action, point, before)
         previous: SearchView | None = None
-        poll = FramePoll()
         deadline = self.platform.monotonic() + 6
+        poll = FramePoll(deadline=deadline)
         while self.platform.monotonic() < deadline:
             if chain and previous is not None:
                 self.check_host()
             captured = self.platform.monotonic()
             if captured >= deadline:
                 break
-            after = self.read(poll=poll)
+            try:
+                after = self.read(poll=poll)
+            except errors.ObservationExpired:
+                break
             if self.platform.monotonic() > deadline:
                 break
             if accepts(after):

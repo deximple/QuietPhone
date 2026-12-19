@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "quietphone"
-version = "0.6.0"
+version = "0.7.0"
 description = "Background iPhone Mirroring control for local AI agents. The Mac stays in the foreground."
 readme = "README.md"
 license = "MIT"
@@ -30,6 +30,7 @@ classifiers = [
 dependencies = [
     "pyobjc-framework-ApplicationServices>=11; sys_platform == 'darwin'",
     "pyobjc-framework-Cocoa>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-CoreText>=11; sys_platform == 'darwin'",
     "pyobjc-framework-Quartz>=11; sys_platform == 'darwin'",
     "pyobjc-framework-Vision>=11; sys_platform == 'darwin'",
 ]
@@ -44,6 +45,17 @@ quietphone = "quietphone.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-cov>=6.0", "ruff>=0.8"]
+
+# Build from a clean set of sources even in a linked worktree or an unpacked archive.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/.github/**/*.yml", "/.github/*.md", "/.gitignore", "/.python-version",
+    "/*.md", "/LICENSE", "/NOTICE", "/pyproject.toml", "/uv.lock",
+    "/docs/**/*.md", "/docs/images/*.svg", "/docs/evidence/**/*.json",
+    "/examples/*.md", "/scripts/*.py", "/skills/**/SKILL.md",
+    "/src/**/*.py", "/src/quietphone/data/SKILL.md",
+    "/tests/**/*.py", "/tests/fixtures/*.html",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/quietphone"]

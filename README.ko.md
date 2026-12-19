@@ -50,7 +50,9 @@
 
 ## 하는 일
 
-**v0.6.0** · 화면을 여러 번 확인할 때 `quietphone observe --json`을 한 번만 실행하세요. 응답을 보고 다음 질문을 보낼 수 있습니다. 매번 같은 창인지 확인하고 화면을 새로 읽습니다. [연속 읽기 예제](docs/observe.md) · [측정 결과](docs/performance-0.6.md)
+**v0.7.0** · 아이폰 화면을 읽지 않고 `uv run --locked quietphone doctor --ocr`로 한국어와 영어 인식 시간을 확인하세요. 창을 확인하는 동안 별도 프로세스에서 OCR을 준비합니다. 미러링 창을 직접 조작하면 `parallel` 모드는 감지한 시점에 OCR 대기를 중단합니다. [성능 비교와 한계](docs/performance-0.7.md)
+
+화면을 여러 번 확인할 때 `quietphone observe --json`을 한 번만 실행하세요. 응답을 보고 다음 질문을 보낼 수 있습니다. 매번 같은 창인지 확인하고 화면을 새로 읽습니다. [연속 읽기 예제](docs/observe.md) · [네 번 연속 읽기](docs/performance-0.6.md)
 
 ```sh
 printf '%s\n' '{"find":["설정","Bluetooth"]}' '{"any":["Bluetooth","정보"],"timeout":5}' |
@@ -146,7 +148,8 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 
 | 명령 | 하는 일 | 입력을 보내는가 |
 |---|---|---|
-| `doctor` | 맥을 점검합니다: 권한, 보조 프로그램, 포인터 아래 창 판별 | 아니요 |
+| `doctor` | 권한, 보조 프로그램, 포인터 아래 창 판별을 점검합니다 | 아니요 |
+| `doctor --ocr` | 합성 이미지로 한·영 OCR 첫 실행과 반복 실행 시간을 확인합니다 | 아니요 |
 | `status` · `inspect` | 미러 창을 찾습니다. 화면의 글은 내보내지 않습니다 | 아니요 |
 | `session confirm` · `status` · `clear` | 대상 창을 승인, 확인, 해제합니다 | 아니요 |
 | `find 글` | 그 글이 들어 있는 라벨을 나열합니다 | 아니요 |
@@ -192,7 +195,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `MIRROR_NOT_CONNECTED` · `MIRROR_NOT_RUNNING` | 미러가 멈췄거나, 끊겼거나, 닫혔습니다 | 직접 다시 연결합니다 |
 | `DEVICE_IDENTITY_UNVERIFIED` | 이 창에 대한 승인이 없거나 agent-desktop이 창을 확인하지 못했습니다 | 연결 상태와 `session status`를 확인하고 의도한 창만 승인합니다 |
 | `DELIVERY_UNKNOWN` | 탭이 전달됐을 수 있습니다 | `verify`로 확인하고 다시 누르지 않습니다 |
-| `HOST_FAILURE` | macOS 호출이나 agent-desktop이 실패했습니다 | `doctor`를 실행합니다 |
+| `HOST_FAILURE` | 시스템 호출, 창 확인 또는 OCR에 실패했습니다 | `data.error`가 `VisionTimeout`이면 `doctor --ocr`로 점검합니다. 이전 입력을 반복하지 않습니다 |
 
 종료 코드: `0` 완료, `2` 사용법, `3` 거절, `4` 없음 또는 미러 없음, `5` 모호함, `6` 전달이나 효과를 모름.
 

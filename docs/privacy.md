@@ -14,7 +14,11 @@ Defaults:
 - A verification result selects matching strings from the supplied expectations. It never returns other labels from the destination. Local timing fields contain durations only. Command arguments and JSON may be visible in shell history or caller logs. Avoid personal data in queries.
 - `status` hides the window title unless `--show-title` is set. The title can identify a phone.
 
-Captures go through `process_private_capture`, which uses a `0700` temporary directory and deletes the file before returning. Normal returns and handled errors clean up the directory. A process killed abruptly can leave temporary files behind.
+Captures go through `process_private_capture`, which uses a `0700` temporary directory. The host reads the PNG bytes and deletes the file before sending any pixels to Vision. Normal returns and handled errors clean up the directory. A process killed abruptly can leave temporary files behind.
+
+The Vision child starts with isolated Python imports, disconnected standard streams and an inherited local socket. It has no listening port. It receives image bytes and numeric geometry over the socket. Its replies can contain private recognized words. The parent filters those words before producing a command result. No frame or word is placed on the worker command line. The child runs as the current user. Process separation bounds blocking calls and does not create an operating system sandbox.
+
+`doctor --ocr` uses a generated picture and reports durations. It cannot read a phone message, change the active session or post an event.
 
 While waiting for a change, QuietPhone can hold one SHA-256 digest of the complete private PNG and a copy of its recognition result in process memory. The next poll still captures the selected window. A candidate, a different frame, a failed read or the end of the observation discards the previous entry. No image, digest, text or panel evidence is added to the session file. Only counts and durations describe this optimization in the command result.
 

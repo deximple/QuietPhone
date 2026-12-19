@@ -3,7 +3,8 @@
 | Risk | What we do now |
 | --- | --- |
 | SkyLight layout changes | Fail closed. Doctor only checks that the symbol loads. |
-| Samples miss a focus change | Results say sampling is not a guarantee. |
+| Samples miss a focus change | The host continues polling during a worker call. A short visit between samples can still be missed. |
+| Vision takes too long to initialize or read a frame | Live OCR stops on a shared frame deadline. The offline `doctor --ocr` check gives first-use initialization a larger budget on generated text. |
 | OCR misses a sensitive control | Sensitive policy does not loosen when OCR is empty. Icon-only buttons can still be missed. Documented. |
 | Window title is empty or looks like a model name | Title is not a model. Input still needs session confirm plus an agent-desktop window match. |
 | Permission is on the wrong app | macOS checks the app that runs QuietPhone. Run doctor in the same place as the agent. |

@@ -31,6 +31,7 @@ FIXTURE_MARKER = "QP-SYNTHETIC-QA"
 FIXTURE_OBSERVE_ATTEMPTS = 4
 FOCUS_TEST_SAMPLES = 20
 MAX_FOCUS_SAMPLES = 200
+VISION_TIMEOUT_SECONDS = 8.0
 WAIT_POLL_SECONDS = 0.2
 MAX_WAIT_SECONDS = 30
 MAX_WAIT_LABELS = 20
@@ -41,6 +42,7 @@ SKILL_MARKER = f"quietphone-skill-marker: v{__version__}"
 SKILL_MARKERS = frozenset(
     {
         SKILL_MARKER,
+        "quietphone-skill-marker: v0.6.0",
         "quietphone-skill-marker: v0.5.0",
         "quietphone-skill-marker: v0.4.0",
         "quietphone-skill-marker: v0.3.1",

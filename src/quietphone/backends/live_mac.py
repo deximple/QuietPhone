@@ -3,6 +3,7 @@
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -10,10 +11,12 @@ from typing import Any
 from quietphone.backends.frame_poll import FramePoll
 from quietphone.backends.locking import FileLock
 from quietphone.backends.macos import MacPlatform, MacServices
+from quietphone.backends.native_vision import image_data, recognize_words
+from quietphone.backends.vision_process import Box, VisionProcess
 from quietphone.backends.windows import window_from_record
 from quietphone.capture import process_private_capture
-from quietphone.config import BUNDLE_ID, SESSION_TTL_SECONDS
-from quietphone.errors import NotDeliveredError
+from quietphone.config import BUNDLE_ID, SESSION_TTL_SECONDS, VISION_TIMEOUT_SECONDS
+from quietphone.errors import NotDeliveredError, ObservationExpired, VisionTimeout
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
 
 
@@ -24,8 +27,6 @@ def live_platform() -> MacPlatform:
 
 
 def _live_services() -> MacServices:
-    import time
-
     def process_running() -> bool:
         apps = _appkit().NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE_ID)
         return bool(apps)
@@ -131,6 +132,18 @@ def _live_services() -> MacServices:
         point = _quartz().CGEventGetLocation(_quartz().CGEventCreate(None))
         return FocusSample(front_pid, keyboard_pid, int(point.x), int(point.y))
 
+    vision = VisionProcess()
+
+    def preload_reader() -> None:
+        # Without the optional helper, import Vision while the parent imports
+        # AppKit and Quartz. No window, frame, OCR or synthetic work here.
+        if not shutil.which("agent-desktop"):
+            vision.start(warm=False)
+
+    def prepare_reader() -> None:
+        # Warm on generated pixels only when a window helper must also start.
+        vision.start(warm=bool(shutil.which("agent-desktop")))
+
     def recognize(
         window: Window, command: str = "find", poll: FramePoll | None = None
     ) -> list[OcrToken]:
@@ -143,18 +156,18 @@ def _live_services() -> MacServices:
                 capture_output=True,
             )
 
-        def reader(path: Path) -> list[OcrToken]:
-            captured = time.monotonic()
-            import objc
+        started = time.monotonic()
+        # Delete the only file before Vision begins, even if native work stalls.
+        frame = process_private_capture(writer, Path.read_bytes)
+        captured = time.monotonic()
+        import objc
 
-            with objc.autorelease_pool():  # This may run on a worker thread.
-                tokens = _read_capture(path, window, command, poll)
+        try:
+            with objc.autorelease_pool():
+                return _read_capture(frame, window, command, poll, reader=vision)
+        finally:
             if poll is not None:
                 poll.record_io(captured - started, time.monotonic() - captured)
-            return tokens
-
-        started = time.monotonic()
-        return process_private_capture(writer, reader)
 
     from quietphone.backends.agent_desktop import Observer
 
@@ -163,8 +176,11 @@ def _live_services() -> MacServices:
     def end_observation() -> None:
         nonlocal observer
         current, observer = observer, None
-        if current is not None:
-            current.close()
+        try:
+            vision.close()
+        finally:
+            if current is not None:
+                current.close()
 
     def confirm_window(window: Window) -> str:
         nonlocal observer
@@ -250,6 +266,9 @@ def _live_services() -> MacServices:
         recognize_chat=lambda w: recognize(w, "chat"),
         recognize_frame=recognize,
         confirm_window=confirm_window,
+        preload_reader=preload_reader,
+        prepare_reader=prepare_reader,
+        interrupt_reader=vision.interrupt,
         end_observation=end_observation,
         open_poster=load_poster,
         open_search=NativeSearchEvents,
@@ -358,127 +377,94 @@ def _skylight_present() -> bool:
     return hasattr(library, "SLPSPostEventRecordTo")
 
 
-def _profile_actions(candidate: Any) -> list[tuple[str, float, float, float, float, float]]:
-    from quietphone.backends.vision_tokens import profile_actions
-
-    def measure(start: int, length: int) -> tuple[float, float, float, float] | None:
-        part, error = candidate.boundingBoxForRange_error_((start, length), None)
-        if error or part is None:
-            return None
-        b = part.boundingBox()
-        return float(b.origin.x), float(b.origin.y), float(b.size.width), float(b.size.height)
-
-    return profile_actions(str(candidate.string()), float(candidate.confidence()), measure)
-
-
 def _read_capture(
-    path: Path, window: Window, command: str, poll: FramePoll | None = None
+    path: Path | bytes, window: Window, command: str, poll: FramePoll | None = None,
+    *, reader: VisionProcess | None = None,
 ) -> list[OcrToken]:
     def read() -> list[OcrToken]:
-        # Sparse Korean search and chat controls need the fixed language order.
-        return _read_vision(
-            path, window.width, window.height, chat=command == "chat",
-            auto_language=command in {"find", "verify", "wait", "tap"},
-            text_only=command in {"verify", "wait"},
-            recover_caption=command in {"find", "verify", "wait"},
+        frame = path if isinstance(path, bytes) else path.read_bytes()
+        width, height = window.width, window.height
+        native_limit = time.monotonic() + VISION_TIMEOUT_SECONDS
+        observation_limit = poll.deadline if poll is not None else None
+        deadline = (
+            min(native_limit, observation_limit) if observation_limit is not None else native_limit
         )
+
+        def words(kind: str, box: Box | None = None) -> list[OcrToken]:
+            if reader is not None:
+                if deadline == observation_limit and time.monotonic() >= deadline:
+                    raise ObservationExpired
+                try:
+                    return reader.read(frame, width, height, kind, box, deadline=deadline)
+                except VisionTimeout:
+                    # Cleanup can cross the later limit. Use the deadline we sent.
+                    if deadline == observation_limit:
+                        raise ObservationExpired from None
+                    raise
+            # Offline fixture and benchmark entry point only.
+            return recognize_words(frame, width, height, kind, box)
+
+        return _interpret_frame(frame, width, height, command, words)
 
     return poll.read(path, window, command, read) if poll is not None else read()
 
 
-def _read_vision(
-    path: Path, width: float, height: float, *, chat: bool = False,
-    auto_language: bool = False, text_only: bool = False, recover_caption: bool = False,
+def _interpret_frame(
+    frame: bytes, width: float, height: float, command: str,
+    words: Callable[[str, Box | None], list[OcrToken]],
 ) -> list[OcrToken]:
-    # PyObjC resolves these framework symbols dynamically.
-    vision: Any = __import__("Vision")
-    foundation: Any = __import__("Foundation")
-
-    request = vision.VNRecognizeTextRequest.alloc().init()
-    request.setRecognitionLanguages_(["ko-KR", "en-US"])
-    request.setRecognitionLevel_(vision.VNRequestTextRecognitionLevelAccurate)
-    if auto_language and hasattr(request, "setAutomaticallyDetectsLanguage_"):
-        request.setAutomaticallyDetectsLanguage_(True)
-    url = foundation.NSURL.fileURLWithPath_(str(path))
-    handler = vision.VNImageRequestHandler.alloc().initWithURL_options_(url, None)
-    ok, _error = handler.performRequests_error_([request], None)
-    if not ok:
-        raise RuntimeError("Vision could not read the capture")
-    from quietphone.backends.vision_tokens import tokens_from_normalized
-
-    rows: list[tuple[str, float, float, float, float, float]] = []
-    for observation in request.results() or []:
-        top = observation.topCandidates_(1)
-        if not top:
-            continue
-        if chat:
-            parts = _profile_actions(top[0])
-            if parts:
-                rows.extend(parts)
-                continue
-        box = observation.boundingBox()
-        rows.append(
-            (
-                str(top[0].string()),
-                float(top[0].confidence()),
-                float(box.origin.x),
-                float(box.origin.y),
-                float(box.size.width),
-                float(box.size.height),
-            )
-        )
     from quietphone.home_icons import FRAME_WIDTH, annotate_icons
 
-    tokens = tokens_from_normalized(rows, width, height)
-    if chat:
+    # Sparse Korean search and chat controls need the fixed language order.
+    general = command in {"find", "verify", "wait", "tap"}
+    kind = "auto" if general else "chat" if command == "chat" else "fixed"
+    tokens = words(kind, None)
+
+    def pixels() -> bytearray:
+        return _icon_pixels(image_data(frame), round(height * FRAME_WIDTH / width))
+
+    if command == "chat":
         from quietphone.chat_screen import analyze_chat, isolate_input
         from quietphone.matching import screen_blocks_input
 
         if screen_blocks_input(tokens):
             return tokens
-        chat_panel = analyze_chat(
-            tokens, _icon_pixels(url, round(height * FRAME_WIDTH / width)), width, height
-        )
-        return isolate_input(
-            chat_panel, width, lambda region: _detail_vision(url, width, height, region)
-        )
+        chat_panel = analyze_chat(tokens, pixels(), width, height)
+        return isolate_input(chat_panel, width, lambda region: words("detail", region))
     if {"도크", "빠른 명령"} <= {t.text for t in tokens}:
         from quietphone.backends.vision_tokens import merge_detail
         from quietphone.room_map import annotate_panel
 
-        panel = annotate_panel(
-            tokens, _icon_pixels(url, round(height * (FRAME_WIDTH / width))), FRAME_WIDTH
-        )
+        panel = annotate_panel(tokens, pixels(), FRAME_WIDTH)
         if panel.evidence["number_one"]:
             cx, cy = panel.evidence["badges"][0]
             scale = width / FRAME_WIDTH
             box = ((cx - 30) * scale, (cy + 13) * scale, 60 * scale, 28 * scale)
-            panel[:] = merge_detail(tokens, _detail_vision(url, width, height, box))
+            x, y, w, h = box
+            if x < 0 or y < 0 or x + w > width or y + h > height:
+                return panel  # Keep full-frame evidence without an invalid detail request.
+            panel[:] = merge_detail(tokens, words("detail", box))
         else:
-            panel[:] = merge_detail(tokens, _detail_vision(url, width, height))
+            panel[:] = merge_detail(tokens, words("detail", None))
         return panel
     # Only geometry is optional. The room-detail pass can add safety cues.
-    if not text_only:
-        tokens = annotate_icons(
-            tokens, width, height, lambda: _icon_pixels(url, round(height * (FRAME_WIDTH / width)))
-        )
-    if recover_caption:
+    if command not in {"verify", "wait"}:
+        tokens = annotate_icons(tokens, width, height, pixels)
+    if command in {"find", "verify", "wait"}:
         from quietphone.backends.caption_gap import supplement
 
-        return supplement(
-            tokens, width, height, lambda box: _detail_vision(url, width, height, box, box_zoom=1)
-        )
+        return supplement(tokens, width, height, lambda box: words("caption", box))
     return tokens
 
 
-def _icon_pixels(url: Any, rows: int) -> bytearray:
+def _icon_pixels(data: Any, rows: int) -> bytearray:
     """Downsample the same private PNG as Vision. There is no second window capture."""
     from quietphone.home_icons import FRAME_WIDTH
 
     if not FRAME_WIDTH <= rows <= 3 * FRAME_WIDTH:
         raise ValueError("Unsupported mirror aspect ratio")
     quartz = _quartz()
-    source = quartz.CGImageSourceCreateWithURL(url, None)
+    source = quartz.CGImageSourceCreateWithData(data, None)
     if source is None:
         raise RuntimeError("Unreadable frame")
     image = quartz.CGImageSourceCreateImageAtIndex(source, 0, None)
@@ -497,70 +483,3 @@ def _icon_pixels(url: Any, rows: int) -> bytearray:
         raise RuntimeError("No image context")
     quartz.CGContextDrawImage(context, ((0, 0), (FRAME_WIDTH, rows)), image)
     return pixels
-
-
-def _detail_vision(
-    url: Any,
-    width: float,
-    height: float,
-    box_local: tuple[float, float, float, float] | None = None,
-    *, box_zoom: int = 6,
-) -> list[OcrToken]:
-    """Read a small control in the original image. No new capture or file write."""
-    vision: Any = __import__("Vision")
-    q = _quartz()
-    source = q.CGImageSourceCreateWithURL(url, None)
-    image = q.CGImageSourceCreateImageAtIndex(source, 0, None)
-    iw, ih = q.CGImageGetWidth(image), q.CGImageGetHeight(image)
-    top = round(ih * 0.29)
-    bottom = round(ih * 0.802)
-    left, span, zoom = 0, iw, 3
-    if box_local:
-        x, y, bw, bh = box_local
-        left, top, span, bottom = (
-            round(x * iw / width),
-            round(y * ih / height),
-            round(bw * iw / width),
-            round((y + bh) * ih / height),
-        )
-        if left < 0 or left + span > iw or top < 0 or bottom > ih:
-            return []
-        zoom = box_zoom
-    crop = q.CGImageCreateWithImageInRect(image, ((left, top), (span, bottom - top)))
-    w, h = span * zoom, (bottom - top) * zoom
-    # The small read-only caption pass can encounter an intentionally empty cell.
-    # Only a byte-identical solid fill can skip OCR. Keep all faint marks.
-    pixels = bytearray(w * h * 4) if zoom == 1 else None
-    ctx = q.CGBitmapContextCreate(
-        pixels, w, h, 8, 4 * w, q.CGColorSpaceCreateDeviceRGB(), q.kCGImageAlphaPremultipliedLast
-    )
-    q.CGContextSetInterpolationQuality(ctx, q.kCGInterpolationHigh)
-    q.CGContextDrawImage(ctx, ((0, 0), (w, h)), crop)
-    if pixels is not None and pixels == pixels[:4] * (w * h):
-        return []
-    detail = q.CGBitmapContextCreateImage(ctx)
-    request = vision.VNRecognizeTextRequest.alloc().init()
-    request.setRecognitionLanguages_(["ko-KR", "en-US"])
-    request.setRecognitionLevel_(vision.VNRequestTextRecognitionLevelAccurate)
-    request.setMinimumTextHeight_(0.005)
-    handler = vision.VNImageRequestHandler.alloc().initWithCGImage_options_(detail, None)
-    ok, _ = handler.performRequests_error_([request], None)
-    if not ok:
-        raise RuntimeError("Could not read small controls")
-    result = []
-    for observation in request.results() or []:
-        labels = observation.topCandidates_(1)
-        if not labels:
-            continue
-        box = observation.boundingBox()
-        result.append(
-            OcrToken(
-                str(labels[0].string()),
-                float(labels[0].confidence()),
-                (left + (box.origin.x + box.size.width / 2) * span) * width / iw,
-                (top + (1 - box.origin.y - box.size.height / 2) * (bottom - top)) * height / ih,
-                box.size.width * span * width / iw,
-                box.size.height * (bottom - top) * height / ih,
-            )
-        )
-    return result

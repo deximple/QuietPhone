@@ -25,6 +25,8 @@ This reads the selected mirror once for the first request. It then waits up to f
 
 Exact matching normalizes Unicode, case and whitespace. Nonbreaking spaces and full-width spaces from a previous result can be passed back. Line separators and direction overrides are rejected. Use distinct labels of at least two characters without control characters. A wait accepts an optional timeout greater than zero and no more than 30 seconds. The default is 10 seconds. Unknown keys and duplicate keys stop the stream. There is no route to a general command parser, session approval, raw coordinates, or an input command.
 
+The reader keeps an isolated Vision process for the stream. The first request may spend more time loading the frameworks. A successful `find` or `verify` includes `data.timing_ms.capture` and `recognition` on a live Mac. A stalled Vision call, malformed reply or parallel conflict stops the stream. The eight-second limit applies to a frame and its crops together. It excludes the window check and capture. See [timing and diagnosis](troubleshooting.md#slow-first-read).
+
 ## Client example
 
 ```python

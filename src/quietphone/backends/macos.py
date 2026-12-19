@@ -76,6 +76,9 @@ class MacServices:
     while_busy: Callable[[Callable[[], Any], Callable[[], None]], Any] = _without_sampling
     recognize_frame: Callable[[Window, str, FramePoll | None], list[OcrToken]] | None = None
     process_epoch: Callable[[], float] | None = None
+    preload_reader: Callable[[], None] | None = None
+    prepare_reader: Callable[[], None] | None = None
+    interrupt_reader: Callable[[], None] | None = None
 
 
 class MacPlatform:
@@ -118,6 +121,18 @@ class MacPlatform:
         if self._services.recognize_frame:
             return self._services.recognize_frame(window, command, poll)
         return self.recognize_chat(window) if command == "chat" else self.recognize(window)
+
+    def interrupt_reader(self) -> None:
+        if self._services.interrupt_reader is not None:
+            self._services.interrupt_reader()
+
+    def preload_reader(self) -> None:
+        if self._services.preload_reader is not None:
+            self._services.preload_reader()
+
+    def prepare_reader(self) -> None:
+        if self._services.prepare_reader is not None:
+            self._services.prepare_reader()
 
     def confirm_window(self, window: Window) -> str:
         return self._services.confirm_window(window)

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0] - 2026-12-20
+
+- Prepare Apple Vision in a private local process alongside the window check. A helper-free read can load frameworks while the host starts. Every screen still needs its own permission, window, Space and focus checks.
+- Remove the private PNG before recognition. Bound the worker exchange to eight seconds for a full frame and its crops together. An earlier wait or verification deadline limits the remaining time. In parallel mode a mirror conflict interrupts the exchange. An unverified effect never repeats an input.
+- Add `doctor --ocr` for a timed, generated Korean and English sample. Successful native `find` and `verify` responses now separate capture and recognition in `data.timing_ms`.
+- [First answers and reader comparison](docs/performance-0.7.md) include the cost of starting a process without the window helper. [Next experiments](docs/performance-next.md) cover the remaining device work.
+
 ## [0.6.0] - 2026-12-20
 
 - [Read several screens](docs/observe.md) with one local `observe --json` process. The five read-only request forms use fresh host checks, helper snapshots and screen captures. Each response releases the device lock before the next request.
@@ -12,7 +19,7 @@
 - New read-only `wait --any` and `wait --all` check 2–20 exact labels on one screen. Success returns only matching requested names. A duplicate destination also stops app-open verification, even if another expected label is unique.
 - Each readiness pass visits each permission once. Window discovery filters the full list by owner before importing records. Current-Space checks use fresh IDs. Both input readiness passes remain in place.
 - Text-only waits and verification skip icon measurement. Native wait results report cumulative preflight, capture and recognition durations. Post-action verification reports its capture and recognition totals.
-- See the [host and reader measurements](docs/performance-0.5.md) and [0.6 plan](docs/performance-next.md). No live phone input was used in these benchmarks.
+- See the [host and reader measurements](docs/performance-0.5.md) and [0.6 plan](https://github.com/deximple/QuietPhone/blob/v0.5.0/docs/performance-next.md). No live phone input was used in these benchmarks.
 
 ## [0.4.0] - 2026-12-20
 
