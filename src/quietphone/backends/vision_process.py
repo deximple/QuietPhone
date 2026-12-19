@@ -117,17 +117,21 @@ class VisionProcess:
         ).encode("ascii")
         if len(header) > MAX_HEADER:
             raise ValueError
+        stage = "transfer"
         try:
             channel.settimeout(_remaining(deadline))
             channel.sendall(len(header).to_bytes(4) + header)
             channel.settimeout(_remaining(deadline))
             channel.sendall(frame)
-            words = decode_words(receive(channel, deadline), self._sequence)
+            stage = "response"
+            reply = receive(channel, deadline)
+            stage = "decode"
+            words = decode_words(reply, self._sequence)
             _remaining(deadline)
             return words
         except TimeoutError:
             self.close()
-            raise VisionTimeout from None
+            raise VisionTimeout(stage=stage) from None
         except BaseException:
             self.close()
             raise

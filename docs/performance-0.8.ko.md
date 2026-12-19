@@ -64,4 +64,4 @@ uv run --locked quietphone benchmark --synthetic --samples 6
 - 바뀐 영역만 읽는 실험은 두 번째 시도에서도 36건 중 5건이 전체 판독과 달랐다. 중앙값이 70.90ms에서 47.23ms로 줄었지만 p95는 103.30ms에서 136.12ms로 늘었다. 전체 판독을 유지한다.
 - 자동 시험 955개와 합성 화면 기반 Apple Vision 검사 56개를 통과했다. 설치한 배포 파일에도 자동 시험 955개를 다시 실행했다. 권한 취소·세션 만료·창 및 내용 변경 등 480가지 모의 중단 시험에서 실패를 성공으로 집계하거나 입력 이벤트를 보낸 경우가 없었다.
 
-[상세 측정 방법](performance-0.8.md) · [0.9 계획](performance-next.md) · [두 측정의 원본과 재현 코드](https://github.com/deximple/QuietPhone/releases/download/v0.8.0/quietphone-0.8.0-benchmarks.zip) · [실기기 시험 절차](hardware-verification.md#read-only-timing)
+[상세 측정 방법](performance-0.8.md) · [0.9 계획](https://github.com/deximple/QuietPhone/blob/v0.8.0/docs/performance-next.md) · [두 측정의 원본과 재현 코드](https://github.com/deximple/QuietPhone/releases/download/v0.8.0/quietphone-0.8.0-benchmarks.zip) · [실기기 시험 절차](hardware-verification.md#read-only-timing)

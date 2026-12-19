@@ -50,6 +50,14 @@
 
 ## 하는 일
 
+**v0.9.0 알파** · 한 문장으로 여러 앱을 찾을 수 있습니다. 아래 명령은 마이크와 아이폰을 사용하지 않고 어떤 앱으로 해석했는지 보여줍니다.
+
+```sh
+printf '%s\n' '설정이랑 시계 찾아 줘' | uv run --locked quietphone voice --stdin
+```
+
+한국어 받아쓰기 모델이 설치된 맥에서 `voice --listen`으로 한 문장을 말해 보세요. 직접 승인한 홈 화면에서는 `observe --home`으로 여러 아이콘을 한꺼번에 확인할 수 있습니다. [음성 사용법](docs/voice.md) · [실기기 측정 결과와 한계](docs/performance-0.9.ko.md) · [다음 실험](docs/performance-next.md)
+
 **v0.8.0 알파** · 아이폰을 연결하지 않고 맥에서 `uv run --locked quietphone benchmark --synthetic --samples 6`을 실행해 보세요. 합성 홈 화면의 설정 아이콘과 목록 항목을 번갈아 찾습니다. 첫 판독 시간은 따로 표시하고 이후 판독은 중앙값과 95백분위수로 요약합니다. [한국어 성능 비교와 한계](docs/performance-0.8.ko.md)
 
 화면을 여러 번 확인할 때 `quietphone observe --json`을 한 번만 실행하세요. 응답을 보고 다음 질문을 보낼 수 있습니다. 매번 같은 창인지 확인하고 화면을 새로 읽습니다. [연속 읽기 예제](docs/observe.md) · [네 번 연속 읽기](docs/performance-0.6.md)
@@ -150,6 +158,9 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 |---|---|---|
 | `doctor` | 권한, 보조 프로그램, 포인터 아래 창 판별을 점검합니다 | 아니요 |
 | `doctor --ocr` | 합성 이미지로 한·영 OCR 첫 실행과 반복 실행 시간을 확인합니다 | 아니요 |
+| `voice --stdin` · `--audio FILE` · `--listen` | 한 문장을 미리 봅니다. `--listen`만 마이크를 사용합니다 | 아니요 |
+| `voice --execute` | 승인된 홈 화면에서 여러 앱을 찾거나 지정한 설정 또는 시계 앱 한 개를 엽니다 | `--allow-open`과 일치할 때만 |
+| `observe --home` · `benchmark --home` | 홈 화면에서 요청한 아이콘을 확인하거나 읽기 시간을 잽니다 | 아니요 |
 | `benchmark --synthetic` | 합성 홈 화면과 목록의 판독 시간을 측정합니다. 별도의 [실기기 측정](docs/hardware-verification.md#read-only-timing)에는 승인된 미러링 창이 필요합니다 | 아니요 |
 | `status` · `inspect` | 미러 창을 찾습니다. 화면의 글은 내보내지 않습니다 | 아니요 |
 | `session confirm` · `status` · `clear` | 대상 창을 승인, 확인, 해제합니다 | 아니요 |

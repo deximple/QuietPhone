@@ -50,6 +50,14 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 
 ## What it does
 
+**v0.9.0 alpha** · Preview a Korean or English command on your Mac. This example checks the plan without opening the microphone or connecting to a phone.
+
+```sh
+printf '%s\n' 'find Settings and Clock' | uv run --locked quietphone voice --stdin
+```
+
+For one spoken preview, use `voice --listen --language en` on a Mac with the English dictation model. For several app checks on an approved Home Screen, `observe --home` returns one verification flag per requested label. The [paired study](docs/performance-0.9.md) shows where this saved time and where the window checks still dominate. [Voice commands](docs/voice.md) · [Home Screen protocol](docs/observe.md#home-screen) · [Next experiments](docs/performance-next.md)
+
 **v0.8.0 alpha** · Try `uv run --locked quietphone benchmark --synthetic --samples 6` on a Mac without connecting a phone. The test alternates a Korean home icon and an English settings row, then reports the first read and the distribution of subsequent reads. [Measurements and limitations](docs/performance-0.8.md)
 
 For a series of reads, keep `quietphone observe --json` open. Ask the next question after each response. Each request checks the same mirror again and takes a fresh capture. [Client example](docs/observe.md) · [Four-read comparison](docs/performance-0.6.md)
@@ -143,6 +151,9 @@ Run `quietphone skill` for the installed guide. `status --check` tests readiness
 |---|---|---|
 | `doctor` | Checks permissions, helper programs and pointer hit testing | No |
 | `doctor --ocr` | Times first and repeated Korean and English recognition on a generated image | No |
+| `voice --stdin` · `--audio FILE` · `--listen` | [Preview one command](docs/voice.md). Only `--listen` asks for microphone access | No |
+| `voice --execute` | Read a group of icons or open a single explicitly allowed Settings or Clock icon on an approved phone | Only a matched `--allow-open` |
+| `observe --home` · `benchmark --home` | Verify requested icons or time a stable, approved Home Screen | No |
 | `benchmark --synthetic` | Checks generated grids and lists. The separate [fixture test](docs/hardware-verification.md#read-only-timing) needs an approved mirror | No |
 | `status` · `inspect` | Finds the mirror window. Never prints screen text | No |
 | `session confirm` · `status` · `clear` | Approves, checks, or drops the target window | No |

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0] - 2026-12-20
+
+- Learn what a Korean or English [voice command](docs/voice.md) would do. The default preview accepts one text phrase, a local WAV, or an explicitly requested microphone utterance. Execution requires a separate option. Only a pinned Settings or Clock command can post an event.
+- Add `observe --home` for exact groups of app icons and `benchmark --home` for approved read-only measurements. Verify the current window and capture again on every request. Report flags and timings, keeping screen text private. Recheck small changes locally and use full OCR if the target may have changed.
+- Report the stage of a Vision timeout. Keep the existing single deadline across crops, full reads and fallback. Leave the tap verification path independent.
+- Publish the [paired measurements](docs/performance-0.9.md), [Korean report](docs/performance-0.9.ko.md) and [0.10 plan](docs/performance-next.md). The final candidate won six of twelve rounds against eight separate OCR calls. A general speed advantage remains unverified.
+
 ## [0.8.0] - 2026-12-20
 
 - Run `benchmark --synthetic` without a phone. Check the actual icon center and a list target in alternating generated pictures. The separate `benchmark --fixture-run` requires approval and checks the untouched synthetic page on every read. Neither command posts events. Interrupting a measurement preserves completed samples and exits with status 130.

@@ -26,3 +26,7 @@ Check `data.checks.pointer_hit_test` in `doctor --json`. If the current focus or
 On an unsupported host, or when SkyLight, agent-desktop, or the mirror process is missing, `input_ready` is false.
 
 A grant to a terminal or agent app covers everything that app runs, not only QuietPhone. Remove it in System Settings, Privacy & Security, when you no longer need it.
+
+## Optional microphone
+
+Only `voice --listen` requests microphone access. Run `voice --check` to check the local dictation language first. Text and local file previews need no microphone or mirror approval. An authorized voice action still requires the full [device checks](voice.md#execute-only-on-an-approved-home-screen). No permission is granted by a spoken command.

@@ -8,14 +8,18 @@ Defaults:
 - No full-screen OCR dump.
 
 - `benchmark --synthetic` generates images in memory without opening the device session. `benchmark --fixture-run` captures the approved window to check a test page. A different page can be recognized before a mismatch is detected. Results include counts, timing, mode, conflict information and generic errors. The fixture ID, OCR text and coordinates are omitted. The ID can be visible in command history.
-- `observe` uses private standard input and output. It retains a helper session for one invocation. No OCR result is reused across requests. Capture and window-check subprocesses get an empty standard input. The caller controls the lifetime and logging of its pipes.
+- `observe` uses private standard input and output. It retains a helper session for one invocation. Ordinary observation repeats OCR for every request. In the opt-in `--home` stream, the last accepted words and pixel fingerprints stay in process memory. A new approved capture may reuse unchanged evidence within that one process. The caller receives only requested verification flags and operational metadata. Capture and window-check subprocesses get an empty standard input. The caller controls the lifetime and logging of its pipes.
 - `find` returns matching labels only. Several exact queries share a single reading.
 - Grouped waits return only matching names supplied by the caller. No partial match list is returned on timeout or ambiguity. Native timing fields contain durations only.
 - The icon detector uses a downsampled copy of the same private capture in memory. No icon images, neighboring labels, or screen transcripts are written to a session record.
 - A verification result selects matching strings from the supplied expectations. It never returns other labels from the destination. Local timing fields contain durations only. Command arguments and JSON may be visible in shell history or caller logs. Avoid personal data in queries.
 - `status` hides the window title unless `--show-title` is set. The title can identify a phone.
 
-Captures go through `process_private_capture`, which uses a `0700` temporary directory. The host reads the PNG bytes and deletes the file before sending any pixels to Vision. Normal returns and handled errors clean up the directory. A process killed abruptly can leave temporary files behind.
+Home Screen checks (`observe --home`, `benchmark --home` and a voice find) take a lossless image of the selected window in memory. A different page can be captured before the layout or sensitivity check stops it. Keep private data off the screen. Images and names are excluded from Home Screen reports.
+
+`voice --listen` asks for microphone access only for an explicitly requested phrase. The helper handles audio and dictation locally. It sends the final text to the parent through a private pipe. QuietPhone saves neither recording nor transcript. The compiled helper remains under `~/Library/Caches/QuietPhoneVoice`. `--audio` reads a caller-supplied file without modifying it. Results can include canonical app names and timings. Shell history and caller logs can reveal typed phrases, filenames or output. The optional synthetic voice benchmark creates temporary generated audio files, then removes them.
+
+Other captures go through `process_private_capture`, which uses a `0700` temporary directory. The host reads the PNG bytes and deletes the file before sending any pixels to Vision. Normal returns and handled errors clean up the directory. A process killed abruptly can leave temporary files behind.
 
 The Vision child starts with isolated Python imports, disconnected standard streams and an inherited local socket. It has no listening port. It receives image bytes and numeric geometry over the socket. Its replies can contain private recognized words. The parent filters those words before producing a command result. No frame or word is placed on the worker command line. The child runs as the current user. Process separation bounds blocking calls and does not create an operating system sandbox.
 

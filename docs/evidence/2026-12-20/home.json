@@ -1,0 +1,280 @@
+{
+  "quietphone": "0.9.0 development",
+  "reference": "phone-harness/phone-harness@8f1e0ffb6adbceab5c869fb0e8922cbfbf7319a0",
+  "units": "ms",
+  "summary": "paired medians and nearest-rank p95",
+  "series": {
+    "full": {
+      "stop": "DEVICE_IDENTITY_UNVERIFIED",
+      "calibration": {
+        "checked": 1981.7325,
+        "upstream_single": 595.8908
+      },
+      "rounds": 4,
+      "n": 8,
+      "verified": 32,
+      "ph_verified": 32,
+      "ph_single_hits": 32,
+      "partial": 0,
+      "reuse": 0,
+      "times": {
+        "qp_checked": {
+          "p50": 801.81,
+          "p95": 1196.68
+        },
+        "preflight": {
+          "p50": 503.0,
+          "p95": 915
+        },
+        "capture": {
+          "p50": 41.41,
+          "p95": 48.09
+        },
+        "recognition": {
+          "p50": 206.5,
+          "p95": 217
+        },
+        "ph_repeated": {
+          "p50": 1096.31,
+          "p95": 1267.89
+        },
+        "ph_single": {
+          "p50": 125.21,
+          "p95": 136.92
+        },
+        "ph_grouped": {
+          "p50": 122.54,
+          "p95": 208.02
+        }
+      },
+      "per_query": {
+        "ratio": 1.367,
+        "wins": 3,
+        "paired_ci": [
+          0.856,
+          1.791
+        ]
+      },
+      "one_pass": {
+        "ratio": 0.593,
+        "wins": 1,
+        "paired_ci": [
+          0.504,
+          1.03
+        ]
+      },
+      "same_task": {
+        "ratio": 0.153,
+        "wins": 0,
+        "paired_ci": [
+          0.092,
+          0.232
+        ]
+      }
+    },
+    "wide": {
+      "stop": null,
+      "calibration": {
+        "checked": 1660.4119,
+        "upstream_single": 219.8356
+      },
+      "rounds": 20,
+      "n": 8,
+      "verified": 160,
+      "ph_verified": 160,
+      "ph_single_hits": 160,
+      "partial": 0,
+      "reuse": 0,
+      "times": {
+        "qp_checked": {
+          "p50": 589.67,
+          "p95": 674.01
+        },
+        "preflight": {
+          "p50": 295.0,
+          "p95": 354
+        },
+        "capture": {
+          "p50": 31.58,
+          "p95": 34.86
+        },
+        "recognition": {
+          "p50": 229.0,
+          "p95": 254
+        },
+        "ph_repeated": {
+          "p50": 791.54,
+          "p95": 918.75
+        },
+        "ph_single": {
+          "p50": 99.74,
+          "p95": 121.34
+        },
+        "ph_grouped": {
+          "p50": 100.36,
+          "p95": 125.23
+        }
+      },
+      "per_query": {
+        "ratio": 1.342,
+        "wins": 20,
+        "paired_ci": [
+          1.278,
+          1.447
+        ]
+      },
+      "one_pass": {
+        "ratio": 0.438,
+        "wins": 0,
+        "paired_ci": [
+          0.412,
+          0.465
+        ]
+      },
+      "same_task": {
+        "ratio": 0.17,
+        "wins": 0,
+        "paired_ci": [
+          0.163,
+          0.179
+        ]
+      }
+    },
+    "tiled": {
+      "stop": null,
+      "calibration": {
+        "checked": 1673.5303,
+        "upstream_single": 198.4435
+      },
+      "rounds": 20,
+      "n": 8,
+      "verified": 160,
+      "ph_verified": 160,
+      "ph_single_hits": 160,
+      "partial": 0,
+      "reuse": 0,
+      "times": {
+        "qp_checked": {
+          "p50": 722.41,
+          "p95": 1135.85
+        },
+        "preflight": {
+          "p50": 352.5,
+          "p95": 600
+        },
+        "capture": {
+          "p50": 35.56,
+          "p95": 59.97
+        },
+        "recognition": {
+          "p50": 249.0,
+          "p95": 334
+        },
+        "ph_repeated": {
+          "p50": 903.58,
+          "p95": 1275.52
+        },
+        "ph_single": {
+          "p50": 108.45,
+          "p95": 135.01
+        },
+        "ph_grouped": {
+          "p50": 109.77,
+          "p95": 150.91
+        }
+      },
+      "per_query": {
+        "ratio": 1.251,
+        "wins": 17,
+        "paired_ci": [
+          1.061,
+          1.426
+        ]
+      },
+      "one_pass": {
+        "ratio": 0.441,
+        "wins": 0,
+        "paired_ci": [
+          0.392,
+          0.471
+        ]
+      },
+      "same_task": {
+        "ratio": 0.152,
+        "wins": 0,
+        "paired_ci": [
+          0.13,
+          0.169
+        ]
+      }
+    },
+    "selective": {
+      "stop": "MIRROR_NOT_CONNECTED",
+      "calibration": {
+        "checked": 3011.1595,
+        "upstream_single": 662.6532
+      },
+      "rounds": 12,
+      "n": 8,
+      "verified": 96,
+      "ph_verified": 96,
+      "ph_single_hits": 96,
+      "partial": 10,
+      "reuse": 0,
+      "times": {
+        "qp_checked": {
+          "p50": 1151.66,
+          "p95": 2634.16
+        },
+        "preflight": {
+          "p50": 902.0,
+          "p95": 1896
+        },
+        "capture": {
+          "p50": 40.18,
+          "p95": 135.42
+        },
+        "recognition": {
+          "p50": 151.0,
+          "p95": 650
+        },
+        "ph_repeated": {
+          "p50": 1218.66,
+          "p95": 1750.05
+        },
+        "ph_single": {
+          "p50": 135.66,
+          "p95": 212.41
+        },
+        "ph_grouped": {
+          "p50": 177.92,
+          "p95": 208.04
+        }
+      },
+      "per_query": {
+        "ratio": 1.058,
+        "wins": 6,
+        "paired_ci": [
+          0.845,
+          1.206
+        ]
+      },
+      "one_pass": {
+        "ratio": 1.178,
+        "wins": 6,
+        "paired_ci": [
+          0.662,
+          1.572
+        ]
+      },
+      "same_task": {
+        "ratio": 0.154,
+        "wins": 0,
+        "paired_ci": [
+          0.109,
+          0.178
+        ]
+      }
+    }
+  }
+}

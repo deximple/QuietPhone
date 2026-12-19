@@ -72,6 +72,10 @@ class DeliveryUnknownError(QuietPhoneError):
 class VisionTimeout(TimeoutError):
     """The native reader missed its deadline. No late result can be used."""
 
+    def __init__(self, *args: object, stage: str | None = None) -> None:
+        super().__init__(*args)
+        self.stage = stage if stage in ("transfer", "response", "decode") else None
+
 
 class ObservationExpired(TimeoutError):
     """A wait or post-action verification used its remaining observation time."""

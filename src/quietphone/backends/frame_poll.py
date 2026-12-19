@@ -1,4 +1,4 @@
-"""One pending observation, scoped to one wait or one post-action transition."""
+"""One pending observation or bounded read-only Home Screen stream."""
 
 import hashlib
 from collections.abc import Callable
@@ -9,20 +9,23 @@ from quietphone.models import OcrToken, Window
 
 
 class FramePoll:
-    """Compare a fresh PNG to the last unsuccessful reading.
+    """Compare a fresh frame to the preceding reading in the same operation.
 
-    The owner clears the poll on a candidate. No reuse across inputs, between
-    the two positive readings, or across commands. Never keep a screenshot.
+    Waits clear the poll on a candidate. Only the read-only Home Screen stream
+    reuses positive results. Never share across commands, inputs or proof reads.
     """
 
     def __init__(self, *, measure_only: bool = False, deadline: float | None = None) -> None:
         self.measure_only = measure_only
         self.deadline = deadline
+        self._last: tuple[Window, str, bytes, list[OcrToken]] | None = None
+        self.reset_timing()
+
+    def reset_timing(self) -> None:
         self.reused = 0
         self._capture = 0.0
         self._recognition = 0.0
         self._measured = False
-        self._last: tuple[Window, str, bytes, list[OcrToken]] | None = None
 
     def record_io(self, capture: float, recognition: float) -> None:
         self._capture += capture

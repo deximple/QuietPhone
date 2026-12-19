@@ -8,7 +8,8 @@
 | PyObjC | 13.1 | Other major versions |
 | agent-desktop | 1.0.2 confirmed a connected mirror | Future CLIs with different snapshot JSON |
 | iPhone | [v0.1 hardware records](verification.md) include 17 counter changes after adding mirror preparation, across strict and parallel modes. Model and iOS version not recorded | Other apps, models, and iOS versions |
-| Home Screen | One approved Korean Settings trial during v0.3 development. Labeled icons in a four-column portrait layout | Other layouts and icon styles |
+| Home Screen | One approved Korean Settings trial during v0.3 development and read-only checks on an approved grid for v0.9. Labeled icons in a four-column portrait layout | Other layouts and icon styles |
+| Speech | Apple silicon, macOS 27.2.1, Swift 6.4.2, installed ko_KR and en_US dictation models, generated voices | Physical microphone, macOS 26 runtime and other speakers |
 | Screen text | Read by Vision as English and Korean | Labels in any other language |
 
 iPhone Mirroring is an Apple feature with its own regional and account limits. QuietPhone does not restate those as its own support matrix.

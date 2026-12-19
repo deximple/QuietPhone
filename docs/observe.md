@@ -64,5 +64,23 @@ Each line returns the normal `find`, `verify` or `wait` result. The `data.observ
 - One invocation accepts up to 32 requests of at most 4,096 UTF-8 bytes per line. Supply the next complete line within 30 seconds. Idle expiry between requests closes the process. Partial and oversized requests are rejected.
 - Each request takes and releases the device lock independently. The reader holds no lock while waiting for a line or writing a response. If another process owns the device, the request returns `DEVICE_BUSY`.
 - Every read rechecks permission, window selection, Space, focus and pointer. An installed helper takes a new snapshot for each check. A stream cannot silently fall back if a previously confirmed helper disappears. A moved window or restarted mirror ends the stream. Switching phones inside the same unchanged window can go undetected. Close the reader when changing phones.
-- No result, screen, target or approval is reused between requests. A single wait can reuse an unchanged miss from that same wait. Another process can change the screen between requests. A read never authorizes a tap. Keep any subsequent action in its usual standalone command with fresh approval and target checks.
+- Ordinary observation never reuses results between requests. The separate [Home Screen protocol](#home-screen) may reuse recognition of unchanged pixels. A single wait can reuse an unchanged miss from that same wait. Another process can change the screen between requests. A read never authorizes a tap. Keep any subsequent action in its usual standalone command with fresh approval and target checks.
 - Use non-sensitive labels. The caller can retain its own standard input and output. The reader never needs a passcode, a clipboard, a raw screen dump or a log of private text.
+
+## Home Screen
+
+For an explicitly approved, plain Home Screen with labeled icons and no sensitive widgets, use a dedicated stream. Run the [readiness and window checks](../skills/quietphone/SKILL.md) first. Use the exact labels visible on that page.
+
+```sh
+printf '%s\n' '{"find":["설정","시계"]}' | quietphone observe --home --json
+```
+
+Only `find` with 1–20 distinct whole labels is valid here. The result command is `home`. For example, `data.verified` of `[true,false]` means the first icon was verified and the second remains unverified. It does not prove absence. No OCR text, coordinates or suggestions are returned. A duplicate, a warning, a host conflict or loss of the reference layout ends the stream. Stop on the first error. The ordinary 32-request, 4,096-byte line and 30-second idle limits apply.
+
+Each request checks the window and session again, captures fresh pixels and looks for at least three distinct measured icons in multiple columns within two points of their original centers. The first complete reading establishes the layout. The geometry check is a heuristic. Keep personal screens off the mirror even while testing.
+
+- `data.ocr_reused` marks an identical complete image. `data.timing.partial_ocr` marks a localized observation. Both can be false.
+- The stream compares every pixel with the last full reading in 16 columns and 64 bands. A change spanning at most eight adjacent bands can be checked with a padded crop. Changed words are discarded and new crop words can block a result. They can never establish an icon. A touched target, an unexpected copy in the padding, a wider change or eight partial updates forces full recognition. Full and partial recognition share a single frame deadline.
+- Timing fields include preflight, capture and recognition in milliseconds. `data.observation.elapsed_ms` includes additional checks. Measuring this command differs from `benchmark --home`, which checks the layout without a target list and requires agreement of the affected words before reusing them.
+
+A stream does not authorize a tap. Closing it discards the in-memory comparison state. All input paths and verification readings use their own evidence.

@@ -1,0 +1,253 @@
+"""Compare all pixel rows to one full read. Never reuse this evidence for an action."""
+
+import hashlib
+import math
+from collections.abc import Callable
+from dataclasses import replace
+from typing import Any
+
+from quietphone.backends.frame_poll import FramePoll
+from quietphone.config import MIN_CONFIDENCE
+from quietphone.matching import normalized_label, screen_blocks_input
+from quietphone.models import OcrToken, Window
+
+STRIPS = 64
+MAX_SPAN = 8
+MAX_PARTIAL = 8
+MARGIN = 32
+COLUMNS = 16
+
+
+def tiles(raw: memoryview, width: int, height: int, row: int) -> tuple[bytes, ...]:
+    """Include every pixel and the format. Keep only fixed-size fingerprints."""
+    layout = f"{width}x{height}/{row}/".encode()
+    boundaries = [
+        (width * i // COLUMNS * 4, width * (i + 1) // COLUMNS * 4) for i in range(COLUMNS)
+    ]
+    strips = []
+    for i in range(STRIPS):
+        start, end = row * (i * height // STRIPS), row * ((i + 1) * height // STRIPS)
+        parts = []
+        for left, right in boundaries:
+            digest = hashlib.sha256(layout)
+            for pos in range(start, end, row):
+                digest.update(raw[pos + left : pos + right])
+            parts.append(digest.digest())
+        strips.append(b"".join(parts))
+    return tuple(strips)
+
+
+def column_bounds(
+    previous: tuple[bytes, ...], current: tuple[bytes, ...], width: int
+) -> tuple[int, int]:
+    columns = {
+        c
+        for a, b in zip(previous, current, strict=True)
+        if a != b
+        for c in range(COLUMNS)
+        if a[32 * c : 32 * (c + 1)] != b[32 * c : 32 * (c + 1)]
+    }
+    if not columns:
+        return 0, width
+    return min(columns) * width // COLUMNS, (max(columns) + 1) * width // COLUMNS
+
+
+class BandIndex:
+    def __init__(self) -> None:
+        self.window: Window | None = None
+        self.signatures: tuple[bytes, ...] = ()
+        self.words: tuple[OcrToken, ...] = ()
+        self.count = 0
+
+    def remember(
+        self, window: Window, signatures: tuple[bytes, ...], words: list[OcrToken]
+    ) -> None:
+        if not words or screen_blocks_input(words):
+            self.window = None
+            self.words = ()
+            self.signatures = ()
+            return
+        self.window = window
+        self.words = tuple(words)
+        self.signatures = signatures
+        self.count = 0
+
+    def region(self, window: Window, signatures: tuple[bytes, ...]) -> tuple[float, float] | None:
+        if (
+            self.window != window
+            or len(signatures) != STRIPS
+            or len(self.signatures) != STRIPS
+            or self.count >= MAX_PARTIAL
+        ):
+            return None
+        changed = [i for i, s in enumerate(signatures) if self.signatures[i] != s]
+        if not changed or changed[-1] - changed[0] >= MAX_SPAN:
+            return None
+        h = window.height
+        return max(0, math.floor(changed[0] * h / STRIPS) - MARGIN), min(
+            h, math.ceil((changed[-1] + 1) * h / STRIPS) + MARGIN
+        )
+
+    def validate(
+        self,
+        words: list[OcrToken],
+        top: float,
+        bottom: float,
+        *,
+        left: float = 0,
+        right: float = math.inf,
+        requested: tuple[str, ...] = (),
+    ) -> list[OcrToken] | None:
+        if screen_blocks_input(words):
+            self.window = None
+            self.words = ()
+            return words
+        if self.window is None:
+            return None
+        # Exclude only the cut boundaries, outside the changed rows. A different,
+        # missing, weak, newly visible or moved word requires whole-picture OCR.
+        low = top + 12 if top > 0 else 0
+        high = bottom - 12 if bottom < self.window.height else bottom
+
+        def overlaps(t: OcrToken) -> bool:
+            # Unchanged padding is context. An isolated non-word decoration
+            # cannot match a two-character label or supply a keypad digit.
+            text = normalized_label(t.text)
+            if len(text) < 2 and not text.isalnum():
+                return False
+            if t.x + t.width / 2 < left or t.x - t.width / 2 > right:
+                return False
+            return low <= t.y <= high or (
+                t.y + t.height / 2 >= top + MARGIN and t.y - t.height / 2 <= bottom - MARGIN
+            )
+
+        previous = [t for t in self.words if overlaps(t)]
+        if requested:
+            # Discard affected words. A crop may veto, but never confirm an icon.
+            # Refresh fully for a new, missing or duplicate requested label.
+            incoming = [t for t in words if overlaps(t)]
+            targets = {normalized_label(name) for name in requested}
+            if any(normalized_label(t.text) in targets for t in (*previous, *incoming)):
+                return None
+            # Padding can expose a second, even very weak, instance of a requested
+            # caption. It may only reproduce a single existing caption in place.
+            seen = set()
+            for token in words:
+                name = normalized_label(token.text)
+                if name not in targets:
+                    continue
+                anchors = [t for t in self.words if normalized_label(t.text) == name]
+                if name in seen or len(anchors) != 1:
+                    return None
+                if math.dist((token.x, token.y), (anchors[0].x, anchors[0].y)) > 2:
+                    return None
+                seen.add(name)
+            self.count += 1
+            return [t for t in self.words if not overlaps(t)] + [
+                replace(t, detail_only=True) for t in incoming
+            ]
+        for token in words:
+            if not overlaps(token):
+                continue
+            matches = [
+                p
+                for p in previous
+                if (
+                    normalized_label(token.text) == normalized_label(p.text)
+                    and (p.confidence >= MIN_CONFIDENCE) == (token.confidence >= MIN_CONFIDENCE)
+                    and math.dist((token.x, token.y), (p.x, p.y)) <= 2
+                    and abs(token.width - p.width) <= 4
+                    and abs(token.height - p.height) <= 3
+                )
+            ]
+            if len(matches) != 1:
+                return None
+            previous.remove(matches[0])
+        if previous:
+            return None
+        self.count += 1
+        return list(self.words)
+
+
+class HomePoll(FramePoll):
+    """Owned by one home-only request stream. Never used by normal find or tap."""
+
+    def __init__(self, *, fresh: bool = False) -> None:
+        super().__init__(measure_only=fresh)
+        self.index = BandIndex()
+        self._requested: tuple[str, ...] = ()
+        self._subset = False
+
+    def request(self, labels: tuple[str, ...]) -> None:
+        if self._subset and labels != self._requested:
+            super().clear()
+        self._requested = labels
+
+    def reset_timing(self) -> None:
+        super().reset_timing()
+        self.partial = False
+
+    def clear(self) -> None:
+        super().clear()
+        self.index = BandIndex()
+
+    def recognize(
+        self,
+        frame: bytes,
+        window: Window,
+        full: Callable[[], list[OcrToken]],
+        crop: Callable[[bytes, float, float], list[OcrToken]],
+    ) -> list[OcrToken]:
+        if self.measure_only:
+            return full()
+        from quietphone.backends.native_vision import image_data
+        from quietphone.backends.window_image import encode_image
+
+        q: Any = __import__("Quartz")
+        src = q.CGImageSourceCreateWithData(image_data(frame), None)
+        image = q.CGImageSourceCreateImageAtIndex(src, 0, None) if src is not None else None
+        if image is None:
+            raise ValueError("Invalid home image")
+        w, h = q.CGImageGetWidth(image), q.CGImageGetHeight(image)
+        row = q.CGImageGetBytesPerRow(image)
+        raw = memoryview(q.CGDataProviderCopyData(q.CGImageGetDataProvider(image)))
+        if (
+            h < STRIPS
+            or row < w * 4
+            or len(raw) != h * row
+            or q.CGImageGetBitsPerPixel(image) != 32
+        ):
+            self.clear()
+            return full()
+        key = tiles(raw, w, h, row)
+        region = self.index.region(window, key)
+        if region is not None:
+            ratio = h / window.height
+            y1 = max(0, math.floor(region[0] * ratio))
+            y2 = min(h, math.ceil(region[1] * ratio))
+            xratio = w / window.width
+            left, right = column_bounds(self.index.signatures, key, w)
+            x1 = max(0, left - math.ceil(56 * xratio))
+            x2 = min(w, right + math.ceil(56 * xratio))
+            strip = q.CGImageCreateWithImageInRect(image, ((x1, y1), (x2 - x1, y2 - y1)))
+            if strip is None:
+                raise ValueError("Invalid changed region")
+            small = encode_image(q, __import__("Foundation"), strip)
+            rows = crop(small, (x2 - x1) / xratio, (y2 - y1) / ratio)
+            aligned = [replace(t, x=t.x + x1 / xratio, y=t.y + y1 / ratio) for t in rows]
+            checked = self.index.validate(
+                aligned,
+                y1 / ratio,
+                y2 / ratio,
+                left=left / xratio - 4,
+                right=right / xratio + 4,
+                requested=self._requested,
+            )
+            if checked is not None:
+                self._subset = True
+                self.partial = True
+                return checked
+        self._subset = False
+        words = full()
+        self.index.remember(window, key, words)
+        return words

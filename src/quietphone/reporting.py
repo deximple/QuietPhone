@@ -72,7 +72,7 @@ def _details(result: dict[str, Any], output: TextIO) -> None:
     if "window_check" in data:
         output.write(f"Window check {data['window_check']}\n")
     if result["command"] == "benchmark" and "completed" in data:
-        source = "synthetic" if data["mode"] == "synthetic" else "fixture"
+        source = "synthetic" if data["mode"] == "synthetic" else data.get("source", "fixture")
         output.write(f"Verified {data['completed']} of {data['requested']} {source} reads.\n")
         if data["first_ms"] is not None:
             output.write(f"First read {data['first_ms']} ms\n")
@@ -106,7 +106,15 @@ def _details(result: dict[str, Any], output: TextIO) -> None:
             )
     if result["command"] == "wait" and data.get("matched"):
         output.write("Matched " + ", ".join(map(_quoted, data["matched"])) + "\n")
-    if result["command"] == "tap":
+    if result["command"] == "voice" and "intent" in data:
+        if data.get("uncertain"):
+            output.write("Uncertain speech. Check the proposed labels.\n")
+        output.write(data["intent"] + " " + ", ".join(map(_quoted, data["labels"])) + "\n")
+        for label, visible in zip(data["labels"], data.get("verified", []), strict=False):
+            output.write(f"{_quoted(label)} · {'verified' if visible else 'unverified'}\n")
+    if result["command"] == "tap" or (
+        result["command"] == "voice" and data.get("intent") == "open" and not data.get("preview")
+    ):
         output.write(f"{result['delivery']} · {result['effect']}\n")
         verification = data.get("verification", {})
         if verification.get("matched"):
