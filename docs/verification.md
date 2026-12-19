@@ -47,7 +47,7 @@ Run `uv run pytest` for the current suite. The default coverage threshold is 80%
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
 
-On 2026-12-19, the v0.3.0 development suite passed all 429 automated cases with 92.30% coverage. Three read-only Mac checks passed separately. The opt-in hardware protocol was excluded.
+On 2026-12-19, the v0.3.0 development suite passed all 441 automated cases with 92.31% coverage. Three read-only Mac checks passed separately. The opt-in hardware protocol was excluded.
 
 On 2026-12-19, the v0.2.2 suite passed all 298 automated cases with 90.92% coverage, including checks for a mirror on another Space before, during, and after a tap. Three read-only Mac tests and one hardware test were excluded from that run.
 

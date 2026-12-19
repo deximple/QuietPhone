@@ -514,6 +514,18 @@ def _target_match(token: OcrToken, window: Window) -> dict[str, Any]:
     return {**_public_match(token), "target": kind}
 
 
+def _invalid_query(command: str, queries: tuple[str, ...], exact: bool) -> dict[str, Any] | None:
+    if (len(queries) > 1 and not exact) or (exact and not distinct_labels(queries)):
+        return refusal(
+            command,
+            errors.USAGE,
+            "Exact queries need distinct labels of at least two characters.",
+            "Use --exact for multiple searches and check the label lengths.",
+            retry_safe=False,
+        )
+    return None
+
+
 def _timing(
     start: float, preflight: float, target: float, delivery: float | None = None
 ) -> dict[str, int]:
@@ -534,15 +546,7 @@ def find_text(
     additional: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     queries = (query, *additional)
-    if (additional and not exact) or (exact and not distinct_labels(queries)):
-        return refusal(
-            "find",
-            errors.USAGE,
-            "Multiple searches require --exact and distinct whole labels.",
-            "Use at least two characters per label.",
-            retry_safe=False,
-        )
-    rejected = _accept_mode(platform, "find", mode)
+    rejected = _invalid_query("find", queries, exact) or _accept_mode(platform, "find", mode)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
@@ -593,7 +597,7 @@ def find_text(
 
 
 def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE, exact: bool = False) -> dict[str, Any]:
-    rejected = _accept_mode(platform, "verify", mode)
+    rejected = _invalid_query("verify", (query,), exact) or _accept_mode(platform, "verify", mode)
     if rejected is not None:
         return rejected
     watch = ConflictWatch() if mode == "parallel" else None
@@ -654,7 +658,7 @@ def verify_text(platform: Platform, query: str, *, mode: str = DEFAULT_MODE, exa
 
 
 def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str = DEFAULT_MODE, exact: bool = False) -> dict[str, Any]:
-    rejected = _accept_mode(platform, "wait", mode)
+    rejected = _invalid_query("wait", (query,), exact) or _accept_mode(platform, "wait", mode)
     if rejected is not None:
         return rejected
     if not 0 < timeout <= MAX_WAIT_SECONDS:  # Also refuses NaN.

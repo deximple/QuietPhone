@@ -412,3 +412,13 @@ def test_weak_exact_matching_is_not_evidence_of_an_absent_label(world):
     result, _ = world.run("find", "Done", "--exact")
     assert result["data"]["matches"][0]["target"] == "unresolved"
     assert not world.sent
+
+
+@pytest.mark.parametrize("verb", ["find", "verify", "wait"])
+@pytest.mark.parametrize("text", ["홈", "  ", "  A ", "홈"])
+def test_short_exact_queries_are_usage_errors_before_capture(world, verb, text):
+    args = (text,) if verb == "find" else ("--text", text)
+    world.screen = [tok(text)]
+    result, code = world.run(verb, *args, "--exact")
+    assert (code, result["code"], result["effect"]) == (2, "USAGE", "not_checked")
+    assert not world.reads and not world.sent

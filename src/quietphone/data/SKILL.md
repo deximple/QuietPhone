@@ -25,7 +25,7 @@ Run `quietphone skill` to read the guide bundled with the installed version. Fro
 quietphone find "Settings" "Bluetooth" "About" --exact --json
 ```
 
-This checks three labels in **one reading**. `data.counts` follows argument order. Only the requested matches are returned. A single search without `--exact` also finds substrings. Use whole labels of at least two characters for taps. If a goal label is already present, inspect that result before deciding if input is needed. Stop on ambiguity or an unresolved target.
+This checks three labels in **one reading**. `data.counts` follows argument order. Only the requested matches are returned. A single search without `--exact` also finds substrings. Use whole labels of at least two characters for exact searches, checks and taps. Short exact queries return `USAGE` before capture. If a goal label is already present, inspect that result before deciding if input is needed. Stop on ambiguity or an unresolved target.
 
 - `target: home-icon` means the label has a measured icon above it in a supported grid. Use `--target home-icon` for a Home Screen app. This refuses a list row with the same name.
 - `target: label` means a text center. Pin `--target label` for a known button. In `auto`, the default, a supported icon takes precedence over its caption. A label alone cannot prove a Home Screen app.
