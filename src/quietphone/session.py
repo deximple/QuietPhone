@@ -755,11 +755,15 @@ def wait_for_text(platform: Platform, query: str, timeout: float, *, mode: str =
                 return failed
             if window is None or baseline is None:
                 return refusal("wait", errors.MIRROR_NOT_CONNECTED, "No mirror.", "Connect the phone.", retry_safe=False)
+            if platform.monotonic() >= deadline:
+                break  # The helper can use the rest of the budget.
             anchor = window
             readings += 1
             tokens, blocked = _read_screen(platform, window, "wait", watch, baseline, poll=poll)
             if blocked is not None:
                 return blocked
+            if platform.monotonic() > deadline:
+                break  # A late reading cannot establish success.
             found = visible_matches(tokens, query, exact=exact)
             if len(found) == 1 and found[0].confidence >= MIN_CONFIDENCE:
                 return make_result(

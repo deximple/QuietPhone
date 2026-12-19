@@ -56,7 +56,7 @@ General reads (`find`, `verify`, `wait` and `tap`) request accurate Korean and E
 
 `FramePoll` lives inside a single wait, tap verification or guided step after submission. Every observation still captures a new file and runs normal host checks and screen classification. Only a matching window, command and SHA-256 of the entire new PNG can reuse the last nonempty reading. Even a metadata change costs a new Vision pass. The copy includes private layout evidence. No path, modification time or similarity threshold can trigger reuse.
 
-When a candidate appears, the caller clears the prior reading before another observation. A successful transition still needs two fresh Vision passes. A new action starts with an empty state. Input preparation and target rechecks never use a poll. `wait` measures its 200 ms interval from the start of each observation. Slow work consumes the interval. The verification delay after a tap is unchanged.
+When a candidate appears, the caller clears the prior reading before another observation. A successful transition still needs two fresh Vision passes. A new action starts with an empty state. Input preparation and target rechecks never use a poll. `wait` measures its 200 ms interval from the start of each observation. Slow work consumes the interval. If the window check consumes the remaining budget, no capture starts. A late result cannot establish success. The verification delay after a tap is unchanged.
 
 ## Modes
 

@@ -205,3 +205,34 @@ def test_guided_actions_never_validate_two_candidates_with_one_ocr(tmp_path, com
         b"changed",
     ]
     assert report["data"]["steps"][-1]["ocr_reused"] == 1
+
+
+@pytest.mark.parametrize("mode", ["parallel", "strict"])
+@pytest.mark.parametrize("delay,expected_reads", [(0.5, 0), (0.2, 1)])
+def test_wait_does_not_capture_after_a_late_window_check(tmp_path, mode, delay, expected_reads):
+    world = World(tmp_path)
+    world.ocr_seconds = 0.15
+    deadline = world.now + 0.5
+
+    def check(_window):
+        world.now += delay
+        if world.now >= deadline:
+            world.screen = [tok("Done")]
+        return "confirmed"
+
+    world.confirm = check
+    result, _ = world.run("wait", "--text", "Done", "--timeout", "0.5", "--mode", mode)
+    assert result["code"] == "TARGET_NOT_FOUND" and not result["retry_safe"]
+    assert world.reads.count("ocr_start") == result["data"]["readings"] == expected_reads
+    assert result["data"]["elapsed_ms"] >= 500 and not world.sent
+
+
+@pytest.mark.parametrize("mode", ["parallel", "strict"])
+def test_wait_discards_a_match_returned_after_the_deadline(tmp_path, mode):
+    world = World(tmp_path)
+    world.ocr_seconds = 0.6
+    world.screen = [tok("Done")]
+    result, _ = world.run("wait", "--text", "Done", "--timeout", "0.5", "--mode", mode)
+    assert result["code"] == "TARGET_NOT_FOUND" and result["effect"] == "unverified"
+    assert result["data"] == {"readings": 1, "ocr_reused": 0, "elapsed_ms": 600}
+    assert "Done" not in str(result) and not result["privacy"]["ocr_text_returned"]
