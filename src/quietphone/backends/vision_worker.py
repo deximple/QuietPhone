@@ -6,7 +6,6 @@ import select
 import socket
 import sys
 from pathlib import Path
-from typing import Any
 
 if __name__ == "__main__":
     # -I excludes PYTHONPATH, user site and the working directory. Use this exact install.
@@ -15,35 +14,15 @@ if __name__ == "__main__":
 from quietphone.backends.vision_process import KINDS, MAX_FRAME, MAX_HEADER, MAX_REPLY, read_exact
 
 
-def _warm() -> None:
-    """A single local word exercises accurate recognition before any capture is available."""
-    ct: Any = __import__("CoreText")
-    q: Any = __import__("Quartz")
-    foundation: Any = __import__("Foundation")
+def _warm(channel: socket.socket) -> None:
+    """Prime both scripts and materialize the boxes on generated text only."""
+    from quietphone.backends.native_vision import recognize_words
+    from quietphone.backends.vision_diagnostic import _sample
 
-    vision: Any = __import__("Vision")
-    ctx = q.CGBitmapContextCreate(
-        None, 240, 96, 8, 240, q.CGColorSpaceCreateDeviceGray(), q.kCGImageAlphaNone
-    )
-    q.CGContextSetGrayFillColor(ctx, 1.0, 1.0)
-    q.CGContextFillRect(ctx, ((0, 0), (240, 96)))
-    font = ct.CTFontCreateWithName("Helvetica", 30.0, None)
-    line = ct.CTLineCreateWithAttributedString(
-        foundation.NSAttributedString.alloc().initWithString_attributes_(
-            "Sample", {ct.kCTFontAttributeName: font}
-        )
-    )
-    q.CGContextSetGrayFillColor(ctx, 0.0, 1.0)
-    q.CGContextSetTextPosition(ctx, 30, 30)
-    ct.CTLineDraw(line, ctx)
-    image = q.CGBitmapContextCreateImage(ctx)
-    req = vision.VNRecognizeTextRequest.alloc().init()
-    req.setRecognitionLanguages_(["ko-KR", "en-US"])
-    req.setRecognitionLevel_(vision.VNRequestTextRecognitionLevelAccurate)
-    if hasattr(req, "setAutomaticallyDetectsLanguage_"):
-        req.setAutomaticallyDetectsLanguage_(True)
-    handler = vision.VNImageRequestHandler.alloc().initWithCGImage_options_(image, None)
-    handler.performRequests_error_([req], None)
+    sample = _sample()
+    # The helper might finish during drawing or importing CoreText.
+    if not select.select([channel], [], [], 0)[0]:
+        recognize_words(sample, 400, 220, "auto", None)
 
 
 def _answer(channel: socket.socket, expected: int) -> None:
@@ -87,13 +66,14 @@ def _answer(channel: socket.socket, expected: int) -> None:
 def serve(channel: socket.socket, warm: bool) -> None:
     import objc
 
-    # A fast helper may finish while the frameworks are importing. In that
-    # case the actual request takes precedence over the synthetic exercise.
-    __import__("Vision")
+    from quietphone.backends.native_vision import _text_classes
+
+    # Give a waiting frame priority over synthetic work.
+    _text_classes()
     if warm and not select.select([channel], [], [], 0)[0]:
         with objc.autorelease_pool():
             try:
-                _warm()
+                _warm(channel)
             except Exception:
                 # Synthetic preparation is optional. Real OCR must succeed independently.
                 pass

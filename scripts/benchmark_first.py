@@ -126,7 +126,9 @@ def stats(values: list[float]) -> dict[str, float]:
     }
 
 
-def run(baseline: Path, samples: int, delay: int, folder: Path) -> dict[str, Any]:
+def run(
+    baseline: Path, samples: int, delay: int, folder: Path, reference: str = "0.7.0"
+) -> dict[str, Any]:
     from tests.unit.test_native_vision import synthetic_page
 
     from quietphone import __version__
@@ -159,7 +161,7 @@ def run(baseline: Path, samples: int, delay: int, folder: Path) -> dict[str, Any
             )
             total_ms = ms(start)
             row = json.loads(raw)
-            if row["version"] != ("0.6.0" if name == "baseline" else __version__):
+            if row["version"] != (reference if name == "baseline" else __version__):
                 raise RuntimeError("Unexpected package version")
             rows[name].append(dict(pair=pair, fixture=fixture.stem, total_ms=total_ms, **row))
     metrics = ("total_ms", "read_ms", "max_gap_ms", "preflight_ms")
@@ -174,7 +176,10 @@ def run(baseline: Path, samples: int, delay: int, folder: Path) -> dict[str, Any
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", type=Path, help="Directory containing quietphone/ at v0.6.0")
+    parser.add_argument(
+        "--baseline", type=Path, help="Directory containing the reference quietphone/"
+    )
+    parser.add_argument("--reference", choices=("0.6.0", "0.7.0"), default="0.7.0")
     parser.add_argument("--samples", type=int, choices=range(1, 101), metavar="N", default=30)
     parser.add_argument("--helper-ms", type=int, choices=range(0, 3001), metavar="MS", default=750)
     parser.add_argument("--child", type=Path, help=argparse.SUPPRESS)
@@ -183,11 +188,14 @@ def main() -> None:
         child(args.child, args.helper_ms)
         return
     if not args.baseline or not (args.baseline / "quietphone" / "__init__.py").is_file():
-        parser.error("Supply a v0.6.0 checkout src directory or an unpacked wheel")
+        parser.error("Supply a checkout src directory or an unpacked wheel")
     with tempfile.TemporaryDirectory(prefix="qp-first-") as tmp:
         print(
             json.dumps(
-                run(args.baseline.resolve(), args.samples, args.helper_ms, Path(tmp)), indent=2
+                run(
+                    args.baseline.resolve(), args.samples, args.helper_ms, Path(tmp), args.reference
+                ),
+                indent=2,
             )
         )
 

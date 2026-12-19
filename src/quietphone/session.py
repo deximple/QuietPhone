@@ -14,6 +14,7 @@ from quietphone.config import (
     FOCUS_GUARD_INTERVAL_SECONDS,
     FOCUS_GUARD_SAMPLES,
     IDLE_SECONDS,
+    MAX_BENCHMARK_SAMPLES,
     MAX_WAIT_LABELS,
     MAX_WAIT_SECONDS,
     MIN_CONFIDENCE,
@@ -1237,7 +1238,8 @@ def _verify_after_tap(
                 return finish(blocked["code"])
             if not platform.permissions().capture_ready:
                 return finish(errors.PERMISSION_REQUIRED)
-            if platform.monotonic() >= deadline:
+            captured = platform.monotonic()
+            if captured >= deadline:
                 break
             verification.readings += 1
             tokens, blocked = _read_screen(platform, window, "tap", watch, baseline, guarded, poll=poll)
@@ -1253,7 +1255,14 @@ def _verify_after_tap(
                 poll.clear()  # A second positive needs independent OCR.
             if failure or verification.matched:
                 return finish(failure)
-            wake = min(deadline, platform.monotonic() + verification.delay())
+            # Preserve the backoff on misses. After a positive, count OCR
+            # towards the interval but always allow a fresh guarded tick.
+            now = platform.monotonic()
+            interval_start = captured if verification.previous else now
+            wake = min(
+                deadline,
+                max(interval_start + verification.delay(), now + FOCUS_GUARD_INTERVAL_SECONDS),
+            )
             while (remaining := wake - platform.monotonic()) > 0:
                 platform.sleep(min(FOCUS_GUARD_INTERVAL_SECONDS, remaining))
                 blocked = _observe_guard(
@@ -1668,6 +1677,7 @@ def capabilities() -> dict[str, Any]:
                 "search",
                 "chat",
                 "focus-test",
+                "benchmark",
                 "skill",
             ],
             "unsupported": [
@@ -1682,6 +1692,12 @@ def capabilities() -> dict[str, Any]:
                 "clipboard",
             ],
             "foreground_fallback": False,
+            "benchmark": {
+                "read_only": True,
+                "synthetic": True,
+                "fixture_requires_session": True,
+                "max_samples": MAX_BENCHMARK_SAMPLES,
+            },
             "ocr": {
                 "local": True,
                 "isolated": True,

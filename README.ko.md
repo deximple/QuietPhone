@@ -50,7 +50,7 @@
 
 ## 하는 일
 
-**v0.7.0** · 아이폰 화면을 읽지 않고 `uv run --locked quietphone doctor --ocr`로 한국어와 영어 인식 시간을 확인하세요. 창을 확인하는 동안 별도 프로세스에서 OCR을 준비합니다. 미러링 창을 직접 조작하면 `parallel` 모드는 감지한 시점에 OCR 대기를 중단합니다. [성능 비교와 한계](docs/performance-0.7.md)
+**v0.8.0 알파** · 아이폰을 연결하지 않고 맥에서 `uv run --locked quietphone benchmark --synthetic --samples 6`을 실행해 보세요. 합성 화면으로 홈의 설정 아이콘과 목록 항목을 번갈아 찾고 첫 판독 시간과 이후 판독 시간의 중앙값과 95백분위수을 보여줍니다. [측정 결과와 한계](docs/performance-0.8.md)
 
 화면을 여러 번 확인할 때 `quietphone observe --json`을 한 번만 실행하세요. 응답을 보고 다음 질문을 보낼 수 있습니다. 매번 같은 창인지 확인하고 화면을 새로 읽습니다. [연속 읽기 예제](docs/observe.md) · [네 번 연속 읽기](docs/performance-0.6.md)
 
@@ -150,6 +150,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 |---|---|---|
 | `doctor` | 권한, 보조 프로그램, 포인터 아래 창 판별을 점검합니다 | 아니요 |
 | `doctor --ocr` | 합성 이미지로 한·영 OCR 첫 실행과 반복 실행 시간을 확인합니다 | 아니요 |
+| `benchmark --synthetic` | 합성 홈 화면과 목록의 판독 시간을 측정합니다. 별도의 [실기기 측정](docs/hardware-verification.md#read-only-timing)에는 승인된 미러링 창이 필요합니다 | 아니요 |
 | `status` · `inspect` | 미러 창을 찾습니다. 화면의 글은 내보내지 않습니다 | 아니요 |
 | `session confirm` · `status` · `clear` | 대상 창을 승인, 확인, 해제합니다 | 아니요 |
 | `find 글` | 그 글이 들어 있는 라벨을 나열합니다 | 아니요 |

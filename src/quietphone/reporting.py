@@ -69,6 +69,13 @@ def _details(result: dict[str, Any], output: TextIO) -> None:
         output.write(f"Session valid {data['valid']} · {data.get('reason') or 'confirmed'}\n")
     if "window_check" in data:
         output.write(f"Window check {data['window_check']}\n")
+    if result["command"] == "benchmark" and "completed" in data:
+        source = "synthetic" if data["mode"] == "synthetic" else "fixture"
+        output.write(f"Verified {data['completed']} of {data['requested']} {source} reads.\n")
+        if data["first_ms"] is not None:
+            output.write(f"First read {data['first_ms']} ms\n")
+        if warm := data["warm_ms"]:
+            output.write(f"Following reads p50 {warm['p50']} ms · p95 {warm['p95']} ms\n")
     if "tap_ready" in data:
         output.write(f"Tap ready {data['tap_ready']} · {data['mode']}\n")
     if "matches" in data:

@@ -7,6 +7,7 @@ Defaults:
 - No retained screenshot directory.
 - No full-screen OCR dump.
 
+- `benchmark --synthetic` generates images in memory without opening the device session. `benchmark --fixture-run` captures the approved window to check a test page. A different page can be recognized before a mismatch is detected. Results include counts, timing, mode, conflict information and generic errors. The fixture ID, OCR text and coordinates are omitted. The ID can be visible in command history.
 - `observe` uses private standard input and output. It retains a helper session for one invocation. No OCR result is reused across requests. Capture and window-check subprocesses get an empty standard input. The caller controls the lifetime and logging of its pipes.
 - `find` returns matching labels only. Several exact queries share a single reading.
 - Grouped waits return only matching names supplied by the caller. No partial match list is returned on timeout or ambiguity. Native timing fields contain durations only.

@@ -1,9 +1,39 @@
 """Native text and box measurements for a supplied PNG. No window or input APIs."""
 
+from functools import cache
 from typing import Any
 
 from quietphone.backends.vision_process import Box
 from quietphone.models import OcrToken
+
+# VNRequestTextRecognitionLevelAccurate in VNRecognizeTextRequest.h.
+_ACCURATE = 0
+
+
+@cache
+def _text_classes() -> tuple[Any, Any]:
+    """The two public Vision classes needed for full-frame text from NSData."""
+    try:
+        foundation: Any = __import__("Foundation")
+        objc: Any = __import__("objc")
+        bundle = foundation.NSBundle.bundleWithPath_("/System/Library/Frameworks/Vision.framework")
+        if bundle is not None and bundle.load():
+            return objc.lookUpClass("VNRecognizeTextRequest"), objc.lookUpClass(
+                "VNImageRequestHandler"
+            )
+    except Exception:
+        # Only binding lookup can fall back. Never reissue a failed request.
+        pass
+    vision: Any = __import__("Vision")
+    return vision.VNRecognizeTextRequest, vision.VNImageRequestHandler
+
+
+def _succeeded(result: object) -> bool:
+    # PyObjC returns a BOOL before the full wrapper is loaded and (BOOL, NSError)
+    # with its out-argument metadata. A tuple containing False is also truthy.
+    return result is True or (
+        isinstance(result, tuple) and len(result) == 2 and result[0] is True and result[1] is None
+    )
 
 
 def _profile_actions(candidate: Any) -> list[tuple[str, float, float, float, float, float]]:
@@ -36,17 +66,20 @@ def recognize_words(
         return _detail_vision(
             image, width, height, box_local, box_zoom=1 if kind == "caption" else 6
         )
-    # PyObjC resolves these framework symbols dynamically.
-    vision: Any = __import__("Vision")
-
-    request = vision.VNRecognizeTextRequest.alloc().init()
+    if kind == "auto":
+        request_type, handler_type = _text_classes()
+    else:
+        # Chat needs the range metadata in the full wrapper.
+        vision: Any = __import__("Vision")
+        request_type = vision.VNRecognizeTextRequest
+        handler_type = vision.VNImageRequestHandler
+    request = request_type.alloc().init()
     request.setRecognitionLanguages_(["ko-KR", "en-US"])
-    request.setRecognitionLevel_(vision.VNRequestTextRecognitionLevelAccurate)
+    request.setRecognitionLevel_(_ACCURATE)
     if kind == "auto" and hasattr(request, "setAutomaticallyDetectsLanguage_"):
         request.setAutomaticallyDetectsLanguage_(True)
-    handler = vision.VNImageRequestHandler.alloc().initWithData_options_(image, None)
-    ok, _error = handler.performRequests_error_([request], None)
-    if not ok:
+    handler = handler_type.alloc().initWithData_options_(image, None)
+    if not _succeeded(handler.performRequests_error_([request], None)):
         raise RuntimeError("Vision could not read the capture")
     from quietphone.backends.vision_tokens import tokens_from_normalized
 

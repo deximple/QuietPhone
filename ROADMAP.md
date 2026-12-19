@@ -1,8 +1,12 @@
 # Roadmap
 
+## v0.8.0, first reads and verification
+
+Time alternating pictures offline with `quietphone benchmark --synthetic`. On an explicitly approved mirror, the [fixture command](docs/hardware-verification.md#read-only-timing) times fresh observations without tapping. The local worker loads only the necessary Vision classes for ordinary text. Verification counts the cost of a positive read toward the next check. See [0.8 results](docs/performance-0.8.md) and the [0.9 plan](docs/performance-next.md).
+
 ## v0.7.0, bounded local OCR
 
-The first read can prepare Vision as the window helper starts. The host interrupts a pending OCR exchange on a detected parallel conflict. Test the reader on generated text with `quietphone doctor --ocr`. See [0.7 measurements](docs/performance-0.7.md) and the [0.8 plan](docs/performance-next.md).
+The first read can prepare Vision as the window helper starts. The host interrupts a pending OCR exchange on a detected parallel conflict. Test the reader on generated text with `quietphone doctor --ocr`. See [0.7 measurements](docs/performance-0.7.md) and the [0.8 plan](https://github.com/deximple/QuietPhone/blob/v0.7.0/docs/performance-next.md).
 
 ## v0.6.0, successive read-only questions
 
