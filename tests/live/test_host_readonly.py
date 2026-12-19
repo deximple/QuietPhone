@@ -88,3 +88,30 @@ def test_a_pointer_over_the_mirror_is_a_conflict(mac, monkeypatch) -> None:
     monkeypatch.setattr(live_mac, "_appkit", lambda: stand_in)
     refused = _resting_pointer(platform, "tap", window)
     assert refused is not None and refused["code"] == "HUMAN_ACTIVE"
+
+
+def test_constructs_unicode_key_and_windowserver_wheel_without_posting(mac, monkeypatch):
+    import ctypes
+    import struct
+
+    from quietphone.backends.native_search import NativeSearchEvents
+    from quietphone.config import EVENT_RECORD_LENGTH
+
+    _, _, quartz = mac
+    native = NativeSearchEvents()
+
+    def reject(*_args):
+        pytest.fail("This test may only construct events")
+
+    monkeypatch.setattr(native, "post_key", reject)
+    monkeypatch.setattr(native, "post_wheel", reject)
+    for text in ("한글", "Hello there", "점심 먹을까요?", "ABCDEFGHIJKLMNOP"):
+        for down in (True, False):
+            key = native.keyboard(0, down, False, text)
+            assert quartz.CGEventKeyboardGetUnicodeString(key, 16, None, None) == (len(text), text)
+            assert quartz.CGEventGetFlags(key) == 0
+    wheel, pointer = native.wheel(200.5, 317.5)
+    assert wheel is not None
+    data = ctypes.string_at(pointer, EVENT_RECORD_LENGTH)
+    assert struct.unpack_from("<dd", data, 0x10) == (200.5, 317.5)
+    assert struct.unpack_from("<II", data, 4) == (EVENT_RECORD_LENGTH, quartz.kCGEventScrollWheel)

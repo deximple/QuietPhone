@@ -36,6 +36,8 @@ class OcrToken:
     height: float = 0
     icon_grid: bool = False
     icon: IconBox | None = None
+    spotlight_icon: IconBox | None = None
+    clear_icon: IconBox | None = None
 
 
 @dataclass(frozen=True)

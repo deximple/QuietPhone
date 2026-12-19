@@ -184,3 +184,37 @@ def test_colliding_or_abbreviated_options_cannot_change_the_intended_target(caps
     code, result = invoke(capsys, phone, *args)
     assert code == 2 and result["code"] == "USAGE"
     assert phone.session_target() == old and not phone.submitted and not phone.recognize_calls
+
+
+def test_one_command_reuses_only_the_helper_session_and_never_the_snapshot():
+    from quietphone.backends.agent_desktop import Observer
+
+    calls = []
+
+    def run(args, env):
+        assert "AGENT_DESKTOP_HEADED" not in env
+        calls.append(args)
+        if "start" in args:
+            return 0, '{"ok":true,"data":{"session_id":"run"}}'
+        if "snapshot" in args:
+            count = int(len(calls) > 2)
+            return 0, json.dumps(
+                {
+                    "ok": True,
+                    "data": {
+                        "app": "iPhone Mirroring",
+                        "window": {"id": "w-7"},
+                        "ref_count": count,
+                    },
+                }
+            )
+        return 0, ""
+
+    observer = Observer("agent-desktop", run, {"AGENT_DESKTOP_HEADED": "1"})
+    assert observer.check(7) == "confirmed"
+    assert observer.check(7) == "interactive_controls"
+    assert observer.check(8) == "window_mismatch"
+    observer.close()
+    observer.close()
+    assert len(calls) == 4 and "end" in calls[-1]
+    assert sum("snapshot" in args for args in calls) == 2

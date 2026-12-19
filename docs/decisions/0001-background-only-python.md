@@ -22,3 +22,7 @@ The product requirement is that the person keeps the Mac.
 ## Consequences
 
 Typing, scrolling, and dragging are unsupported until a background-only version is measured. A private API can break on a macOS update. Phone-side effect is unverified until a later observation.
+
+## 0.3 update
+
+Guided lookup, Messages result scrolling and limited Korean app controls now have separate verified paths. General keyboard, scrolling and gesture commands remain unavailable. See the [current architecture](../architecture.md#guided-actions-in-03).

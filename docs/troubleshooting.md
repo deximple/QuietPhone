@@ -32,3 +32,12 @@ Never repeat a tap with `retry_safe: false` or `delivery: unknown`. If a read-on
 | `UNSUPPORTED_OS` | This build only drives a Mac. |
 
 `doctor` exits 0 when the report prints. Read `observation_ready`, `input_ready`, and `device_verified`. `ready` matches `input_ready`. `--strict` exits 3 when input dependencies are missing.
+
+## Guided actions
+
+- If `data.blocked_context` is `authentication-keypad`, the person must authenticate and return to another Mac app. Recheck the session and inspect the screen. Never ask for the passcode.
+- If Spotlight has the previous app name, inspect that result. For a **new** requested app, `--replace-app` accepts a known previous app name only. It requires the measured clear button and an empty field afterward.
+- A Messages scroll can stop because the list is covered, the section changed, or the overlap cannot be verified. Treat snippets already collected as partial. Never assume the list ended or repeat the scroll after an uncertain result.
+- Check `data.steps` before interpreting an error. `outgoing_verified` can remain true when the optional return failed. Never resend to repair navigation.
+
+See [guided actions](guided-actions.md) for supported screen states and options.

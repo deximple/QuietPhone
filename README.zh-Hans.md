@@ -50,6 +50,8 @@
 
 ## 它做什么
 
+**v0.3.0 引导式操作** · 使用 `quietphone search --inspect --json` 可以在不输入内容的情况下识别当前画面。支持在 Spotlight 中查找应用，也可以在“信息”中输入关键词并滚动搜索结果。韩语 KakaoTalk 和按房间清扫功能仍在试验阶段。[使用指南与验证范围](docs/guided-actions.md)
+
 **v0.3.0 可以用一条命令轻点带标签的主屏幕图标，并检查打开的页面。** 请先批准窗口并用 `find --exact` 核对目标。以下示例适用于英语界面，两个页面都符合预期。
 
 ```bash
@@ -109,7 +111,7 @@ npm install -g agent-desktop
 uv run quietphone doctor
 ```
 
-- [agent-desktop](https://github.com/vercel-labs/agent-desktop) 是一个单独的程序，用来确认窗口。轻点需要它，读取不需要。
+- [agent-desktop](https://github.com/vercel-labs/agent-desktop) 是输入和引导式操作所需的独立程序。普通标签搜索可以在没有该程序时运行。
 - macOS 会请求**屏幕录制**和**辅助功能**权限。权限属于运行命令的 App（例如你的终端或智能体 App），而不是 Python。见 [docs/permissions.md](docs/permissions.md)。
 - 目前还不支持通过 `pipx` 或 Homebrew 安装。
 
@@ -142,10 +144,12 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `verify --text TEXT` | 回答某个标签是否在屏幕上 | 否 |
 | `wait --text TEXT` | 等待某个标签，最长 30 秒 | 否 |
 | `tap --text TEXT` | 轻点完全匹配的文字标签或已识别的主屏幕图标 | **是，一次** |
+| `search` | 检查控件、查找应用或搜索信息并滚动结果 | 仅执行请求的步骤 |
+| `chat` | 检查韩语 KakaoTalk、查找好友或发送已获授权的单条私信 | 仅 `--send-stdin` 可发送 |
 | `focus-test` | 对焦点和指针采样 | 否 |
 | `skill install` | 复制智能体技能。不加 `--apply --dest` 时只是演练 | 否 |
 
-输入文字、滚动、轻扫、拖移、按键、截图、启动镜像、解锁以及剪贴板都会返回 `UNSUPPORTED_ACTION`。它们不会被伪装实现，也没有切到前台的后备方案。
+任意的 `type`、`scroll`、`swipe`、`drag` 和 `key` 命令，以及导出截图、启动镜像、解锁和使用剪贴板均返回 `UNSUPPORTED_ACTION`。支持的操作在后台执行。
 
 ## 两种模式
 
@@ -220,7 +224,7 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## 限制
 
-- 轻点需要文字标签。不支持输入文字、滚动或没有标签的图标。
+- 只操作已确认的控件。信息预览可能被截断。仅凭结果列表无法确认收发方向，也无法确认是否搜索了全部历史记录。
 - 默认的 `auto` 在识别出四列图标布局时轻点图标中心，在普通按钮上轻点文字中心。打开主屏幕 App 时请指定 `--target home-icon`。图标太少、角标遮挡或对比度太低时可能无法识别。
 - 标签只能确认屏幕上出现了对应文字，无法凭此认证 App 身份。
 - 屏幕文字按英语和韩语识别。包括中文在内的其他语言的标签没有试过，可能找不到。

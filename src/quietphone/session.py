@@ -6,6 +6,7 @@ from time import perf_counter
 from typing import Any, Protocol, TypeVar
 
 from quietphone import __version__, errors
+from quietphone.app_pages import PageTurn
 from quietphone.backends.agent_desktop import CHECK_RESULTS
 from quietphone.config import (
     DEFAULT_MODE,
@@ -30,6 +31,7 @@ from quietphone.focus import (
 from quietphone.hit_test import interpret_window_number
 from quietphone.hostfacts import input_failed_without_mirror, required_input_met
 from quietphone.matching import (
+    authentication_keypad,
     distinct_labels,
     safe_local_point,
     screen_blocks_input,
@@ -38,6 +40,7 @@ from quietphone.matching import (
 )
 from quietphone.models import FocusSample, OcrToken, Window
 from quietphone.results import make_result, refusal
+from quietphone.room_map import RoomPanel, room_target
 from quietphone.targets import TARGETS, TapTarget, resolve_target
 
 T = TypeVar("T")
@@ -69,6 +72,12 @@ class Platform(Protocol):
     def session_block_reason(self, window: Window | None) -> str | None: ...
 
     def input_checks(self) -> dict[str, bool]: ...
+
+    def submit_turn(self, window: Window, turn: PageTurn, probe: Callable[[], None]) -> None: ...
+
+    def submit_search(
+        self, window: Window, action: str, value: str | None, probe: Callable[[], None]
+    ) -> None: ...
 
     def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None: ...
 
@@ -312,7 +321,12 @@ def _read_screen(
     platform: Platform, window: Window, command: str, watch: ConflictWatch | None, baseline: FocusSample,
     samples: list[FocusSample] | None = None,
 ) -> tuple[list[OcrToken], dict[str, Any] | None]:
-    tokens = _watched(platform, window, watch, lambda: platform.recognize(window))
+    read = (
+        getattr(platform, "recognize_chat", platform.recognize)
+        if command == "chat"
+        else platform.recognize
+    )
+    tokens = _watched(platform, window, watch, lambda: read(window))
     failure = _after_read(platform, command, watch, window, baseline, samples)
     if failure is not None:
         return [], failure
@@ -479,6 +493,15 @@ def _session_matches(platform: Platform, window: Window) -> bool:
 
 
 def _classify(command: str, tokens: list[OcrToken]) -> dict[str, Any] | None:
+    if authentication_keypad(tokens):
+        return refusal(
+            command,
+            errors.SENSITIVE_SCREEN,
+            "Authentication is required.",
+            "Only the person can authenticate. Never request the passcode.",
+            retry_safe=False,
+            data={"blocked_context": "authentication-keypad"},
+        )
     reason = screen_blocks_input(tokens)
     if reason == "disconnected":
         return refusal(
@@ -544,7 +567,16 @@ def find_text(
     mode: str = DEFAULT_MODE,
     exact: bool = False,
     additional: tuple[str, ...] = (),
+    panel: bool = False,
 ) -> dict[str, Any]:
+    if panel and (not exact or not additional):
+        return refusal(
+            "find",
+            errors.USAGE,
+            "A panel requires two or more exact labels.",
+            "Pass --exact with distinct anchors.",
+            retry_safe=False,
+        )
     queries = (query, *additional)
     rejected = _invalid_query("find", queries, exact) or _accept_mode(platform, "find", mode)
     if rejected is not None:
@@ -554,7 +586,7 @@ def find_text(
     def body() -> dict[str, Any]:
         start = perf_counter()
         window, baseline, failed = _preface(
-            platform, "find", needs_input=False, mode=mode, watch=watch
+            platform, "find", needs_input=panel, mode=mode, watch=watch
         )
         if failed is not None or window is None or baseline is None:
             return failed or refusal(
@@ -579,6 +611,30 @@ def find_text(
             )
         groups = [visible_matches(tokens, text, exact=exact) for text in queries]
         found = [item for group in groups for item in group]
+        panel_data: dict[str, object] = {}
+        if panel:
+            if not all(len(g) == 1 and g[0].confidence >= MIN_CONFIDENCE for g in groups):
+                return refusal(
+                    "find",
+                    errors.TARGET_UNVERIFIED,
+                    "Panel labels could not be verified.",
+                    "Check the intended screen.",
+                    retry_safe=False,
+                )
+            veto = _commit_gate(platform, window, baseline, "find", mode, watch)
+            if veto:
+                return veto
+            if isinstance(tokens, RoomPanel):
+                panel_data = {
+                    "kind": "room-map",
+                    "number_one": tokens.evidence["number_one"],
+                    "multiple_badges": len(tokens.evidence["badges"]) > 1
+                    or tokens.evidence["additional_badge"],
+                    "start_available": bool(tokens.evidence["play"]),
+                    "selected_rooms": [t.text for t in found if room_target(tokens, t, window)],
+                }
+            else:
+                panel_data = {"kind": "unverified"}
         return make_result(
             "find",
             ok=True,
@@ -586,6 +642,7 @@ def find_text(
             effect="not_checked",
             ocr_text_returned=bool(found),
             data={
+                **({"panel": panel_data} if panel else {}),
                 "ambiguous": any(len(group) > 1 for group in groups),
                 "counts": [len(group) for group in groups],
                 "matches": [_target_match(token, window) for token in found],
@@ -741,6 +798,14 @@ def _expectation_present(
     return None
 
 
+def _resolve_action(
+    tokens: list[OcrToken], token: OcrToken, window: Window, kind: str
+) -> TapTarget | None:
+    if kind == "room-start":
+        return room_target(tokens, token, window)
+    return resolve_target(token, window, kind)
+
+
 def _recheck_screen(
     platform: Platform,
     window: Window,
@@ -762,7 +827,7 @@ def _recheck_screen(
         matches = (
             len(found) == 1
             and found[0].confidence >= MIN_CONFIDENCE
-            and resolve_target(found[0], window, original.kind) == original
+            and _resolve_action(tokens, found[0], window, original.kind) == original
         )
     else:
         matches = require(tokens, window) == original.point
@@ -1081,6 +1146,7 @@ def tap_text(
     expected = expect or expect_any
     if (
         target not in TARGETS
+        or (target == "room-start" and not expected)
         or (expect and expect_any)
         or (expected and not distinct_labels((query, *expected)))
         or (
@@ -1146,10 +1212,10 @@ def tap_text(
                     "tap",
                     errors.TARGET_NOT_FOUND,
                     "The label is outside the safe window region.",
-                    "Scrolling is not supported. Move to the control on the phone yourself.",
+                    "Move the control into the visible area. Only verified Messages results support scrolling.",
                     retry_safe=True,
                 )
-            resolved = resolve_target(found[0], window, target)
+            resolved = _resolve_action(tokens, found[0], window, target)
             if resolved is None:
                 return refusal(
                     "tap",
@@ -1446,18 +1512,75 @@ def capabilities() -> dict[str, Any]:
     return make_result(
         "capabilities",
         ok=True,
-        message=f"v{__version__} reads and taps in parallel by default. Use --mode strict to require an idle Mac.",
+        message=f"v{__version__} keeps other Mac apps usable by default. Use --mode strict to require an idle Mac.",
         data={
-            "supported": ["doctor", "status", "inspect", "permissions", "capabilities", "find", "verify", "wait", "session", "tap", "focus-test", "skill"],
-            "unsupported": ["type", "scroll", "swipe", "drag", "key", "screenshot", "launch", "unlock", "clipboard"],
+            "supported": [
+                "doctor",
+                "status",
+                "inspect",
+                "permissions",
+                "capabilities",
+                "find",
+                "verify",
+                "wait",
+                "session",
+                "tap",
+                "search",
+                "chat",
+                "focus-test",
+                "skill",
+            ],
+            "unsupported": [
+                "type",
+                "scroll",
+                "swipe",
+                "drag",
+                "key",
+                "screenshot",
+                "launch",
+                "unlock",
+                "clipboard",
+            ],
             "foreground_fallback": False,
+            "search": {
+                "scope": "Messages search and named Spotlight apps",
+                "max_utf16_units": 16,
+                "max_pages": 50,
+                "replays": 0,
+                "auto_submit": False,
+                "snippets": "opt-in",
+                "result_direction": "unverified",
+            },
+            "chat": {
+                "scope": "Korean KakaoTalk private chats",
+                "experimental": True,
+                "recipient_limit": 1,
+                "send_requires": "--send-stdin",
+                "max_utf16_units": 16,
+                "replays": 0,
+                "receipt": "new outgoing bubble only",
+            },
+            "room_start": {
+                "experimental": True,
+                "requires": [
+                    "one selected room",
+                    "room mode",
+                    "measured play button",
+                    "expectation",
+                ],
+            },
             "effect_of_tap": "unverified by default. --expect checks new exact labels on two consecutive readings",
-            "tap_expect": {"policies": ["all", "any"], "consecutive_readings": 2, "max_seconds": MAX_WAIT_SECONDS, "replays": 0},
+            "tap_expect": {
+                "policies": ["all", "any"],
+                "consecutive_readings": 2,
+                "max_seconds": MAX_WAIT_SECONDS,
+                "replays": 0,
+            },
             "exact_observation": ["find", "verify", "wait"],
             "preflight": "status --check",
             "modes": {"default": DEFAULT_MODE, "parallel": "default", "strict": "opt-in"},
             "parallel_activity": "Other Mac activity is reported in focus.human_activity_observed and does not block.",
-            "tap_target": "one exact label or its measured icon in a supported Home Screen grid",
+            "tap_target": "one exact label, measured Home icon, or explicitly requested room start",
             "tap_targets": list(TARGETS),
             "parallel_blocks": [
                 "mirror foreground or keyboard focus",

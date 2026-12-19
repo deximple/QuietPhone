@@ -46,3 +46,9 @@ Repeated `--expect` requires both new labels in the same reading twice. The dedi
 `parallel` keeps working during activity in other Mac apps. Use `--mode strict` on each command if the person wants QuietPhone to yield to all input. Stop when the person uses the mirror, the window changes, or ownership becomes uncertain.
 
 If verification times out, `delivery` stays `submitted` and `effect` is `unverified`. Read `data.verification.reason`. Where safe, use `verify --exact` or `wait --exact` for observation only. Never resend a tap with `retry_safe: false` or `delivery: unknown`. Never use another target kind, a desktop click, a clipboard operation, or another mode to get around a refusal. Clear a spent one-time approval with `uv run quietphone session clear`.
+
+## An approved search
+
+Start with `quietphone search --inspect --json` in a confirmed session. For example, if the person requested a search for “Meeting” and the Messages search field is confirmed empty, run `quietphone search --text Meeting --pages 1 --json`. The result includes the verified steps, visible matches and the number of verified scrolls. Use `--snippets` only if matching lines were requested. Never open a result or claim complete inbound coverage from the previews.
+
+For an existing query, `quietphone search --results Meeting --json` checks the current view without entering it again. See [guided actions](../docs/guided-actions.md) for the named app, private chat and room paths.

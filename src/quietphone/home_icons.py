@@ -131,6 +131,30 @@ def _consistent(cell: _Cell, cells: list[_Cell], boxes: dict[int, IconBox]) -> b
     return len(peers) >= 3
 
 
+def _dock_row(frame: bytearray, rows: int) -> bool:
+    """Require three aligned squares with matching dimensions below the Home pill."""
+    for gap in (38, 46, 30, 54, 22, 14):
+        boxes = [
+            box
+            for x in range(50, 360, 9)
+            if (box := _box(frame, _Cell(0, x, rows - gap + 13, x))) is not None
+        ]
+        for box in boxes:
+            columns = set()
+            for other in boxes:
+                center = min(_COLUMNS, key=lambda c: abs(c - other.x))
+                if (
+                    abs(other.x - center) <= 19
+                    and abs(other.width - box.width) <= 4
+                    and abs(other.y - box.y) <= 4
+                    and abs(other.width - other.height) <= 4
+                ):
+                    columns.add(center)
+            if len(columns) >= 3:
+                return True
+    return False
+
+
 def annotate_icons(
     tokens: list[OcrToken],
     width: float,
@@ -140,8 +164,68 @@ def annotate_icons(
     """Return transient geometry only. Do not decode an image for ordinary text lists."""
     scale = FRAME_WIDTH / width
     rows = round(height * scale)
+    headers = [
+        t
+        for t in tokens
+        if t.text.casefold().strip() in {"가장 연관성 높은 항목", "top hit", "top hits"}
+        and t.confidence >= MIN_CONFIDENCE
+        and t.y < 0.22 * height
+        and t.x < width * 0.55
+    ]
+    if len(headers) == 1:
+        frame = pixels() if callable(pixels) else pixels
+        if len(frame) != rows * _STRIDE:
+            raise ValueError("Unexpected image size")
+        result = list(tokens)
+        from quietphone.symbols import clear_icon
+
+        for i, token in enumerate(tokens):
+            if 0.82 < token.y / height < 0.965 and 0.1 < token.x / width < 0.55:
+                clear = clear_icon(frame, FRAME_WIDTH, round(token.y * scale), scale)
+                if clear:
+                    result[i] = replace(token, clear_icon=clear)
+            if not (
+                0.18 <= (token.y - headers[0].y) / width <= 0.31
+                and 0.13 <= token.x / width <= 0.87
+                and token.width < width * 0.29
+                and token.height < width * 0.06
+                and token.confidence >= MIN_CONFIDENCE
+            ):
+                continue
+            x, y = round(token.x * scale), round(token.y * scale)
+            if y < 102 or y > rows - 8:
+                continue
+            icon = _box(frame, _Cell(i, x, y, x))
+            if icon:
+                measured = IconBox(
+                    icon.x / scale, icon.y / scale, icon.width / scale, icon.height / scale
+                )
+                result[i] = replace(token, spotlight_icon=measured)
+        return result
+    siri = [
+        t
+        for t in tokens
+        if t.text.casefold().strip() in {"siri 제안", "siri suggestions"}
+        and t.y < height * 0.26
+        and t.x < width * 0.5
+        and t.confidence >= MIN_CONFIDENCE
+    ]
+    if len(siri) == 1:
+        from quietphone.messages_icon import with_suggestions
+
+        frame = pixels() if callable(pixels) else pixels
+        if len(frame) != rows * _STRIDE:
+            raise ValueError("Unexpected image size")
+        return with_suggestions(tokens, frame, scale, siri[0].y)
     cells = _cells(tokens, scale, rows)
-    if len({c.column for c in cells}) < 3:
+    pill = any(
+        t.text.casefold().strip() in {"q 검색", "q. 검색", "q search", "q. search"}
+        and 0.79 <= t.y / height <= 0.85
+        and 0.46 <= t.x / width <= 0.54
+        and t.confidence >= MIN_CONFIDENCE
+        for t in tokens
+    )
+    if not pill and len({c.column for c in cells}) < 3:
         return tokens
     frame = pixels() if callable(pixels) else pixels
     if len(frame) != rows * _STRIDE:
@@ -156,4 +240,14 @@ def annotate_icons(
         if box is not None and _consistent(cell, cells, boxes):
             icon = IconBox(box.x / scale, box.y / scale, box.width / scale, box.height / scale)
         result[cell.index] = replace(tokens[cell.index], icon_grid=True, icon=icon)
+    if sum(t.icon is not None for t in result) >= 3:
+        from quietphone.messages_icon import with_dock
+
+        return with_dock(result, frame, scale)
+    if pill and _dock_row(frame, rows):
+        from quietphone.messages_icon import with_dock
+
+        sparse = with_dock(result, frame, scale)
+        sparse.sparse = True
+        return sparse
     return result
