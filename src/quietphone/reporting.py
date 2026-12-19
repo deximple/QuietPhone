@@ -25,6 +25,8 @@ _UNKNOWN = {DELIVERY_UNKNOWN, EFFECT_UNVERIFIED, ACTIVITY_UNKNOWN}
 def exit_code(result: dict[str, Any]) -> int:
     if result.get("ok"):
         return 0
+    if result.get("command") == "benchmark" and result.get("data", {}).get("reason") == "interrupted":
+        return 130
     code = result.get("code")
     if code == USAGE:
         return 2

@@ -2,8 +2,8 @@
 
 ## [0.8.0] - 2026-12-20
 
-- Run `benchmark --synthetic` without a phone. Check the actual icon center and a list target in alternating generated pictures. The separate `benchmark --fixture-run` requires approval and checks the untouched synthetic page on every read. Neither command posts events.
-- Start ordinary text recognition with two public Vision classes. Load additional metadata for detail or chat reads. Use a bilingual warmup only while awaiting a request.
+- Run `benchmark --synthetic` without a phone. Check the actual icon center and a list target in alternating generated pictures. The separate `benchmark --fixture-run` requires approval and checks the untouched synthetic page on every read. Neither command posts events. Interrupting a measurement preserves completed samples and exits with status 130.
+- On arm64, start ordinary text recognition with two public Vision classes. Other architectures keep the full wrapper. Load additional metadata for detail or chat reads. Use a bilingual warmup only while awaiting a request.
 - Count time spent recognizing a positive result toward the next independent confirmation. Preserve the backoff after misses, the input guards, two fresh readings and the no-replay rule.
 - Publish [paired results](docs/performance-0.8.md) and [the next experiments](docs/performance-next.md). The device matrix is still open.
 

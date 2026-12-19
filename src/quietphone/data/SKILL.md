@@ -23,7 +23,7 @@ If the first read stalls or a result names `VisionTimeout`, use `quietphone doct
 
 ## Timing a read
 
-Use `quietphone benchmark --synthetic --samples 6 --json` to check the reader without a phone. It generates all pictures in memory and never opens the device session. `data.first_ms` includes worker startup. `data.warm_ms` excludes the first sample and is null for a single read. These times exclude iOS and screen capture.
+Use `quietphone benchmark --synthetic --samples 6 --json` to check the reader without a phone. It generates all pictures in memory and never opens the device session. `data.first_ms` includes worker startup. `data.warm_ms` excludes the first sample and is null for a single read. These times exclude iOS and screen capture. An interrupted benchmark reports `data.reason` as `interrupted` and retains completed samples. Treat it as an incomplete measurement.
 
 Use `quietphone benchmark --fixture-run RUN_ID --samples 3 --json` only for an explicitly requested measurement of the prepared synthetic test page on the approved window. First check the window, readiness and session as above. The run ID must come from that page. Each reading requires a new capture and the original `taps 0` state. Stop at the first refusal. Neither benchmark grants approval or sends an event.
 
@@ -113,4 +113,4 @@ Never activate the mirror, use a desktop click, use a headed fallback or the cli
 
 `quietphone skill install` is a dry run. Only use `quietphone skill install --apply --dest PATH` when the user chose that destination. Do not modify a global skill directory on your own.
 
-Exit codes are 0 for a completed command, 2 for usage, 3 for refusal, 4 for a missing target or mirror, 5 for ambiguity, and 6 for uncertainty. Check the JSON code, delivery, effect, and focus even on errors.
+Exit codes are 0 for a completed command, 2 for usage, 3 for refusal, 4 for a missing target or mirror, 5 for ambiguity, 6 for uncertainty and 130 for an interrupted stream or benchmark. Check the JSON code, delivery, effect, and focus even on errors.

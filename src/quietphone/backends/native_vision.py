@@ -1,5 +1,6 @@
 """Native text and box measurements for a supplied PNG. No window or input APIs."""
 
+import os
 from functools import cache
 from typing import Any
 
@@ -13,17 +14,22 @@ _ACCURATE = 0
 @cache
 def _text_classes() -> tuple[Any, Any]:
     """The two public Vision classes needed for full-frame text from NSData."""
-    try:
-        foundation: Any = __import__("Foundation")
-        objc: Any = __import__("objc")
-        bundle = foundation.NSBundle.bundleWithPath_("/System/Library/Frameworks/Vision.framework")
-        if bundle is not None and bundle.load():
-            return objc.lookUpClass("VNRecognizeTextRequest"), objc.lookUpClass(
-                "VNImageRequestHandler"
+    # Only the arm64 binding was verified without the wrapper's BOOL metadata.
+    # Other ABIs use the standard PyObjC method signatures from the start.
+    if os.uname().machine == "arm64":
+        try:
+            foundation: Any = __import__("Foundation")
+            objc: Any = __import__("objc")
+            bundle = foundation.NSBundle.bundleWithPath_(
+                "/System/Library/Frameworks/Vision.framework"
             )
-    except Exception:
-        # Only binding lookup can fall back. Never reissue a failed request.
-        pass
+            if bundle is not None and bundle.load():
+                return objc.lookUpClass("VNRecognizeTextRequest"), objc.lookUpClass(
+                    "VNImageRequestHandler"
+                )
+        except Exception:
+            # Only binding lookup can fall back. Never reissue a failed request.
+            pass
     vision: Any = __import__("Vision")
     return vision.VNRecognizeTextRequest, vision.VNImageRequestHandler
 

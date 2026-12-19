@@ -191,7 +191,7 @@ Check `code` and `delivery` together. A conflict can occur after a press starts.
 | `DELIVERY_UNKNOWN` | A press may have landed | Check with `verify`. Do not tap again |
 | `HOST_FAILURE` | A system call, window check or OCR failed | For `data.error: VisionTimeout`, run `doctor --ocr`. Never replay an input |
 
-Exit codes: `0` done, `2` usage, `3` refused, `4` not found or no mirror, `5` ambiguous, `6` delivery or effect unknown.
+Exit codes are `0` for success, `2` for usage, `3` for refusal, `4` for a missing target or mirror, `5` for ambiguity, `6` for an unknown delivery or effect and `130` for an interrupted observation stream or benchmark. Pressing `Ctrl+C` during a benchmark preserves completed samples.
 
 ## Checked on a real iPhone
 

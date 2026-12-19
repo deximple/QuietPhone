@@ -1,6 +1,7 @@
 """Keep accurate OCR while deferring unrelated framework wrappers in the child."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +28,7 @@ def test_the_two_native_success_shapes(response):
 def test_missing_lightweight_classes_use_the_standard_binding_before_processing(
     monkeypatch, failure
 ):
+    monkeypatch.setattr(os, "uname", lambda: SimpleNamespace(machine="arm64"))
     bundle = SimpleNamespace(load=lambda: failure != "bundle")
     foundation = SimpleNamespace(NSBundle=SimpleNamespace(bundleWithPath_=lambda name: bundle))
 
@@ -72,7 +74,7 @@ print(json.dumps({'deferred':deferred}))
         timeout=30,
         check=True,
     )
-    assert json.loads(result.stdout) == {"deferred": True}
+    assert json.loads(result.stdout) == {"deferred": os.uname().machine == "arm64"}
 
 
 @pytest.mark.parametrize("ready", [True, False])
@@ -96,3 +98,18 @@ def test_frame_arriving_during_preparation_takes_priority(monkeypatch, ready):
         if ready:
             assert b.recv(11) == b"new request"
     assert reads == ([] if ready else [(b"sample", 400, 220, "auto", None)])
+
+
+@pytest.mark.parametrize("arch", ["x86_64", "other"])
+def test_unverified_architecture_uses_full_metadata_before_first_request(monkeypatch, arch):
+    monkeypatch.setattr(os, "uname", lambda: SimpleNamespace(machine=arch))
+    standard = SimpleNamespace(VNRecognizeTextRequest=1, VNImageRequestHandler=2)
+    monkeypatch.setitem(sys.modules, "Vision", standard)
+    bundle = SimpleNamespace(load=lambda: True)
+    monkeypatch.setitem(
+        sys.modules,
+        "Foundation",
+        SimpleNamespace(NSBundle=SimpleNamespace(bundleWithPath_=lambda name: bundle)),
+    )
+    monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(lookUpClass=lambda name: 3))
+    assert native_vision._text_classes.__wrapped__() == (1, 2)

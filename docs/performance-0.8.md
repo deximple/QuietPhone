@@ -4,6 +4,8 @@ On a three-picture search, QuietPhone needed **137.01 ms** at the median and the
 
 All tests used generated pictures or a deterministic clock on one arm64 Mac running macOS 27.2.1, Python 3.12.13 and PyObjC Vision 13.1. No test here measured iPhone Mirroring, an app launch, control delivery or actual iOS latency. The device tests in the [0.9 plan](performance-next.md) remain open. Times below are milliseconds. The p95 is the nearest rank.
 
+The timed code came from the first 0.8 candidate. Review subsequently limited the direct Vision binding to arm64 and preserved partial results when a benchmark is interrupted. The timed Mac used the arm64 path and no test was interrupted. Separate cancellation checks used the revised code.
+
 ## Try it without a phone
 
 ```sh

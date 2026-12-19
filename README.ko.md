@@ -198,7 +198,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `DELIVERY_UNKNOWN` | 탭이 전달됐을 수 있습니다 | `verify`로 확인하고 다시 누르지 않습니다 |
 | `HOST_FAILURE` | 시스템 호출, 창 확인 또는 OCR에 실패했습니다 | `data.error`가 `VisionTimeout`이면 `doctor --ocr`로 점검합니다. 이전 입력을 반복하지 않습니다 |
 
-종료 코드: `0` 완료, `2` 사용법, `3` 거절, `4` 없음 또는 미러 없음, `5` 모호함, `6` 전달이나 효과를 모름.
+종료 코드는 `0` 완료, `2` 사용법, `3` 거절, `4` 대상이나 미러 없음, `5` 모호함, `6` 전달이나 효과 불명, `130` 관찰 스트림 또는 벤치마크 중단을 뜻합니다. 벤치마크 도중 `Ctrl+C`를 누르면 완료한 측정값만 반환합니다.
 
 ## 실제 아이폰에서 확인한 것
 

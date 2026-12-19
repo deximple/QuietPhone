@@ -264,3 +264,55 @@ def test_reader_failure_never_exposes_exception_text(bench, monkeypatch):
     result, code = bench.run("benchmark", "--synthetic")
     assert code and result["code"] == "HOST_FAILURE" and "private unrelated word" not in str(result)
     assert result["data"]["completed"] == 0 and not bench.reads and not bench.sent
+
+
+def _assert_interrupted(bench, args, completed):
+    try:
+        result, code = bench.run("benchmark", *args)
+    except KeyboardInterrupt:
+        pytest.fail("Cancellation escaped without the requested JSON")
+    assert code == 130 and result["code"] == "HOST_FAILURE" and not result["ok"]
+    assert result["data"]["reason"] == "interrupted"
+    assert result["data"]["completed"] == len(result["data"]["samples_ms"]) == completed
+    assert result["data"]["requested"] == 3
+    assert result["data"]["warm_ms"] is None
+    assert not result["retry_safe"] and not bench.sent
+    assert "private unrelated word" not in str(result) and RUN not in str(result)
+    return result["data"]
+
+
+@pytest.mark.parametrize("stop_at", [1, 2])
+@pytest.mark.parametrize("mode", ["strict", "parallel"])
+def test_fixture_interrupt_releases_lock_and_preserves_completed_timings(bench, stop_at, mode):
+    def interrupt(world):
+        raise KeyboardInterrupt("private unrelated word")
+
+    bench.hooks["ocr_start", stop_at] = interrupt
+    data = _assert_interrupted(bench, [*ARGS[1:], "--mode", mode], stop_at - 1)
+    assert data["mode"] == mode and bench.reads.count("ocr_start") == stop_at
+    assert bench.closed == [True] and bench.lock.try_lock()
+    bench.lock.release_lock()
+
+
+@pytest.mark.parametrize("stop_at", [1, 2])
+def test_synthetic_interrupt_returns_partial_json_without_reader_details(
+    bench, monkeypatch, stop_at
+):
+    from quietphone import benchmark
+
+    closed = []
+
+    def readings(samples):
+        try:
+            if stop_at > 1:
+                yield {"layout": "grid", "total": 124}
+            raise KeyboardInterrupt("private unrelated word")
+        finally:
+            closed.append(True)
+
+    monkeypatch.setattr(benchmark.sys, "platform", "darwin")
+    monkeypatch.setattr(benchmark, "_synthetic_reads", readings)
+    data = _assert_interrupted(bench, ["--synthetic"], stop_at - 1)
+    assert data["mode"] == "synthetic"
+    assert data["first_ms"] == (None if stop_at == 1 else 124)
+    assert closed == [True] and not bench.reads

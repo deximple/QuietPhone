@@ -22,7 +22,7 @@ quietphone benchmark --fixture-run RUN_ID --samples 3 --json
 
 Each sample acquires and releases its own device lock. It checks permission, window, activity and approval, captures a new frame and recognizes the page again. It requires a single matching marker, run ID, Settings target, zero taps and no success label. The command ends on the first refusal. A different page can be captured before the mismatch is known. Only use the intended test page. No input or approval is sent.
 
-The default is three samples, with a range of 1–30. `--mode strict` applies only to connected measurements. `data.samples_ms` lists verified samples. Each connected total covers the locked request and its checks, including preflight, capture and recognition. It excludes interpreter startup and final worker shutdown. `data.warm_ms` excludes the first sample, reports the median and nearest-rank p95, and is null without a second verified sample. A partial series is a failed run. Report its refusal separately.
+The default is three samples, with a range of 1–30. `--mode strict` applies only to connected measurements. `data.samples_ms` lists verified samples. Each connected total covers the locked request and its checks, including preflight, capture and recognition. It excludes interpreter startup and final worker shutdown. `data.warm_ms` excludes the first sample, reports the median and nearest-rank p95, and is null without a second verified sample. A partial series is a failed run. Report its refusal separately. If interrupted during measurement, both commands retain the completed samples, set `data.reason` to `interrupted` and exit with status 130. The in-progress sample is excluded.
 
 ## Allowed actions
 
