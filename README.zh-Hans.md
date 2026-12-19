@@ -50,6 +50,14 @@
 
 ## 它做什么
 
+**v0.3.0 可以用一条命令轻点带标签的主屏幕图标，并检查打开的页面。** 请先批准窗口并用 `find --exact` 核对目标。以下示例适用于英语界面，两个页面都符合预期。
+
+```bash
+uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetooth" "About" --json
+```
+
+App 可能恢复上次浏览的页面。QuietPhone 只轻点一次，连续两次读到同一个新标签才会在 `data.verification.matched` 中返回它。参见[使用示例](examples/agent-session.md)和[真机记录](docs/verification.md#home-screen-trial)。
+
 **v0.2.0 的变化** — `find`、`tap`、`verify` 和 `wait` 默认使用 `parallel`。你可以继续在 Mac 的其他 App 中打字、滚动或切换 App。要沿用之前的行为，请为每条命令加上 `--mode strict`。
 
 |  |  |
@@ -114,14 +122,14 @@ uv run quietphone doctor
 ```bash
 uv run quietphone status --json                       # 确认只有一个目标窗口
 uv run quietphone session confirm --json              # 授权该窗口 15 分钟
-uv run quietphone find "Settings" --json              # 确认只有一个匹配的标签
+uv run quietphone find "Settings" --exact --json       # 确认只有一个匹配的标签
 uv run quietphone session status --json               # 仅在 data.valid 为 true 时继续
-uv run quietphone tap --text "Settings" --json        # 轻点一次测试页面上的按钮
-uv run quietphone verify --text "English Passed" --json
-uv run quietphone verify --text "taps 1" --json
+uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
 ```
 
-任何命令加上 `--json` 都会返回结构化结果。提交轻点后屏幕可能没有变化，请用 `verify` 或 `wait` 确认结果。
+重复使用 `--expect` 可要求所有标签同时出现。轻点前已出现任一预期标签就会停止。提交后若返回 `effect: unverified`，不要重复轻点。请用 `verify --exact` 或 `wait --exact` 只读检查。`--timeout` 只设置提交后的验证时限，默认为 5 秒。
+
+运行 `quietphone skill` 可查看当前版本的指南。`status --check` 无需截屏即可检查轻点条件。`find "Settings" "About" --exact` 只读一次屏幕就能查找两个标签。
 
 ## 命令
 
@@ -133,7 +141,7 @@ uv run quietphone verify --text "taps 1" --json
 | `find TEXT` | 列出包含该文字的标签 | 否 |
 | `verify --text TEXT` | 回答某个标签是否在屏幕上 | 否 |
 | `wait --text TEXT` | 等待某个标签，最长 30 秒 | 否 |
-| `tap --text TEXT` | 按下恰好是该文字的那一个标签 | **是，一次** |
+| `tap --text TEXT` | 轻点完全匹配的文字标签或已识别的主屏幕图标 | **是，一次** |
 | `focus-test` | 对焦点和指针采样 | 否 |
 | `skill install` | 复制智能体技能。不加 `--apply --dest` 时只是演练 | 否 |
 
@@ -212,9 +220,9 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## 限制
 
-- 目前支持轻点文字标签。不支持输入文字、滚动或只有图标的按钮。
-- 轻点可能已提交却没有效果。请务必 `verify`。
-- `tap --text` 轻点文字标签的中心。主屏幕上的 App 名称可能位于图标的可点按区域之外，轻点名称不一定能打开对应的 App。
+- 轻点需要文字标签。不支持输入文字、滚动或没有标签的图标。
+- 默认的 `auto` 在识别出四列图标布局时轻点图标中心，在普通按钮上轻点文字中心。打开主屏幕 App 时请指定 `--target home-icon`。图标太少、角标遮挡或对比度太低时可能无法识别。
+- 标签只能确认屏幕上出现了对应文字，无法凭此认证 App 身份。
 - 屏幕文字按英语和韩语识别。包括中文在内的其他语言的标签没有试过，可能找不到。
 - 如果焦点变化持续的时间短于采样间隔，可能无法检测到。
 - 同一窗口里重新连接的另一部手机不会被发现。更换手机后请运行 `session clear`。

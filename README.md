@@ -50,7 +50,15 @@ while you keep typing in another app. If it cannot do that without disturbing yo
 
 ## What it does
 
-**New in v0.2.0** — `find`, `tap`, `verify`, and `wait` run in `parallel` by default. Keep typing, scrolling, or switching between other Mac apps. Add `--mode strict` to each command to keep the previous behavior.
+**v0.3.0 can tap a labeled Home Screen icon and check where the app opened in one command.** After approving the window and confirming the target with `find --exact`, use this example only when either destination is expected.
+
+```bash
+uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetooth" "About" --json
+```
+
+An app can reopen on a previous page. QuietPhone checks for the same new exact label on two consecutive readings, with one tap in total. `data.verification.matched` reports which destination appeared. See the [agent example](examples/agent-session.md) and [device test](docs/verification.md#home-screen-trial).
+
+**Since v0.2.0** — `find`, `tap`, `verify`, and `wait` run in `parallel` by default. Keep typing, scrolling, or switching between other Mac apps. Add `--mode strict` to each command to keep the previous behavior.
 
 | | |
 |---|---|
@@ -110,14 +118,14 @@ Open the [synthetic test page](docs/hardware-verification.md#synthetic-page) in 
 ```bash
 uv run quietphone status --json                  # is there exactly one mirror window?
 uv run quietphone session confirm --json         # approve that window for 15 minutes
-uv run quietphone find "Settings" --json         # check the matching label
+uv run quietphone find "Settings" --exact --json  # check the matching label
 uv run quietphone session status --json          # require data.valid to be true
-uv run quietphone tap --text "Settings" --json   # tap once in parallel mode
-uv run quietphone verify --text "English Passed" --json
-uv run quietphone verify --text "taps 1" --json
+uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
 ```
 
-Add `--json` to any command for a structured result. A submitted tap can have no effect. Check for the expected change with `verify` or `wait`.
+Repeat `--expect` to require all labels together. Each must be absent before the tap. A submitted tap with `effect: unverified` must never be repeated. Use `verify --exact` or `wait --exact` for a read-only follow-up. The optional `--timeout` for a tap applies only to verification and defaults to 5 seconds.
+
+Run `quietphone skill` for the installed guide. `status --check` tests readiness without a phone capture. `find "Settings" "About" --exact` searches both labels in one reading.
 
 ## Commands
 
@@ -129,7 +137,7 @@ Add `--json` to any command for a structured result. A submitted tap can have no
 | `find TEXT` | Lists labels that contain the text | No |
 | `verify --text TEXT` | Says whether one label is on screen | No |
 | `wait --text TEXT` | Waits up to 30 seconds for a label | No |
-| `tap --text TEXT` | Presses the one label that is exactly this text | **Yes, once** |
+| `tap --text TEXT` | Taps one exact label or its measured Home Screen icon | **Yes, once** |
 | `focus-test` | Samples focus and the pointer | No |
 | `skill install` | Copies the agent skill. A dry run unless you pass `--apply --dest` | No |
 
@@ -208,9 +216,9 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## Limitations
 
-- One gesture: a tap on a text label. No typing, scrolling, or icon-only buttons.
-- A tap can be submitted and have no effect. Always `verify`.
-- `tap --text "Settings"` presses the center of the text. On the Home Screen, the label may be outside the icon’s touch area and the app may stay closed.
+- Only one gesture is available. A tap needs a visible label. Typing, scrolling, and unlabeled icons are unsupported.
+- `auto` uses the measured center on a recognized four-column icon grid and a text center on ordinary controls. Use `--target home-icon` for a known Home Screen app. Sparse layouts, badges, and low contrast can prevent detection.
+- A visible label verifies only what was read. OCR and visual layout cannot authenticate an app.
 - Screen text is read as English and Korean. Labels in other languages have not been tried and may not be found.
 - Focus is sampled, not watched continuously. A change shorter than the gap between samples can be missed.
 - A different phone that reconnects in the same window is not detected. Run `session clear` after changing phones.

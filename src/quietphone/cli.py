@@ -9,9 +9,11 @@ from quietphone.config import DEFAULT_MODE, FOCUS_TEST_SAMPLES, MODES
 from quietphone.errors import USAGE
 from quietphone.hostfacts import doctor
 from quietphone.reporting import emit, exit_code
-from quietphone.results import refusal
+from quietphone.results import make_result, refusal
 from quietphone.session import (
+    Platform,
     capabilities,
+    check_status,
     clear_session,
     confirm_session,
     find_text,
@@ -25,7 +27,8 @@ from quietphone.session import (
     verify_text,
     wait_for_text,
 )
-from quietphone.skill_install import install_skill, uninstall_skill
+from quietphone.skill_install import install_skill, skill_source, uninstall_skill
+from quietphone.targets import TARGETS
 
 REFUSED = ("type", "scroll", "swipe", "drag", "key", "screenshot", "launch", "unlock", "clipboard")
 
@@ -41,52 +44,127 @@ class QuietParser(argparse.ArgumentParser):
         raise UsageError(message)
 
 
+class SingleOption(argparse.Action):
+    """Reject accidental overrides of the intended window, label or safety policy."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        seen = f"_given_{self.dest}"
+        if getattr(namespace, seen, False):
+            raise UsageError(f"Pass {option_string} only once.")
+        setattr(namespace, seen, True)
+        setattr(namespace, self.dest, values)
+
+
 def parser() -> QuietParser:
-    top = QuietParser(prog="quietphone", description="Keep the Mac in the foreground while an agent uses iPhone Mirroring.")
+    top = QuietParser(
+        prog="quietphone",
+        allow_abbrev=False,
+        description="Keep the Mac in the foreground while an agent uses iPhone Mirroring.",
+    )
     top.add_argument("--version", action="store_true", help="Print the version and exit")
     top.add_argument("--json", action="store_true", help="Print a stable JSON result")
     commands = top.add_subparsers(dest="command")
 
     def add(name: str, help_text: str) -> argparse.ArgumentParser:
-        item = commands.add_parser(name, help=help_text)
+        item = commands.add_parser(name, help=help_text, allow_abbrev=False)
         item.add_argument("--json", action="store_true")
         return item
 
-    add("doctor", "Inspect the host without changing it").add_argument("--strict", action="store_true")
-    add("status", "Show whether one mirror window is selected").add_argument("--show-title", action="store_true")
+    add("doctor", "Inspect the host without changing it").add_argument(
+        "--strict", action="store_true"
+    )
+    status = add("status", "Show whether one mirror window is selected")
+    status_options = status.add_mutually_exclusive_group()
+    status_options.add_argument("--show-title", action="store_true")
+    status_options.add_argument(
+        "--check", action="store_true", help="Test tap readiness without reading the phone"
+    )
+    status.add_argument(
+        "--mode", choices=MODES, action=SingleOption, help="Activity policy for --check"
+    )
     add("inspect", "Show window geometry without screen text")
     add("permissions", "Report permission preflights")
     add("capabilities", "List supported and refused actions")
     find = add("find", "List labels that match text")
-    find.add_argument("text")
-    tap = add("tap", "Tap the center of one unique text label")
-    tap.add_argument("--text", required=True)
+    find.add_argument("text", nargs="+", help="One search, or several whole labels with --exact")
+    tap = add("tap", "Tap one unique label or its measured Home Screen icon")
+    tap.add_argument("--text", required=True, action=SingleOption)
+    tap.add_argument(
+        "--target",
+        choices=TARGETS,
+        default="auto",
+        action=SingleOption,
+        help="Require a target kind. Auto detects a supported icon grid.",
+    )
+    expectation = tap.add_mutually_exclusive_group()
+    expectation.add_argument(
+        "--expect",
+        action="append",
+        default=[],
+        metavar="LABEL",
+        help="Verify a new exact label twice after one tap. Repeat to require all labels.",
+    )
+    expectation.add_argument(
+        "--expect-any",
+        action="extend",
+        nargs="+",
+        default=[],
+        metavar="LABEL",
+        help="Verify the same new label twice from a set of possible destinations",
+    )
+    tap.add_argument(
+        "--timeout",
+        type=float,
+        action=SingleOption,
+        help="Seconds for verification (default 5, over 0.2 and up to 30)",
+    )
     verify = add("verify", "Check whether one label is visible")
-    verify.add_argument("--text", required=True)
+    verify.add_argument("--text", required=True, action=SingleOption)
     wait = add("wait", "Wait until one label is visible")
-    wait.add_argument("--text", required=True)
-    wait.add_argument("--timeout", type=float, default=10)
+    wait.add_argument("--text", required=True, action=SingleOption)
+    wait.add_argument("--timeout", type=float, default=10, action=SingleOption)
+    for item in (find, verify, wait):
+        item.add_argument(
+            "--exact",
+            action="store_true",
+            help="Match the entire label, including ambiguous weak copies",
+        )
     for item in (find, tap, verify, wait):
         item.add_argument(
             "--mode",
             choices=MODES,
+            action=SingleOption,
             default=DEFAULT_MODE,
             help="Keep working in other Mac apps (default: %(default)s). Use strict to require an idle Mac.",
         )
     session = add("session", "Confirm, inspect, or clear the approved mirror window")
     session.add_argument("action", choices=("confirm", "status", "clear"))
+    session.add_argument(
+        "--window-id",
+        type=int,
+        action=SingleOption,
+        help="Confirm only the window the person accepted",
+    )
     focus = add("focus-test", "Sample focus and the pointer without sending input")
     focus.add_argument("--samples", type=int, default=FOCUS_TEST_SAMPLES)
     for name in REFUSED:
-        add(name, f"Refused in v{__version__}").add_argument("rest", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
-    skill = add("skill", "Install or uninstall the agent skill")
-    skill.add_argument("action", choices=("install", "uninstall"))
+        add(name, f"Refused in v{__version__}").add_argument(
+            "rest", nargs=argparse.REMAINDER, help=argparse.SUPPRESS
+        )
+    skill = add("skill", "Read the bundled guide or manage the agent skill")
+    skill.add_argument("action", nargs="?", choices=("install", "uninstall"))
     skill.add_argument("--apply", action="store_true")
     skill.add_argument("--dest")
     return top
 
 
-def default_platform() -> object:
+def default_platform() -> Platform:
     if sys.platform != "darwin":
         from quietphone.backends.unsupported import UnsupportedPlatform
 
@@ -96,53 +174,106 @@ def default_platform() -> object:
     return live_platform()
 
 
-def dispatch(args: argparse.Namespace, platform: object) -> dict[str, object]:
+def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, object]:
     command = args.command
-    if command == "doctor":
-        return doctor(platform.doctor_readers(), strict=args.strict)  # type: ignore[attr-defined]
-    if command == "status":
-        return status(platform, show_title=args.show_title)  # type: ignore[arg-type]
-    if command == "inspect":
-        return inspect(platform)  # type: ignore[arg-type]
-    if command == "permissions":
-        return permissions(platform)  # type: ignore[arg-type]
     if command == "capabilities":
         return capabilities()
-    if command == "find":
-        return find_text(platform, args.text, mode=args.mode)  # type: ignore[arg-type]
-    if command == "session":
-        if args.action == "status":
-            return session_status(platform)  # type: ignore[arg-type]
-        if args.action == "clear":
-            return clear_session(platform)  # type: ignore[arg-type]
-        return confirm_session(platform)  # type: ignore[arg-type]
-    if command == "tap":
-        return tap_text(platform, args.text, mode=args.mode)  # type: ignore[arg-type]
-    if command == "verify":
-        return verify_text(platform, args.text, mode=args.mode)  # type: ignore[arg-type]
-    if command == "wait":
-        return wait_for_text(platform, args.text, args.timeout, mode=args.mode)  # type: ignore[arg-type]
-    if command == "focus-test":
-        return focus_test(platform, args.samples)  # type: ignore[arg-type]
     if command == "skill":
         from pathlib import Path
 
+        if args.action is None:
+            if args.apply or args.dest is not None:
+                return refusal(
+                    "skill",
+                    USAGE,
+                    "Select install or uninstall for these options.",
+                    "Run quietphone skill --help.",
+                    retry_safe=False,
+                )
+            return make_result(
+                "skill",
+                ok=True,
+                message=f"QuietPhone {__version__} guide.",
+                data={"guide": skill_source().read_text(encoding="utf-8")},
+            )
         dest = Path(args.dest) if args.dest else None
         if args.action == "install":
             return install_skill(dest, apply=args.apply)
         return uninstall_skill(dest, apply=args.apply)
     if command in REFUSED:
         return unsupported(command)
-    return refusal("quietphone", USAGE, "Choose a command.", "Run quietphone --help.", retry_safe=False)
+    if platform is None:
+        platform = default_platform()
+    if command == "doctor":
+        return doctor(platform.doctor_readers(), strict=args.strict)
+    if command == "status":
+        if args.check:
+            return check_status(platform, mode=args.mode or DEFAULT_MODE)
+        if args.mode:
+            return refusal(
+                "status",
+                USAGE,
+                "--mode requires --check.",
+                "Run quietphone status --help.",
+                retry_safe=False,
+            )
+        return status(platform, show_title=args.show_title)
+    if command == "inspect":
+        return inspect(platform)
+    if command == "permissions":
+        return permissions(platform)
+    if command == "find":
+        return find_text(
+            platform,
+            args.text[0],
+            mode=args.mode,
+            exact=args.exact,
+            additional=tuple(args.text[1:]),
+        )
+    if command == "session":
+        if args.window_id is not None and (args.action != "confirm" or args.window_id <= 0):
+            return refusal(
+                "session",
+                USAGE,
+                "Use a positive window id with confirm only.",
+                "Read quietphone status.",
+                retry_safe=False,
+            )
+        if args.action == "status":
+            return session_status(platform)
+        if args.action == "clear":
+            return clear_session(platform)
+        return confirm_session(platform, window_id=args.window_id)
+    if command == "tap":
+        return tap_text(
+            platform,
+            args.text,
+            mode=args.mode,
+            target=args.target,
+            expect=tuple(args.expect),
+            expect_any=tuple(args.expect_any),
+            timeout=args.timeout,
+        )
+    if command == "verify":
+        return verify_text(platform, args.text, mode=args.mode, exact=args.exact)
+    if command == "wait":
+        return wait_for_text(platform, args.text, args.timeout, mode=args.mode, exact=args.exact)
+    if command == "focus-test":
+        return focus_test(platform, args.samples)
+    return refusal(
+        "quietphone", USAGE, "Choose a command.", "Run quietphone --help.", retry_safe=False
+    )
 
 
-def main(argv: list[str] | None = None, platform: object | None = None) -> int:
+def main(argv: list[str] | None = None, platform: Platform | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     json_mode = "--json" in raw
     try:
         args = parser().parse_args(raw)
     except UsageError as exc:
-        result = refusal("quietphone", USAGE, exc.message, "Run quietphone --help.", retry_safe=False)
+        result = refusal(
+            "quietphone", USAGE, exc.message, "Run quietphone --help.", retry_safe=False
+        )
         emit(result, json_mode=json_mode)
         return exit_code(result)
     if args.version:
@@ -164,16 +295,6 @@ def main(argv: list[str] | None = None, platform: object | None = None) -> int:
     if args.command is None:
         parser().print_help()
         return 2
-    selected = platform if platform is not None or args.command in {"capabilities", "skill"} else default_platform()
-    if args.command in {"capabilities", "skill"} and platform is None:
-        selected = platform
-    result = dispatch(args, selected if selected is not None else _Empty())
+    result = dispatch(args, platform)
     emit(result, json_mode=json_mode or getattr(args, "json", False))
     return exit_code(result)
-
-
-class _Empty:
-    """Placeholder so skill and capabilities do not construct a live platform."""
-
-    def doctor_readers(self) -> dict[str, object]:
-        return {}

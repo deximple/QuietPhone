@@ -3,10 +3,11 @@
 ```text
 CLI
   -> session (policy order)
-       -> discovery, matching, focus comparison
+       -> discovery, matching, targets, expectations, focus comparison
        -> platform
             MacPlatform delegates to injected services
             live_mac.py talks to Quartz, Vision, agent-desktop, SkyLight
+            home_icons.py measures labeled squares in private pixels
 ```
 
 The session never imports SkyLight. Tests pass a fake platform. Importing `quietphone.cli` does not open the private framework.
@@ -20,19 +21,34 @@ The session never imports SkyLight. Tests pass a fake platform. Importing `quiet
 5. Refuse when focus is unknown, the mirror is frontmost or has keyboard focus, or the topmost window under the pointer is the mirror or cannot be identified. Both modes require the mirror to be on the current Space.
 6. For input, require an agent-desktop snapshot whose app and window id match and whose interactive ref count is 0. `unavailable` refuses the tap.
 7. For input, require `quietphone session confirm` for this pid, window id, and geometry, plus the process launch epoch, mirror generation, and an unexpired wall-clock time. The record does not store a title or a model. `session status` reports why it is invalid. `session clear` deletes it.
-8. OCR the window in a private temp directory and delete the file.
-9. Refuse disconnect, sensitive, and instruction-like text without echoing it.
-10. Require one token whose whole text is the label, at or above confidence 0.5, inside the safe region. A second copy at any confidence is ambiguous. The tap point is the text center. No icon position is inferred.
-11. Recheck the window, focus, pointer, and activity rule for the selected mode.
-12. OCR again. If the label, point, or match count changed, return `TARGET_CHANGED`. If the screen now looks sensitive or disconnected, return that code. Do not post.
+8. OCR one private window capture with Vision. For plausible four-column layouts, extract icon geometry from the same file. Delete it before returning.
+9. Refuse disconnected, sensitive, and instruction-like text without echoing it.
+10. Require exactly one whole label at confidence 0.5 or higher inside the safe region. A second copy at any confidence is ambiguous. Resolve the target kind and point. A required kind mismatch or a detected grid cell without a reliable icon refuses the action.
+11. Reject any expected label already present at any confidence. Recheck the window, focus, pointer, and session.
+12. For a hardware fixture, also recheck the untouched fixture before the focus guard.
 13. Sample focus four times, 25 ms apart. A conflict under the selected mode cancels the post.
 14. After the last wait, recheck the activity rule, focus, pointer, and approved window.
-15. A fixture tap reads the screen once more. One reading must still be the untouched fixture, including exactly one valid run id.
-16. Immediately after that reading, with no sleep and no further OCR, recheck the window, the session expiry, and the activity rule. A change here cancels the post. Nothing has been submitted.
+15. Read the screen again. Require the same unique label, kind, label position, target center and measured dimensions. Every expected label must still be absent. Fixture taps require the original fixture and run ID.
+16. Immediately recheck the window, session expiry, and activity rule. A change cancels the post.
 17. Check again before preparing the app. Send an "application activated" record, then a press with no location that makes its window key. Check throughout both preparation waits. A veto here prevents the positioned press.
 18. Post mouse-down, hold for about 50 ms, then send mouse-up. If a conflict occurs during the hold, finish the pair once and return `DELIVERY_UNKNOWN`.
 19. Keep checking during the 200 ms settling period. Skip deactivation if the mirror has focus or the focus owner is unknown. Checks during preparation, hold, and settling target 25 ms intervals. System calls may take longer.
 20. Recheck the window, session, Space, focus, and pointer once more after the pair. Report any conflict without repeating input.
+21. With an expectation and a clean submission receipt, keep the lock and enter a read-only phase. Never return to the posting path.
+
+## Choosing the point
+
+Vision boxes use normalized lower-left coordinates. Both OCR and icon measurements are converted to the same top-left window coordinates. The detector uses a 400-unit wide RGBA raster in memory. Four-column geometry bounds a search for a straight edge on each side of a near-square above the caption. It checks the center, size, label gap, alignment, and nearby cells across at least three columns. The midpoint comes from the detected edges. A fixed offset never supplies a tap point.
+
+The default `auto` recognizes supported grids and uses label centers elsewhere. A known Home Screen task should pin `--target home-icon` so a list, a missing icon, or an unrecognized layout cannot fall back to text. `--target label` refuses a detected grid cell. A similar-looking app grid can fool visual classification. A name alone cannot authenticate an app.
+
+## Observing the effect
+
+The default tap receipt is `submitted` and `unverified`. Add one or more `--expect` labels to require every label in two consecutive readings. For `--expect-any`, at least one identical candidate must occur on both readings. Only confident whole labels count. A second copy, even a weak one, ends verification. Missing or low-confidence text resets the sequence. The delay between polls starts at 200 ms and backs off to at most one second. A candidate is rechecked promptly.
+
+The observation budget starts after submission and defaults to 5 seconds. It must exceed 0.2 seconds and cannot exceed 30 seconds. A read in progress can return after the deadline. Late results cannot verify a tap. A changed window, expired session, sensitive screen, lost focus, failed read, or timeout produces `EFFECT_UNVERIFIED` with the original `delivery: submitted` and `retry_safe: false`. Uncertain delivery never starts verification. A verified result establishes the requested visible labels only.
+
+`find --exact` groups matches by requested label in one frame. `data.counts` follows argument order. `data.ambiguous` concerns duplicates within one query. `data.timing_ms` reports local durations for successful searches and submitted steps, excluding process startup and lock acquisition. The target interval includes capture and OCR, plus pre-press checks for a tap.
 
 ## Modes
 

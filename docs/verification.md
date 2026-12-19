@@ -1,6 +1,24 @@
 # Verification
 
-The v0.2 checks below use a simulated phone. The [recorded hardware runs](evidence/2026-12-18/) cover the v0.1 development build.
+The automated suite uses simulated events and generated images. The [v0.1 hardware records](evidence/2026-12-18/) and the single v0.3 development trial below are separate evidence.
+
+## Home Screen trial
+
+On 2026-12-19, on macOS 27.2.1, a person authorized one background tap on a labeled Home Screen icon. The development build found one Korean Settings label, measured the icon above it, and submitted one tap to that icon. The focus report recorded Mac activity, 1,050 samples, no observed mirror interaction, and no unknown ownership. Sampling has gaps.
+
+The requested first-page label did not appear within the 30-second verification budget. The command returned `EFFECT_UNVERIFIED`, `delivery: submitted`, and `retry_safe: false`. A separate exact read found a known label on a different Settings page. This is consistent with the app restoring that page. It is evidence of leaving the Home Screen, and it does not establish automatic verification of that step. No second tap was attempted. The approval was cleared.
+
+This trial preceded the alternative matcher, stricter geometry checks, later final reading and polling backoff. Those changes were checked with generated screens and simulated input. No phone model, window identifier, screenshot, raw phone text, or phone-specific destination is recorded here.
+
+## Generated screens
+
+`tests/unit/test_native_vision.py` uses CoreText and Quartz to create a labeled grid and a text list in a temporary directory. On macOS, the production Vision reader processes those images. The CLI integration uses a simulated window and event sink. It switches images only for a single press at the measured icon center.
+
+A separate development run on the same Mac exercised dark and light fixtures at 2× and 3× scale three times each. All 12 simulated steps found the alternative label on both post-tap readings. Across 48 calls, the median Vision and geometry time was about 91 ms. This measurement excludes real window capture, agent-desktop checks and device latency. One initial live search took about 16 seconds end to end. Its cause was not isolated.
+
+A stress check placed 12 invented captions on each of 1,000 independent, seeded RGB noise frames. None of these 12,000 positions yielded a detected icon after adding the color-direction check. This is a rejection test for that synthetic texture only. It cannot estimate false matches on other interfaces.
+
+## Coverage by behavior
 
 | Claim | Status |
 | --- | --- |
@@ -19,12 +37,17 @@ The v0.2 checks below use a simulated phone. The [recorded hardware runs](eviden
 
 Run `uv run pytest` for the current suite. The default coverage threshold is 80%.
 
+- `tests/unit/test_icon_targets.py` covers scaling, grid alignment, missing and inconsistent shapes, contrast, and ordinary lists.
+- `tests/unit/test_verified_steps.py` covers pre-existing labels, restored pages, exact counts, ambiguous readings, rejection during polling, and preserving a submitted receipt on later errors.
+- `tests/unit/test_preflight.py` covers window pinning, readiness and redacted helper errors.
 - `tests/unit/test_parallel_default.py` covers typing in another app, an unavailable idle timer, mirror conflicts, changes during screen reads and between `wait` polls, and the strict override.
 - `tests/unit/test_post_guard.py` uses a simulated clock and event sink to check conflicts during preparation, hold, and settling.
 - `tests/unit/test_operating_path.py` runs the production CLI, platform, lock, session file, and record encoder. Only the operating-system boundary is simulated.
 - Importing the CLI does not import `live_mac`.
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
+
+On 2026-12-19, the v0.3.0 development suite passed all 429 automated cases with 92.30% coverage. Three read-only Mac checks passed separately. The opt-in hardware protocol was excluded.
 
 On 2026-12-19, the v0.2.2 suite passed all 298 automated cases with 90.92% coverage, including checks for a mirror on another Space before, during, and after a tap. Three read-only Mac tests and one hardware test were excluded from that run.
 

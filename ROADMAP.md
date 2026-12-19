@@ -1,5 +1,9 @@
 # Roadmap
 
+## v0.3.0, labeled icons and verified results
+
+A single tap can target a measured Home Screen icon and check all expected new labels or a known alternative. The [first trial](docs/verification.md#home-screen-trial) showed why a restored app page needs its own expected label.
+
 ## v0.2.0, parallel by default
 
 `find`, `tap`, `verify`, and `wait` continue while you work in other Mac apps. `--mode strict` keeps the Mac-wide idle check. Both modes still require a verified target for taps and yield to the person using the mirror. The opt-in hardware test also defaults to parallel.
@@ -12,7 +16,7 @@ The [v0.1 hardware records](docs/verification.md) cover ten parallel taps in a r
 
 ## Next
 
-- Try real apps on a phone, starting with harmless screens.
+- Repeat approved, harmless app checks across different icon layouts and restored pages.
 - Runs on more than one macOS version and more than one iPhone.
 
 ## Later
