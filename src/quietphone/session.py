@@ -701,6 +701,11 @@ def _observe_guard(
             return refusal(command, errors.ACTIVITY_UNKNOWN, "Parallel mode has no conflict watch.", "Run quietphone doctor.", retry_safe=False)
         _note_parallel(platform, watch, sample, window)
         return _conflict_refusal(command, watch)
+    # Check the target first. A coincident owner or pointer change must never
+    # mask a lost Space or an unknown pointer hit in the final delivery report.
+    blocked = _resting_pointer(platform, command, window)
+    if blocked is not None:
+        return blocked
     if platform.idle_seconds() < IDLE_SECONDS:
         return refusal(
             command,
@@ -728,7 +733,7 @@ def _observe_guard(
             retry_safe=False,
             focus=focus_report(samples, window.pid),
         )
-    return _resting_pointer(platform, command, window)
+    return None
 
 
 def _guard_focus(
@@ -869,7 +874,12 @@ def _report_tap(
     report["mirror_app_notified_active"] = True
     if veto is not None:
         # The positioned pair was already sent. Never return a pre-press refusal here.
-        strict_change = mode == "strict" and veto["code"] in (errors.FOCUS_CHANGED, errors.POINTER_CHANGED)
+        strict_change = (
+            mode == "strict"
+            and veto["code"] in (errors.FOCUS_CHANGED, errors.POINTER_CHANGED)
+            and focus_known(guarded[-1])
+            and not mirror_has_focus(guarded[-1], window.pid)
+        )
         return refusal(
             "tap",
             veto["code"] if strict_change else errors.DELIVERY_UNKNOWN,

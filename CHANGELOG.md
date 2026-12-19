@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.2] - 2026-12-19
+
+- In strict mode, a simultaneous focus or pointer change could mask loss of the current Space during the last check after a tap. Uncertain visibility or ownership now takes precedence and reports `delivery: unknown`. The tap is never repeated.
+
 ## [0.2.1] - 2026-12-19
 
 - Fixed a gap in `--mode strict` that allowed a mirror on another macOS Space. Both modes now require the mirror to be on the current Space for reads and taps, including checks after OCR and during delivery.
