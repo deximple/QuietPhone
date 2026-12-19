@@ -9,8 +9,8 @@ import json
 import struct
 import subprocess
 import sys
-import time
 from contextlib import redirect_stdout
+from threading import Event, get_ident
 
 import pytest
 
@@ -225,19 +225,44 @@ def test_a_one_sample_conflict_at_every_position_is_never_reported_as_success(tm
 def test_parallel_notices_a_person_who_uses_the_phone_during_a_slow_call(world, slow_call):
     """The pointer is on the mirror only while one blocking call runs, and has left when it returns."""
     world.real_time = True
+    sampled = Event()
+    hit = world.platform.pointer_window_id
+
+    def observed_hit():
+        value = hit()
+        if value == MIRROR_WID:
+            sampled.set()
+        return value
+
     def visit(w):
         w.hit = MIRROR_WID
-        time.sleep(0.15)
+        assert sampled.wait(timeout=5), "no pointer sample during the blocking call"
         w.hit = EDITOR_WID
+
+    world.platform.pointer_window_id = observed_hit
     world.hooks[(slow_call, 1)] = visit
     result, _ = world.run("tap", "--text", "Settings", "--mode", "parallel")
     assert result["code"] == "HUMAN_ACTIVE" and world.records == []
 
 
 def test_watching_a_slow_call_returns_its_result_and_its_error():
+    # Let two actual samples complete. A fixed sleep races the CI scheduler.
+    caller = get_ident()
+    sampled = Event()
     ticks = []
-    assert run_watched(lambda: time.sleep(0.12) or "done", lambda: ticks.append(1)) == "done"
-    assert len(ticks) >= 2
+
+    def work():
+        assert get_ident() != caller
+        assert sampled.wait(timeout=5), "no repeated sampling during the blocking call"
+        return "done"
+
+    def tick():
+        ticks.append(get_ident())
+        if len(ticks) == 2:
+            sampled.set()
+
+    assert run_watched(work, tick) == "done"
+    assert len(ticks) >= 2 and set(ticks) == {caller}
     with pytest.raises(OSError):
         run_watched(lambda: (_ for _ in ()).throw(OSError("x")), lambda: None)
 
