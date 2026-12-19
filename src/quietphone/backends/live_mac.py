@@ -412,21 +412,34 @@ def _read_capture(
             return recognize_words(data, cols, rows, kind, box)
 
         def words(kind: str, box: Box | None = None) -> list[OcrToken]:
-            if command == "home" and kind == "auto" and box is None:
-                from quietphone.backends.home_poll import HomePoll
-
-                if isinstance(poll, HomePoll):
-                    return poll.recognize(
-                        frame,
-                        window,
-                        lambda: recognize(frame, width, height, kind),
-                        lambda data, cols, rows: recognize(data, cols, rows, kind),
-                    )
             return recognize(frame, width, height, kind, box)
 
-        return _interpret_frame(
-            frame, width, height, "find" if command == "home" else command, words
-        )
+        if command != "home":
+            return _interpret_frame(frame, width, height, command, words)
+
+        from quietphone.backends.home_poll import HomePoll
+
+        if not isinstance(poll, HomePoll):
+            return _interpret_frame(frame, width, height, "find", words)
+        home = poll
+
+        def localized(kind: str, box: Box | None = None) -> list[OcrToken]:
+            if kind != "auto" or box is not None:
+                return words(kind, box)
+            return home.recognize(
+                frame,
+                window,
+                lambda: words(kind),
+                lambda data, cols, rows: recognize(data, cols, rows, kind),
+            )
+
+        result = _interpret_frame(frame, width, height, "find", localized)
+        if home.needs_full_layout(result, window):
+            # Clear the tile index. Interpret this same frame under its original
+            # deadline. No recapture, and no promotion of partial words.
+            home.clear()
+            result = _interpret_frame(frame, width, height, "find", localized)
+        return result
 
     return poll.read(path, window, command, read) if poll is not None else read()
 

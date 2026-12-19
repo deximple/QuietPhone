@@ -51,8 +51,8 @@ _EN = {
     )
 }
 DESTINATIONS = {
-    "Settings": ("Bluetooth", "Wi-Fi", "General"),
-    "설정": ("Bluetooth", "Wi-Fi", "일반"),
+    "Settings": ("Bluetooth", "Wi-Fi", "General", "About"),
+    "설정": ("Bluetooth", "Wi-Fi", "일반", "정보"),
     "Clock": ("World Clock", "Alarms", "Stopwatch", "Timers"),
     "시계": ("세계 시계", "알람", "스톱워치", "타이머"),
 }

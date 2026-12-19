@@ -215,3 +215,53 @@ def test_existing_requested_caption_in_unchanged_padding_allows_partial_read():
         state.validate([WORDS[1], WORDS[1]], 394, 519, left=10, right=98, requested=("Other",))
         is None
     )
+
+
+@pytest.mark.parametrize("case", ["stable", "lost", "sensitive", "duplicate"])
+def test_uncertain_partial_layout_checks_same_frame_once_within_deadline(monkeypatch, case):
+    from quietphone import home_icons
+    from quietphone.backends.live_mac import _read_capture
+    from quietphone.checked_read import HomeGrid
+    from quietphone.models import IconBox, OcrToken
+
+    full = [
+        OcrToken(name, 1, x, 200, icon_grid=True, icon=IconBox(x, 154, 57, 57))
+        for name, x in zip(("Maps", "Clock", "Settings"), (58, 152, 242), strict=True)
+    ]
+    grid = HomeGrid()
+    assert grid.check(full, WIN)
+    grid.poll.request(("Maps",))
+    changed = [full[0], replace(full[1], detail_only=True), full[2]]
+    if case == "sensitive":
+        changed.append(tok("Passcode", conf=0.01))
+    if case == "duplicate":
+        changed.append(tok("Maps", conf=0.02))
+    original = b"original checked frame"
+    calls = []
+
+    class Reader:
+        def read(self, data, width, height, kind, box, *, deadline):
+            calls.append((data, deadline))
+            if data == b"partial":
+                return changed
+            assert data is original and width == WIN.width and height == WIN.height
+            return full if case == "stable" else full[:2]
+
+    def simulate(frame, window, complete, crop):
+        if not calls:
+            grid.poll.partial = True
+            return crop(b"partial", 110, 60)
+        return complete()
+
+    monkeypatch.setattr(grid.poll, "recognize", simulate)
+    monkeypatch.setattr(home_icons, "annotate_icons", lambda words, *_: words)
+    result = _read_capture(original, WIN, "home", grid.poll, reader=Reader())
+    if case in ("sensitive", "duplicate"):
+        assert result == changed and len(calls) == 1
+        return
+    assert [c[0] for c in calls] == [b"partial", original]
+    assert calls[0][1] == calls[1][1]
+    assert not grid.poll.partial
+    assert grid.check(result, WIN) == (case == "stable")
+    assert _read_capture(original, WIN, "home", grid.poll, reader=Reader()) == result
+    assert len(calls) == 2 and grid.poll.reused == 1

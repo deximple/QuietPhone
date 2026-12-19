@@ -8,7 +8,7 @@ from typing import Any
 
 from quietphone.backends.frame_poll import FramePoll
 from quietphone.config import MIN_CONFIDENCE
-from quietphone.matching import normalized_label, screen_blocks_input
+from quietphone.matching import normalized_label, screen_blocks_input, whole_label_groups
 from quietphone.models import OcrToken, Window
 
 STRIPS = 64
@@ -172,9 +172,15 @@ class BandIndex:
 class HomePoll(FramePoll):
     """Owned by one home-only request stream. Never used by normal find or tap."""
 
-    def __init__(self, *, fresh: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        fresh: bool = False,
+        layout_check: Callable[[list[OcrToken], Window], bool] | None = None,
+    ) -> None:
         super().__init__(measure_only=fresh)
         self.index = BandIndex()
+        self._layout_check = layout_check
         self._requested: tuple[str, ...] = ()
         self._subset = False
 
@@ -190,6 +196,16 @@ class HomePoll(FramePoll):
     def clear(self) -> None:
         super().clear()
         self.index = BandIndex()
+        self.partial = self._subset = False
+
+    def needs_full_layout(self, words: list[OcrToken], window: Window) -> bool:
+        # A partial read may remove one of only three layout anchors.
+        # Never use a second pass to override a warning or ambiguous target.
+        if not self.partial or self._layout_check is None or screen_blocks_input(words):
+            return False
+        if any(len(group) > 1 for group in whole_label_groups(words, self._requested)):
+            return False
+        return not self._layout_check(words, window)
 
     def recognize(
         self,

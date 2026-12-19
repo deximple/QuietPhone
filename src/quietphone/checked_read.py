@@ -27,7 +27,17 @@ class HomeGrid:
     """For one bounded read-only stream. Layout evidence never grants input."""
 
     def __init__(self, *, fresh: bool = False) -> None:
-        self.poll = HomePoll(fresh=fresh)
+        self._layout = _Layout()
+        self.poll = HomePoll(fresh=fresh, layout_check=self._layout.check)
+
+    def check(self, words: list[OcrToken], window: Window) -> bool:
+        return self._layout.check(words, window)
+
+
+class _Layout:
+    """Share only the approved layout comparison with the frame reader."""
+
+    def __init__(self) -> None:
         self._anchors: dict[str, tuple[int, int]] | None = None
 
     def check(self, words: list[OcrToken], window: Window) -> bool:

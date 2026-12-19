@@ -164,3 +164,31 @@ def test_usage_before_platform(tmp_path, monkeypatch, args):
     w = World(tmp_path)
     result, code = w.run("voice", *args)
     assert code == 2 and not w.reads and not w.sent
+
+
+@pytest.mark.parametrize(
+    "label,phrase,destination",
+    [("설정", "설정 열어 줘", "정보"), ("Settings", "open Settings", "About")],
+)
+def test_voice_settings_restored_about_needs_two_readings(
+    tmp_path, monkeypatch, label, phrase, destination
+):
+    from dataclasses import replace
+
+    w = voice_home(tmp_path)
+    w.screen[0] = replace(w.screen[0], text=label)
+    prepare(monkeypatch, phrase)
+    w.on_tap = lambda host: setattr(host, "screen", [tok(destination), tok("Private value")])
+    result, code = w.run("voice", "--stdin", "--execute", "--allow-open", label)
+    assert code == 0 and result["effect"] == "verified" and result["delivery"] == "submitted"
+    assert result["data"]["verification"]["matched"] == [destination]
+    assert w.kinds == [1, 2] and w.reads.count("ocr_start") == 4
+    assert "Private value" not in str(result) and not result["retry_safe"]
+
+
+def test_existing_about_label_cannot_verify_an_open(tmp_path, monkeypatch):
+    w = voice_home(tmp_path)
+    w.screen.append(tok("정보"))
+    prepare(monkeypatch, "설정 열어 줘")
+    result, code = w.run("voice", "--stdin", "--execute", "--allow-open", "설정")
+    assert code and result["code"] == "EXPECTATION_PRESENT" and not w.sent
