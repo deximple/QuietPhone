@@ -338,6 +338,19 @@ def _skylight_present() -> bool:
     return hasattr(library, "SLPSPostEventRecordTo")
 
 
+def _profile_actions(candidate: Any) -> list[tuple[str, float, float, float, float, float]]:
+    from quietphone.backends.vision_tokens import profile_actions
+
+    def measure(start: int, length: int) -> tuple[float, float, float, float] | None:
+        part, error = candidate.boundingBoxForRange_error_((start, length), None)
+        if error or part is None:
+            return None
+        b = part.boundingBox()
+        return float(b.origin.x), float(b.origin.y), float(b.size.width), float(b.size.height)
+
+    return profile_actions(str(candidate.string()), float(candidate.confidence()), measure)
+
+
 def _read_vision(path: Path, width: float, height: float, *, chat: bool = False) -> list[OcrToken]:
     # PyObjC resolves these framework symbols dynamically.
     vision: Any = __import__("Vision")
@@ -351,11 +364,18 @@ def _read_vision(path: Path, width: float, height: float, *, chat: bool = False)
     ok, _error = handler.performRequests_error_([request], None)
     if not ok:
         raise RuntimeError("Vision could not read the capture")
+    from quietphone.backends.vision_tokens import tokens_from_normalized
+
     rows: list[tuple[str, float, float, float, float, float]] = []
     for observation in request.results() or []:
         top = observation.topCandidates_(1)
         if not top:
             continue
+        if chat:
+            parts = _profile_actions(top[0])
+            if parts:
+                rows.extend(parts)
+                continue
         box = observation.boundingBox()
         rows.append(
             (
@@ -367,7 +387,6 @@ def _read_vision(path: Path, width: float, height: float, *, chat: bool = False)
                 float(box.size.height),
             )
         )
-    from quietphone.backends.vision_tokens import tokens_from_normalized
     from quietphone.home_icons import FRAME_WIDTH, annotate_icons
 
     tokens = tokens_from_normalized(rows, width, height)

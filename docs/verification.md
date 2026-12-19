@@ -30,6 +30,8 @@ A separate development run on the same Mac exercised dark and light fixtures at 
 
 A stress check placed 12 invented captions on each of 1,000 independent, seeded RGB noise frames. None of these 12,000 positions yielded a detected icon after adding the color-direction check. This is a rejection test for that synthetic texture only. It cannot estimate false matches on other interfaces.
 
+The opt-in `tests/live/test_native_guided.py` exercises four Korean interface layouts in dark and light appearances at 2× and 3× resolution. Vision returned three adjacent profile buttons as one line in two initial light-mode samples. QuietPhone now separates that exact control row only when Vision can measure three distinct, ordered text ranges in the expected area. All 16 generated cases passed. This test creates labels in memory and temporary local files. It never captures a connected phone or posts input.
+
 ## Coverage by behavior
 
 | Claim | Status |
@@ -59,7 +61,7 @@ Run `uv run pytest` for the current suite. The default coverage threshold is 80%
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
 
-The v0.3.0 guided-action build passed 646 automated tests with 89.64% local coverage. The suite includes scoped search, wheel routing, exact recipients, room selection and interrupted sequences. Four read-only Mac checks passed separately. The opt-in hardware protocol was excluded.
+The v0.3.0 guided-action build passed 647 automated tests with 89.66% local coverage. The suite includes scoped search, wheel routing, exact recipients, room selection and interrupted sequences. Four read-only Mac checks and 16 generated-screen Vision checks passed separately. The opt-in hardware protocol was excluded.
 
 On 2026-12-19, the v0.2.2 suite passed all 298 automated cases with 90.92% coverage, including checks for a mirror on another Space before, during, and after a tap. Three read-only Mac tests and one hardware test were excluded from that run.
 
@@ -67,7 +69,7 @@ On 2026-12-19, the v0.2.2 suite passed all 298 automated cases with 90.92% cover
 
 Run `QUIETPHONE_LIVE_READONLY=1 uv run pytest -m live --no-cov` for the separate host checks.
 
-On 2026-12-19, all four read-only tests passed on macOS 27.2.1. They send no input and capture nothing. They compare the AppKit hit test with the window list, check the value `doctor` reports, check that a pointer location over the mirror refuses a tap, and construct Unicode and wheel events without posting them. In the earlier v0.1 check with the `sharedApplication` line removed, the same test matched 0 of 25 windows and failed.
+On 2026-12-19, all four read-only host tests passed on macOS 27.2.1. They send no input and capture nothing. They compare the AppKit hit test with the window list, check the value `doctor` reports, check that a pointer location over the mirror refuses a tap, and construct Unicode and wheel events without posting them. In the earlier v0.1 check with the `sharedApplication` line removed, the same test matched 0 of 25 windows and failed.
 
 ## On a real iPhone during v0.1 development
 

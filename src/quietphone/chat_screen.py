@@ -290,7 +290,13 @@ def _direct(
         return unknown
     person = people[0]
     direct = [t for t in tokens if t.text == "1:1 채팅"]
-    if len(direct) == 1 and 0.37 * h < person.y < 0.84 * h and abs(person.x - 0.5 * w) < 0.16 * w:
+    if (
+        not tokens.composer
+        and not tokens.send
+        and len(direct) == 1
+        and 0.37 * h < person.y < 0.84 * h
+        and abs(person.x - 0.5 * w) < 0.16 * w
+    ):
         action = direct[0]
         if (
             0.72 * h < action.y < 0.96 * h
