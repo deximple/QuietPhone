@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from quietphone import __version__
 from quietphone.backends.agent_desktop import (
     confirm,
     interpret,
@@ -177,11 +178,12 @@ def test_skill_apply_is_opt_in(tmp_path: Path) -> None:
     applied = install_skill(dest, apply=True)
     assert applied["ok"] is True
     text = (dest / "SKILL.md").read_text(encoding="utf-8")
-    assert "quietphone-skill-marker: v0.2.0" in text
+    assert f"quietphone-skill-marker: v{__version__}" in text
     assert text == (Path("skills") / "quietphone" / "SKILL.md").read_text(encoding="utf-8")
-    (dest / "SKILL.md").write_text("quietphone-skill-marker: v0.1.0\n", encoding="utf-8")
-    assert install_skill(dest, apply=True)["ok"] is True
-    assert (dest / "SKILL.md").read_text(encoding="utf-8") == text
+    for previous in ("0.1.0", "0.2.0"):
+        (dest / "SKILL.md").write_text(f"quietphone-skill-marker: v{previous}\n", encoding="utf-8")
+        assert install_skill(dest, apply=True)["ok"] is True
+        assert (dest / "SKILL.md").read_text(encoding="utf-8") == text
     (dest / "SKILL.md").write_text("foreign", encoding="utf-8")
     assert uninstall_skill(dest, apply=True)["ok"] is False
     (dest / "SKILL.md").unlink()

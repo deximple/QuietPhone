@@ -1,6 +1,6 @@
 # Verification
 
-The v0.2.0 checks below use a simulated phone. The [recorded hardware runs](evidence/2026-12-18/) cover the v0.1 development build.
+The v0.2 checks below use a simulated phone. The [recorded hardware runs](evidence/2026-12-18/) cover the v0.1 development build.
 
 | Claim | Status |
 | --- | --- |
@@ -26,7 +26,7 @@ Run `uv run pytest` for the current suite. The default coverage threshold is 80%
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
 
-On 2026-12-19, the v0.2.0 suite passed all 256 automated cases with 90.83% coverage. Three read-only Mac tests and one hardware test were excluded from that run.
+On 2026-12-19, the v0.2.1 suite passed all 288 automated cases with 90.90% coverage, including checks for a mirror on another Space before, during, and after a tap. Three read-only Mac tests and one hardware test were excluded from that run.
 
 ## Read-only on a real Mac
 

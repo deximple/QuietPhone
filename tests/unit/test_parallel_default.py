@@ -202,3 +202,51 @@ def test_mac_activity_never_overrides_a_window_confirmation_mismatch(phone, args
     assert result["code"] == "DEVICE_IDENTITY_UNVERIFIED"
     assert result["focus"]["human_activity_observed"]
     assert not phone.recognize_calls and not phone.submitted
+
+
+@pytest.mark.parametrize("mode", ["parallel", "strict"])
+@pytest.mark.parametrize("visibility", [False, None, "error"])
+@pytest.mark.parametrize("args", COMMANDS)
+def test_no_capture_or_input_without_current_space_visibility(phone, mode, visibility, args, capsys):
+    phone.idle = 20
+
+    def visible(_window):
+        if visibility == "error":
+            raise OSError("private detail")
+        return visibility
+
+    phone.mirror_on_screen = visible
+    assert main([*args, "--mode", mode, "--json"], platform=phone) == 6
+    result = json.loads(capsys.readouterr().out)
+    assert result["code"] == "ACTIVITY_UNKNOWN"
+    assert not result["retry_safe"] and result["delivery"] == "refused"
+    assert not phone.recognize_calls and not phone.submitted
+
+
+@pytest.mark.parametrize("mode", ["parallel", "strict"])
+def test_moving_to_another_space_during_ocr_discards_the_result(phone, mode):
+    phone.idle = 20
+
+    def leave(_window):
+        phone.on_screen = False
+        return phone.tokens
+
+    phone.recognize = leave
+    result = find_text(phone, "설정", mode=mode)
+    assert result["code"] == "ACTIVITY_UNKNOWN"
+    assert not result["privacy"]["ocr_text_returned"]
+
+
+@pytest.mark.parametrize("mode", ["strict", "parallel"])
+def test_space_change_after_the_last_delivery_probe_is_unknown(phone, mode):
+    phone.idle = 20
+    submit = phone.submit_tap
+
+    def move_after_submit(*args):
+        submit(*args)
+        phone.on_screen = None
+
+    phone.submit_tap = move_after_submit
+    result = tap_text(phone, "설정", mode=mode)
+    assert result["delivery"] == "unknown" and not result["retry_safe"]
+    assert len(phone.submitted) == 1
