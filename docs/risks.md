@@ -11,10 +11,11 @@
 | A post lands and the tool is unsure | `DELIVERY_UNKNOWN`. No automatic replay. `retry_safe: false` is not proof of success. |
 | The phone changes between the last OCR and mouse-down | After the last OCR, the window, session, and activity rule are checked with no extra sleep. The gap between that check and the SkyLight mouse-down remains. A mismatch there is unknown delivery, not a second tap. |
 | Parallel mode mis-reads the window under the pointer | The live call asks AppKit for the topmost window number. Zero, a failed call, a non-integer, or a mirror that is off the current Space refuses the command. `tests/live` compares the call with the window list on a real desktop. A plausible but wrong window number cannot be detected here. |
-| Parallel mode is treated as the shipped default | The default remains strict. Parallel is experimental until a real parallel tap is hardware-verified. |
+| A v0.1 script relies on a busy Mac blocking input | v0.2 defaults to parallel. Add `--mode strict` to each `find`, `tap`, `verify`, and `wait` to retain the Mac-wide idle rule. |
+| The label is outside the button's touch area | `tap --text` targets the text center. Check the expected change with `verify` or `wait`. Never guess an offset or replay a submitted tap. |
 | Approval outlives the window | Window geometry, process launch time, and a 15-minute wall clock all have to match. `session clear` drops a record that those signals cannot see, including a reconnect that keeps the pid, launch time, and window id. |
 | agent-desktop JSON shape drifts | Mismatch refuses the tap. |
-| The mirror app is told it is active during a tap | The front process and keyboard owner are sampled before, during, and after. A change refuses the tap or reports unknown delivery. The app is told it is inactive again afterwards, unless the person has taken it. |
+| The mirror app is told it is active during a tap | QuietPhone samples the front process and keyboard owner before, during, and after a press. Mirror focus blocks the press or makes delivery uncertain. The app is told it is inactive again afterwards, unless the person has taken it. |
 | Private API is required for the tap | Isolated in `live_mac.py` and `skylight.py`. |
 
 Not a risk we accepted: activating iPhone Mirroring when the background path fails.

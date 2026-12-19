@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from quietphone import errors
-from quietphone.config import FIXTURE_OBSERVE_ATTEMPTS, WAIT_POLL_SECONDS
+from quietphone.config import DEFAULT_MODE, FIXTURE_OBSERVE_ATTEMPTS, MODES, WAIT_POLL_SECONDS
 from quietphone.discovery import select_mirror
 from quietphone.matching import (
     fixture_after_ok,
@@ -97,13 +97,17 @@ def _after_ok(state: object) -> bool:
     )
 
 
+def _mapping(value: object) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
 def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     """Score a fixture run. retry_safe is not evidence of success."""
-    tap = report.get("tap") or {}
-    verify = report.get("verify") or {}
+    tap = _mapping(report.get("tap"))
+    verify = _mapping(report.get("verify"))
     delivery = tap.get("delivery")
     effect = verify.get("effect")
-    verify_data = verify.get("data") if isinstance(verify.get("data"), dict) else {}
+    verify_data = _mapping(verify.get("data"))
     passed = (
         tap.get("ok") is True
         and delivery == "submitted"
@@ -123,7 +127,6 @@ def hardware_verdict(report: dict[str, Any]) -> dict[str, Any]:
     return {"ok": False, "state": "failed"}
 
 
-_MODES = frozenset({"strict", "parallel"})
 _CONFLICT_KEYS = (
     "human_activity_observed",
     "mirror_interaction_detected",
@@ -156,10 +159,10 @@ _VERDICT_STATES = frozenset({"passed", "failed", "unverified"})
 
 
 def hardware_mode(raw: str | None) -> str:
-    """Return strict or parallel. None means the default, strict. Anything else is refused."""
+    """Return strict or parallel. None means the CLI default. Anything else is refused."""
     if raw is None:
-        return "strict"
-    if raw not in _MODES:
+        return DEFAULT_MODE
+    if raw not in MODES:
         raise ValueError(raw)
     return raw
 
@@ -211,7 +214,7 @@ def _watch_after(
     run_id: str,
     anchor: tuple[Any, ...],
     *,
-    mode: str = "strict",
+    mode: str = DEFAULT_MODE,
 ) -> dict[str, Any]:
     """Read the fixture again. Never submits another tap."""
     last: dict[str, object] | None = None
@@ -263,16 +266,16 @@ def _empty_screen() -> dict[str, object]:
 
 def public_hardware_record(report: dict[str, Any]) -> dict[str, Any]:
     """Mode and conflict flags only. No screen text, titles, or coordinates."""
-    tap = report.get("tap") if isinstance(report.get("tap"), dict) else {}
-    verify = report.get("verify") if isinstance(report.get("verify"), dict) else {}
-    verdict = report.get("verdict") if isinstance(report.get("verdict"), dict) else {}
-    data = verify.get("data") if isinstance(verify.get("data"), dict) else {}
+    tap = _mapping(report.get("tap"))
+    verify = _mapping(report.get("verify"))
+    verdict = _mapping(report.get("verdict"))
+    data = _mapping(verify.get("data"))
     target = data.get("target")
     mode = report.get("mode")
     submitted = report.get("submitted")
     state = verdict.get("state")
     return {
-        "mode": mode if mode in _MODES else None,
+        "mode": mode if mode in MODES else None,
         "verdict": {
             "ok": verdict.get("ok") if isinstance(verdict.get("ok"), bool) else None,
             "state": state if state in _VERDICT_STATES else None,
@@ -287,7 +290,7 @@ def public_hardware_record(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> dict[str, Any]:
+def run_fixture_check(platform: Any, run_id: str, *, mode: str = DEFAULT_MODE) -> dict[str, Any]:
     """Tap Settings only when one reading is this run's untouched fixture."""
     before_count = _posted(platform)
     seen: list[dict[str, object]] = []
@@ -297,7 +300,7 @@ def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> di
         return fixture_settings_point(tokens, run_id, window)
 
     anchor = platform.session_target() if is_fixture_run_id(run_id) else None
-    if mode not in _MODES:
+    if mode not in MODES:
         tap = refusal(
             "tap",
             errors.USAGE,
@@ -320,6 +323,14 @@ def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> di
     if tap.get("delivery") == "submitted" and isinstance(anchor, tuple):
         verify = _watch_after(platform, run_id, anchor, mode=mode)
         after = (verify.get("data") or {}).get("after")
+    elif tap.get("delivery") == "unknown" and isinstance(anchor, tuple):
+        # A takeover can be caught by the poster itself. Report any target drift
+        # using metadata alone. Never capture a replacement window or replay input.
+        drift = _target_drift(platform, anchor)
+        verify = _unverified_target(drift) if drift else {
+            "ok": False, "effect": "unverified", "delivery": "not_attempted"
+        }
+        after = None
     elif tap.get("delivery") == "submitted":
         verify = _unverified_target("missing")
         after = None
@@ -328,7 +339,7 @@ def run_fixture_check(platform: Any, run_id: str, *, mode: str = "strict") -> di
         after = None
     before = seen[0] if seen else _empty_screen()
     report = {
-        "mode": mode if mode in _MODES else None,
+        "mode": mode if mode in MODES else None,
         "marker_before": before.get("marker") is True,
         "marker_after": bool(after and after.get("marker") is True),
         "run_id_before": before.get("run_id") is True,

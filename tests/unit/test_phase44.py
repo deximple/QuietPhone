@@ -16,7 +16,6 @@ from quietphone.session import (
     _commit_gate,
     _observe_guard,
     _preface,
-    _reread,
     capabilities,
     find_text,
     tap_text,
@@ -46,9 +45,9 @@ def _passed(run_id: str = RUN, *, english: str = "English Passed", confidence: f
     ]
 
 
-def _forbid_idle(platform: FakePlatform) -> None:
+def _missing_idle_timer(platform: FakePlatform) -> None:
     def idle_seconds() -> float:
-        raise AssertionError("parallel mode consulted global idle")
+        raise OSError("idle timer unavailable")
 
     platform.idle_seconds = idle_seconds  # type: ignore[method-assign]
 
@@ -85,12 +84,12 @@ def test_window_number_rejects_unusable_hits() -> None:
 
 def test_parallel_allows_typing_pointer_scroll_and_app_switch() -> None:
     typing = _parallel()
-    _forbid_idle(typing)
+    _missing_idle_timer(typing)
     assert tap_text(typing, "Settings", mode="parallel")["ok"] is True
     assert typing.submitted == [(7, 100, 200)]
 
     moving = _parallel()
-    _forbid_idle(moving)
+    _missing_idle_timer(moving)
     step = {"n": 0}
 
     def sample_focus() -> FocusSample:
@@ -109,7 +108,7 @@ def test_parallel_allows_typing_pointer_scroll_and_app_switch() -> None:
     assert moved["focus"]["attribution_unknown"] is False
 
     scrolling = _parallel()
-    _forbid_idle(scrolling)
+    _missing_idle_timer(scrolling)
     scroll = {"n": 0}
 
     def scroll_focus() -> FocusSample:
@@ -120,7 +119,7 @@ def test_parallel_allows_typing_pointer_scroll_and_app_switch() -> None:
     assert tap_text(scrolling, "Settings", mode="parallel")["ok"] is True
 
     switching = _parallel()
-    _forbid_idle(switching)
+    _missing_idle_timer(switching)
     switching.sample_queue = [FocusSample(9, 9, 3, 3)]
     switching.sample_default = FocusSample(11, 11, 3, 3)
     switched = tap_text(switching, "Settings", mode="parallel")
@@ -132,14 +131,14 @@ def test_parallel_allows_typing_pointer_scroll_and_app_switch() -> None:
 
 def test_parallel_allows_a_covered_mirror_and_another_display() -> None:
     covered = _parallel()
-    _forbid_idle(covered)
+    _missing_idle_timer(covered)
     covered.sample_default = FocusSample(9, 9, 100, 200)
     covered.pointer_window = 55
     assert tap_text(covered, "Settings", mode="parallel")["ok"] is True
     assert covered.submitted == [(7, 100, 200)]
 
     other_display = _parallel()
-    _forbid_idle(other_display)
+    _missing_idle_timer(other_display)
     other_display.sample_default = FocusSample(9, 9, -1800, 400)
     other_display.pointer_window = 55
     assert tap_text(other_display, "Settings", mode="parallel")["ok"] is True
@@ -147,14 +146,14 @@ def test_parallel_allows_a_covered_mirror_and_another_display() -> None:
 
 def test_parallel_reads_during_other_app_work() -> None:
     platform = _parallel()
-    _forbid_idle(platform)
+    _missing_idle_timer(platform)
     assert find_text(platform, "Settings", mode="parallel")["ok"] is True
     assert verify_text(platform, "Settings", mode="parallel")["ok"] is True
     assert wait_for_text(platform, "Settings", 1, mode="parallel")["ok"] is True
     assert platform.submitted == []
 
     switching = _parallel()
-    _forbid_idle(switching)
+    _missing_idle_timer(switching)
     switching.sample_default = FocusSample(11, 11, 30, 40)
     found = find_text(switching, "Settings", mode="parallel")
     assert found["ok"] is True
@@ -247,10 +246,10 @@ def test_parallel_refuses_when_the_hit_cannot_be_trusted() -> None:
 
     blind = _parallel()
     blind.hit_testing = False
-    _forbid_idle(blind)
+    _missing_idle_timer(blind)
     assert tap_text(blind, "Settings", mode="parallel")["code"] == ACTIVITY_UNKNOWN
     assert find_text(blind, "Settings", mode="parallel")["code"] == ACTIVITY_UNKNOWN
-    assert tap_text(UnsupportedPlatform(), "Settings", mode="parallel")["code"] == ACTIVITY_UNKNOWN
+    assert tap_text(UnsupportedPlatform(), "Settings", mode="parallel")["code"] == "UNSUPPORTED_OS"
     host = UnsupportedPlatform()
     assert host.hit_testing_available() is False
     assert host.pointer_window_id() is None
@@ -281,11 +280,9 @@ def test_parallel_keeps_a_conflict_and_yields_during_delivery() -> None:
     assert entered.submitted == []
 
     inflight = _parallel()
-    samples = {"n": 0}
 
     def sample_focus() -> FocusSample:
-        samples["n"] += 1
-        if samples["n"] >= 9:
+        if inflight.submitted:
             return FocusSample(9, 42, 3, 3)
         return FocusSample(9, 9, 3, 3)
 
@@ -335,8 +332,8 @@ def test_strict_mode_still_yields_to_global_activity() -> None:
     platform.pointer_window = 99
     assert tap_text(platform, "Settings", mode="strict")["code"] == "HUMAN_ACTIVE"
     assert platform.submitted == []
-    assert tap_text(platform, "Settings")["code"] == "HUMAN_ACTIVE"
-    assert find_text(platform, "Settings")["code"] == "HUMAN_ACTIVE"
+    assert tap_text(platform, "Settings")["ok"] is True
+    assert find_text(platform, "Settings", mode="strict")["code"] == "HUMAN_ACTIVE"
 
     quiet = arm(FakePlatform())
     quiet.tokens = [token("Settings")]
@@ -436,7 +433,7 @@ def test_uncertain_success_text_does_not_pass_the_verdict() -> None:
 
 def test_parallel_pointer_motion_can_still_pass_a_fixture() -> None:
     platform = arm(FakePlatform())
-    _forbid_idle(platform)
+    _missing_idle_timer(platform)
     step = {"n": 0}
 
     def sample_focus() -> FocusSample:
@@ -489,8 +486,6 @@ def test_parallel_helpers_refuse_without_a_watch() -> None:
     _window, _sample, failed = _preface(platform, "tap", needs_input=True, mode="parallel", watch=None)
     assert failed is not None
     assert failed["code"] == ACTIVITY_UNKNOWN
-    reread = _reread(platform, platform.windows[0], "tap", platform.sample_default, mode="parallel")
-    assert reread is not None and reread["code"] == ACTIVITY_UNKNOWN
     guard = _observe_guard(
         platform, platform.sample_default, platform.windows[0], "tap", [], mode="parallel"
     )
@@ -501,9 +496,9 @@ def test_parallel_helpers_refuse_without_a_watch() -> None:
     assert exit_code({"ok": False, "code": ACTIVITY_UNKNOWN}) == 6
 
 
-def test_capabilities_and_cli_keep_strict_as_the_default(capsys) -> None:
+def test_capabilities_and_cli_use_parallel_by_default(capsys) -> None:
     report = capabilities()
-    assert report["data"]["modes"] == {"default": "strict", "parallel": "experimental"}
+    assert report["data"]["modes"] == {"default": "parallel", "parallel": "default", "strict": "opt-in"}
     assert "mirror foreground or keyboard focus" in report["data"]["parallel_blocks"]
 
     platform = _parallel()
@@ -511,7 +506,7 @@ def test_capabilities_and_cli_keep_strict_as_the_default(capsys) -> None:
     payload_out = capsys.readouterr().out
     assert '"mode": "parallel"' in payload_out
     platform.submitted.clear()
-    assert main(["tap", "--text", "Settings", "--json"], platform=platform) == 3
+    assert main(["tap", "--text", "Settings", "--mode", "strict", "--json"], platform=platform) == 3
     assert main(["find", "Settings", "--mode", "nope", "--json"], platform=platform) == 2
 
 

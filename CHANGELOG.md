@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0] - 2026-12-19
+
+### Parallel by default
+
+- `find`, `tap`, `verify`, and `wait` now run while you work in other Mac apps. To retain the previous Mac-wide idle check, add `--mode strict` to each command. The Python entry points and opt-in hardware test use the same default.
+- Parallel commands report recent input and observed focus or pointer changes in `focus.human_activity_observed`. A missing idle reading alone cannot interrupt them. The mirror must stay on the current Space, outside the pointer and without foreground or keyboard focus. Unknown focus or pointer ownership stops the command.
+- QuietPhone checks the mirror again after window confirmation and OCR, watches between wait polls, and samples through preparation, hold, and settling. A conflict before the press cancels it. A conflict during the press finishes the pair once and reports unknown delivery.
+- `doctor` includes pointer hit testing in observation readiness. Strict reads check for activity around blocking calls. The updated agent skill can replace a marked v0.1 copy when explicitly installed.
+
+### Limits
+
+- A tap still targets the center of one whole text label. A Home Screen label can sit outside an app icon’s touch area. Verify a new label on the phone. Never repeat a tap if `retry_safe` is false or delivery is unknown.
+- Automated tests simulate the phone. The [real iPhone records](docs/verification.md) predate this release.
+
 ## [0.1.0] - 2026-12-18
 
 First public alpha.

@@ -111,7 +111,7 @@ def test_focus_change_during_delivery_is_not_retried() -> None:
         return FocusSample(9, 9, 3, 3)
 
     platform.sample_focus = sample_focus  # type: ignore[method-assign]
-    result = tap_text(platform, "Settings")
+    result = tap_text(platform, "Settings", mode="strict")
     assert result["code"] == "DELIVERY_UNKNOWN"
     assert result["delivery"] == "unknown"
     assert result["retry_safe"] is False
@@ -158,6 +158,6 @@ def test_synthetic_protocol_covers_duplicates_and_intervention() -> None:
     assert results[1]["result"]["code"] == "TARGET_AMBIGUOUS"
     assert results[2]["result"]["delivery"] == "submitted"
     platform.idle = 0.1
-    blocked = tap_text(platform, "Settings")
+    blocked = tap_text(platform, "Settings", mode="strict")
     assert blocked["code"] == "HUMAN_ACTIVE"
     assert len(platform.submitted) == 1

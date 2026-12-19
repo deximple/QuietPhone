@@ -58,7 +58,7 @@ def test_tap_refuses_before_input(mutate, code: str, recognize: int) -> None:
     platform = FakePlatform()
     platform.tokens = [token("Settings")]
     mutate(platform)
-    result = tap_text(platform, "Settings")
+    result = tap_text(platform, "Settings", mode="strict")
     assert result["ok"] is False
     assert result["code"] == code
     assert result["delivery"] in {"refused", "not_attempted"}
@@ -123,7 +123,7 @@ def test_pointer_motion_before_submit_cancels() -> None:
     platform = arm(FakePlatform())
     platform.tokens = [token("Settings")]
     platform.sample_queue = [FocusSample(9, 9, 3, 3), FocusSample(9, 9, 40, 3)]
-    result = tap_text(platform, "Settings")
+    result = tap_text(platform, "Settings", mode="strict")
     assert result["code"] == "POINTER_CHANGED"
     assert result["delivery"] == "refused"
     assert platform.submitted == []
@@ -139,7 +139,7 @@ def test_pointer_motion_after_submit_is_not_retried() -> None:
         return FocusSample(9, 9, 3, 3)
 
     platform.sample_focus = sample_focus  # type: ignore[method-assign]
-    result = tap_text(platform, "Settings")
+    result = tap_text(platform, "Settings", mode="strict")
     assert result["code"] == "DELIVERY_UNKNOWN"
     assert result["delivery"] == "unknown"
     assert result["retry_safe"] is False
@@ -150,7 +150,7 @@ def test_focus_change_and_geometry_change_do_not_post() -> None:
     platform = arm(FakePlatform())
     platform.tokens = [token("Settings")]
     platform.sample_queue = [FocusSample(9, 9, 3, 3), FocusSample(11, 9, 3, 3)]
-    assert tap_text(platform, "Settings")["code"] == "FOCUS_CHANGED"
+    assert tap_text(platform, "Settings", mode="strict")["code"] == "FOCUS_CHANGED"
     assert platform.submitted == []
     platform.sample_queue = []
     platform.window_lists = [[_phone()], [_phone(width=220)]]

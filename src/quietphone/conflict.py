@@ -1,5 +1,7 @@
 """Remember mirror conflicts for one command. Other apps are not conflicts."""
 
+from quietphone.focus import focus_known, focus_report, mirror_has_focus, same_owner, same_pointer
+from quietphone.hit_test import interpret_window_number
 from quietphone.models import FocusSample, Window
 
 
@@ -8,27 +10,20 @@ class ConflictWatch:
 
     def __init__(self) -> None:
         self.samples: list[FocusSample] = []
+        self.mirror_pid: int | None = None
         self.mirror_focus = False
         self.pointer_on_mirror = False
         self.unknown = False
-        self.focus_unchanged = True
-        self.pointer_unchanged = True
-        self._first: tuple[tuple[int, int], tuple[int, int]] | None = None
+        self.recent_input = False
 
     def note(self, sample: FocusSample, hit: int | None, window: Window) -> None:
         self.samples.append(sample)
-        focus = (sample.front_pid, sample.keyboard_pid)
-        pointer = (sample.pointer_x, sample.pointer_y)
-        if self._first is None:
-            self._first = (focus, pointer)
-        else:
-            self.focus_unchanged = self.focus_unchanged and focus == self._first[0]
-            self.pointer_unchanged = self.pointer_unchanged and pointer == self._first[1]
-        if sample.front_pid <= 0 or sample.keyboard_pid <= 0:
+        self.mirror_pid = window.pid
+        if not focus_known(sample):
             self.unknown = True
-        elif window.pid in focus:
+        if mirror_has_focus(sample, window.pid):
             self.mirror_focus = True
-        if hit is None or hit <= 0:
+        if interpret_window_number(hit) is None:
             self.unknown = True
         elif hit == window.window_id:
             self.pointer_on_mirror = True
@@ -42,17 +37,21 @@ class ConflictWatch:
             return "pointer"
         return None
 
-    def fields(self, *, target_verified: bool) -> dict[str, bool]:
+    def report(self, *, target_verified: bool) -> dict[str, object]:
+        report = focus_report(self.samples, self.mirror_pid)
+        # Report every observed change, including visits that ended before the last sample.
+        owner_changed = any(not same_owner(self.samples[0], sample) for sample in self.samples)
+        pointer_changed = any(not same_pointer(self.samples[0], sample) for sample in self.samples)
         conflict = self.mirror_focus or self.pointer_on_mirror
         return {
-            "human_activity_observed": (not self.focus_unchanged) or (not self.pointer_unchanged) or conflict,
-            "mirror_interaction_detected": conflict and not self.unknown,
-            "mirror_received_system_focus": self.mirror_focus,
-            "foreground_changed": not self.focus_unchanged,
-            "pointer_changed": not self.pointer_unchanged,
+            **report,
+            "human_activity_observed": self.recent_input or owner_changed or pointer_changed or conflict,
+            "mirror_interaction_detected": conflict,
+            "foreground_changed": owner_changed,
+            "pointer_changed": pointer_changed,
             "automation_requested_activation": False,
             "automation_requested_pointer_movement": False,
             "input_target_verified": target_verified and self.blocked() is None,
-            "conflict_detected": conflict and not self.unknown,
+            "conflict_detected": conflict,
             "attribution_unknown": self.unknown,
         }

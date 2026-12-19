@@ -40,12 +40,12 @@ def interpret(payload: Mapping[str, object], window_id: int) -> str:
         return "rejected"
     app = data.get("app")
     window = data.get("window")
-    if app not in ALLOWED_APP_NAMES or not isinstance(window, Mapping):
+    if not isinstance(app, str) or app not in ALLOWED_APP_NAMES or not isinstance(window, Mapping):
         return "rejected"
     if window.get("id") != f"w-{window_id}":
         return "rejected"
     ref_count = data.get("ref_count")
-    if ref_count != 0:
+    if isinstance(ref_count, bool) or not isinstance(ref_count, int) or ref_count != 0:
         return "rejected"
     return "confirmed"
 
@@ -62,7 +62,8 @@ def confirm(binary: str, window_id: int, run: Runner, env: Mapping[str, str]) ->
         started = json.loads(out)
     except json.JSONDecodeError:
         return "rejected"
-    session_id = (started.get("data") or {}).get("session_id") if isinstance(started, dict) else None
+    data = started.get("data") if isinstance(started, dict) else None
+    session_id = data.get("session_id") if isinstance(data, dict) else None
     if not isinstance(session_id, str) or not session_id:
         return "rejected"
     try:

@@ -1,10 +1,14 @@
 # Roadmap
 
+## v0.2.0, parallel by default
+
+`find`, `tap`, `verify`, and `wait` continue while you work in other Mac apps. `--mode strict` keeps the Mac-wide idle check. Both modes still require a verified target for taps and yield to the person using the mirror. The opt-in hardware test also defaults to parallel.
+
 ## v0.1.0, first public alpha
 
-In this release: the command line, structured results, one-window selection, on-device OCR, strict and experimental parallel modes, one background tap on a whole text label, `doctor`, and a dry-run skill installer.
+The first alpha introduced the command line, structured results, one-window selection, on-device OCR, strict and parallel modes, one background tap on a whole text label, `doctor`, and a dry-run skill installer.
 
-Checked on a real iPhone: ten parallel taps in a row, strict taps and strict refusals while a person worked, and yielding to a pointer on the phone window. See `docs/verification.md`.
+The [v0.1 hardware records](docs/verification.md) cover ten parallel taps in a row, strict taps, strict refusals while a person worked, and yielding to a pointer on the phone window.
 
 ## Next
 

@@ -12,7 +12,7 @@ Do not run this during ordinary tests, install, or import.
 
 ## Allowed actions
 
-One unique harmless label. Then `verify` or `wait`. The default hardware mode is strict. In that mode, typing or moving the pointer still cancels the tap. `QUIETPHONE_HARDWARE_MODE=parallel` runs the same fixture in parallel mode. Any other value fails before the live platform is imported. Do not repeat a tap whose delivery is unknown.
+Tap one unique harmless label, then check the effect. Like the CLI, the opt-in hardware test defaults to `parallel`. Work in other Mac apps may continue. Keep the mirror on the current Space, out of focus, and away from the pointer. Set `QUIETPHONE_HARDWARE_MODE=strict` to yield to all Mac activity. Only `parallel` and `strict` are accepted. An invalid value fails before the live platform is imported. Never repeat a tap when `retry_safe` is false or `delivery` is `unknown`.
 
 While the effect is read, the approved pid, window id, geometry, process launch, and expiry must still match. A change there is `effect: unverified`. The tap is not sent again.
 
@@ -47,13 +47,13 @@ A pass requires `tap.ok`, `delivery: submitted`, `verify.ok`, `effect: verified`
 
 The verdict fails when the mirror received focus, attribution is unknown, or the tool reports that it asked to activate a window or move the pointer. Those automation flags stay false. A pointer change by itself is not the definition of success. `retry_safe: false` is not a pass. `taps 0`, `taps 2`, `taps 10`, a missing counter, or a success label that was already there is not a pass. Unknown delivery, an unreadable counter, or an effect that could not be read is `unverified`. The observation may be repeated a few times while the page updates. The tap is not repeated.
 
-After the last OCR, the window, session, and activity rule are checked with no extra sleep. The mouse-down is still a later step. A change in that gap can make delivery unknown. That result is not replayed. Parallel mode is not hardware-verified.
+After the last OCR, the window, session, and activity rule are checked with no extra sleep. The mouse-down is still a later step. A change in that gap can make delivery unknown. That result is not replayed. The [v0.1 records](verification.md) cover both modes on one phone.
 
 ## Current suite
 
 `tests/hardware/test_opt_in.py` is marked `hardware` and is excluded by default pytest and by CI. A hardware-only run does not apply the unit coverage gate. The unit gate stays at 80.
 
-Running it requires the two environment variables and the run id printed on the page. `QUIETPHONE_HARDWARE_MODE` defaults to strict.
+Running it requires both opt-ins and the run id printed on the page. Choose one command per fresh page. The first uses the parallel default.
 
 ```bash
 QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 \
@@ -63,11 +63,11 @@ QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 \
 
 ```bash
 QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 \
-  QUIETPHONE_HARDWARE_MODE=parallel \
+  QUIETPHONE_HARDWARE_MODE=strict \
   QUIETPHONE_FIXTURE_RUN=QP-RUN-... \
   uv run pytest -m hardware --no-cov
 ```
 
 Every run writes its own `tests/fixtures/runs/hardware-<mode>-<run id>-<time>.json`. Those files are gitignored. Each stores the commit, macOS version, mode, verdict, submission count, refusal code, effect, conflict flags, and the OCR and total times. The iOS version and phone model are `UNKNOWN` until a person fills them in. It does not store screen text, the window title, or coordinates.
 
-Without the hardware variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run either command until the person has already confirmed the window and the synthetic page is on screen. Parallel mode is still not hardware-verified.
+Without the hardware variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run either command until the person has already confirmed the window, `quietphone session status --json` reports `data.valid: true`, and the synthetic page is on screen.

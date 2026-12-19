@@ -48,7 +48,7 @@ def test_activity_during_final_guard_sleep_submits_nothing() -> None:
             platform.idle = 0.0
 
     platform.sleep = sleep  # type: ignore[method-assign]
-    result = tap_text(platform, "Settings")
+    result = tap_text(platform, "Settings", mode="strict")
     assert platform.submitted == []
     assert result["code"] == "HUMAN_ACTIVE"
     assert result["delivery"] == "refused"

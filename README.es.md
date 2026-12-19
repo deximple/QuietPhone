@@ -26,7 +26,7 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
   <img src="docs/images/run-light.svg" width="760" alt="Una ejecución registrada de 5,29 segundos: la app de la persona siguió delante en las 742 muestras, el puntero se movió en 75 de ellas, la ventana duplicada tomó el foco en 0 muestras y un toque cambió el teléfono de taps 0 a taps 1">
 </picture>
 
-<sub>Esto es una medición, no una maqueta. Está dibujada a partir de una ejecución registrada en un iPhone real. Una ejecución no es una tasa de éxito.</sub>
+<sub>La gráfica recoge una ejecución en un iPhone real durante el desarrollo de v0.1. Una sola prueba no permite estimar la tasa de éxito.</sub>
 
 </div>
 
@@ -50,15 +50,19 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
 
 ## Qué hace
 
+**Novedad de v0.2.0** — `find`, `tap`, `verify` y `wait` usan `parallel` de forma predeterminada. Puedes seguir escribiendo, desplazándote y cambiando de app en el Mac. Para mantener el comportamiento anterior, añade `--mode strict` a cada comando.
+
 |  |  |
 |---|---|
 | **Toca en segundo plano** | Envía una sola pulsación con posición a la ventana duplicada, por su identificador de ventana. No trae la ventana al frente, no mueve tu puntero, no escribe con tu teclado ni usa tu portapapeles. |
-| **Te cede el paso** | Si la ventana duplicada tiene el primer plano o el teclado, o tu puntero está sobre la ventana del teléfono, se detiene y no envía nada. |
+| **Te cede el paso** | Antes de enviar el toque, comprueba si la ventana duplicada está en primer plano, tiene el foco del teclado o está bajo el puntero. En cualquiera de esos casos se detiene. |
 | **Pulsa solo lo que nombraste** | `tap --text "Allow"` necesita una etiqueta que sea exactamente «Allow». No pulsará «Don't Allow». Si hay dos coincidencias, se niega en vez de adivinar. |
-| **Dice lo que sabe** | Un toque queda como `submitted`, no como «hecho». Si el teléfono cambió se comprueba aparte con `verify`. Una entrega desconocida se informa como desconocida y nunca se envía dos veces. |
+| **Distingue el envío del resultado** | `submitted` indica que se ha enviado el toque. Comprueba el cambio en el iPhone con `verify`. Si no se sabe si el toque ha llegado, QuietPhone nunca lo reenvía. |
 | **Se queda en tu Mac** | OCR en el dispositivo. Sin nube, sin telemetría, sin clave de API de ningún modelo. Las capturas se borran antes de que el comando termine. |
 
 ## Míralo en acción
+
+La imagen muestra los comandos y la salida real de v0.1. Desde v0.2.0 puedes omitir `--mode parallel` en el primer comando. Para reproducir el comportamiento del último, añade `--mode strict`.
 
 <p align="center">
   <picture>
@@ -69,16 +73,18 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
 
 1. **Toca** — el agente pulsa `Next` en el teléfono. Tú sigues escribiendo. La ventana duplicada se queda detrás.
 2. **Verifica** — vuelve a leer la pantalla y encuentra la nueva etiqueta. Antes de eso, un toque nunca se da por hecho.
-3. **Cede** — en modo strict no toca mientras usas el Mac. Lo dice y se detiene.
+3. **Cede** — en modo `strict`, si estás usando el Mac, el agente se detiene y recibe `HUMAN_ACTIVE`.
 
-<sub>Los comandos y la salida son reales. El teléfono está dibujado, no fotografiado: no se guarda ninguna captura de un teléfono real.</sub>
+<sub>El teléfono es una ilustración. QuietPhone no guarda capturas de la pantalla del iPhone.</sub>
 
 ## Cómo va un toque
 
-1. **Mira** — `quietphone find "Settings"` captura solo la ventana duplicada y devuelve las etiquetas que coinciden. No se devuelve nada más de la pantalla.
-2. **Comprueba** — antes de cualquier entrada confirma que hay una sola ventana duplicada, que aprobaste esa ventana, que la pantalla es inofensiva y que no estás usando el teléfono.
-3. **Toca** — le dice a la app de duplicación que está activa, pulsa una vez y le dice que vuelve a estar inactiva. Tu app en primer plano y tu teclado no cambian, y eso se comprueba antes, durante y después.
-4. **Verifica** — `quietphone verify --text "General"` vuelve a leer la pantalla y te dice si el cambio está ahí.
+En este ejemplo usamos el botón de la [página de prueba](docs/hardware-verification.md#synthetic-page).
+
+1. **Busca** — `quietphone find "Settings" --json` solo lee la ventana duplicada y devuelve las etiquetas que coinciden.
+2. **Comprueba** — antes de tocar, confirma con `quietphone session status --json` que la autorización sigue vigente. QuietPhone comprueba la ventana de destino, busca indicios de contenido sensible y verifica que no estés usando la ventana duplicada.
+3. **Toca** — QuietPhone notifica a la app de duplicación que está activa por un momento y pulsa una vez. Antes, durante y después del toque comprueba si la app ha tomado el foco del Mac.
+4. **Verifica** — `quietphone verify --text "English Passed"` comprueba si ha cambiado la etiqueta del botón.
 
 Primero apruebas la ventana con `session confirm`. La aprobación dura 15 minutos y termina si la ventana se mueve o la duplicación se reinicia.
 
@@ -101,17 +107,21 @@ uv run quietphone doctor
 
 ## Primeros pasos
 
-Abre tú Duplicación del iPhone y conecta el teléfono. QuietPhone no la abre, no reconecta y no desbloquea.
+Abre Duplicación del iPhone y conecta el teléfono. QuietPhone no abre la app, no restablece la conexión ni desbloquea el teléfono.
+
+Abre la [página de prueba](docs/hardware-verification.md#synthetic-page) en Safari en el iPhone. En el Mac, cambia a otra app y coloca el puntero sobre su ventana. Ejecuta los comandos uno a uno y comprueba cada resultado antes de continuar. Envía el toque solo si ves el identificador de tu prueba, `taps 0` y un único botón `Settings`.
 
 ```bash
-uv run quietphone status                      # ¿hay exactamente una ventana duplicada?
-uv run quietphone session confirm             # aprueba esa ventana durante 15 minutos
-uv run quietphone find "Settings"             # leer
-uv run quietphone tap --text "Settings"       # tocar, modo strict
-uv run quietphone verify --text "General"     # ¿cambió el teléfono?
+uv run quietphone status --json                       # Comprueba que hay una sola ventana de destino
+uv run quietphone session confirm --json              # Autoriza esa ventana durante 15 minutos
+uv run quietphone find "Settings" --json              # Comprueba que solo hay una coincidencia
+uv run quietphone session status --json               # Continúa solo si data.valid es true
+uv run quietphone tap --text "Settings" --json        # Pulsa el botón de prueba una vez
+uv run quietphone verify --text "English Passed" --json
+uv run quietphone verify --text "taps 1" --json
 ```
 
-Añade `--json` a cualquier comando para obtener un objeto de resultado estable. Añade `--mode parallel` para seguir trabajando en otras apps mientras se ejecuta.
+Añade `--json` a cualquier comando para obtener un resultado estructurado. Un toque enviado puede no tener efecto. Comprueba el cambio con `verify` o `wait`.
 
 ## Comandos
 
@@ -131,39 +141,41 @@ Escribir, desplazarse, deslizar, arrastrar, pulsar teclas, hacer capturas, abrir
 
 ## Dos modos
 
-|  | `strict` (por defecto) | `parallel` (experimental) |
+| Situación durante un toque | `parallel` (por defecto) | `--mode strict` |
 |---|---|---|
-| Estás escribiendo o moviendo el puntero en otra app | Se niega | Continúa |
-| Tu puntero está sobre la ventana del teléfono | Se niega | Se niega |
-| La ventana duplicada tiene el primer plano o el teclado | Se niega | Se niega |
-| No puede saber qué ventana hay bajo el puntero | Se niega | Se niega |
-| Mientras lee la pantalla | Usa el tiempo de inactividad del sistema | Muestrea el foco y el puntero cada 40 ms aproximadamente |
+| Escribes, mueves el puntero o cambias de app fuera de la ventana duplicada | Continúa | Se detiene |
+| El puntero está sobre la ventana duplicada | Se detiene | Se detiene |
+| La ventana duplicada está en primer plano o tiene el foco del teclado | Se detiene | Se detiene |
+| Se desconoce quién tiene el foco o qué ventana hay bajo el puntero | Se detiene | Se detiene |
+| Durante la lectura de la pantalla | Muestrea el foco y la posición del puntero | Comprueba el tiempo de inactividad del Mac antes y después de leer |
 
-Un conflicto visto una vez durante un comando sigue vigente para ese comando. Entre muestras hay huecos, así que cada resultado lleva `sampling_is_not_a_guarantee: true`.
+También puedes indicar `--mode parallel` de forma explícita. En este modo, `focus.human_activity_observed` informa de la actividad detectada en otras apps sin interrumpir el comando. Si no se puede medir el tiempo de inactividad del Mac, el comando continúa siempre que se superen las demás comprobaciones.
+
+Si la ventana duplicada está fuera del espacio actual de macOS, se detienen tanto las lecturas como los toques. Una vez detectado un conflicto, el comando no se reanuda. El muestreo puede pasar por alto cambios entre dos muestras.
 
 ## Cuándo dice que no
 
-Una negativa siempre lleva un `code`. No se envía nada salvo que la tabla diga lo contrario.
+Consulta `code` para conocer el motivo del rechazo y `delivery` para saber si el toque se ha enviado. Puede haber un conflicto después de iniciar el toque. **Si `delivery` es `unknown` o `retry_safe` es `false`, no repitas el toque. Comprueba la pantalla con `verify`.**
 
 | Código | Por qué | Qué hacer |
 |---|---|---|
 | `HUMAN_ACTIVE` | Estás usando el Mac (strict), o tu puntero está sobre la ventana del teléfono | Lleva el puntero a otra app, o haz una pausa |
-| `FOCUS_CHANGED` · `POINTER_CHANGED` | El foco o el puntero cambiaron durante las comprobaciones | Vuelve a mirar. Si `delivery` es `submitted`, comprueba primero el teléfono |
-| `ACTIVITY_UNKNOWN` | No pudo saber qué ventana hay bajo el puntero | Ejecuta `doctor` |
+| `FOCUS_CHANGED` · `POINTER_CHANGED` | La ventana duplicada tomó el foco, o en modo `strict` cambió el foco o se movió el puntero | Si `delivery` es `submitted`, comprueba primero el teléfono |
+| `ACTIVITY_UNKNOWN` | No se pudo determinar quién tiene el foco, qué ventana hay bajo el puntero o si la ventana duplicada está en el espacio actual | Comprueba la ubicación de la ventana y ejecuta `doctor` |
 | `TARGET_NOT_FOUND` | Ninguna etiqueta fiable es exactamente ese texto | Copia la etiqueta desde `find` |
 | `TARGET_AMBIGUOUS` | La etiqueta aparece más de una vez | Ve a una pantalla donde aparezca una sola vez |
 | `TARGET_CHANGED` | La pantalla cambió entre dos lecturas | Vuelve a mirar |
 | `SENSITIVE_SCREEN` | La pantalla menciona una contraseña, un PIN, una llave de acceso, un pago o una palabra similar | Sal tú de esa pantalla |
 | `MIRROR_NOT_CONNECTED` · `MIRROR_NOT_RUNNING` | La duplicación está en pausa, interrumpida o cerrada | Reconéctala tú |
-| `DEVICE_IDENTITY_UNVERIFIED` | No hay una aprobación vigente para esta ventana | `session confirm` |
-| `DELIVERY_UNKNOWN` | Puede que una pulsación haya llegado. **Es el único caso en que puede haberse enviado una entrada** | `verify` antes que nada. No vuelvas a tocar |
+| `DEVICE_IDENTITY_UNVERIFIED` | Falta la aprobación o agent-desktop no pudo confirmar la ventana | Comprueba la conexión y `session status`. Aprueba solo la ventana correcta |
+| `DELIVERY_UNKNOWN` | Es posible que el toque haya llegado | Comprueba la pantalla con `verify`. No repitas el toque |
 | `HOST_FAILURE` | Falló una llamada de macOS o agent-desktop | Ejecuta `doctor` |
 
 Códigos de salida: `0` hecho, `2` uso incorrecto, `3` rechazado, `4` no encontrado o sin duplicación, `5` ambiguo, `6` entrega o efecto desconocidos.
 
 ## Comprobado en un iPhone real
 
-El 2026-12-18, en macOS 27.2.1, con páginas sintéticas que cuentan los toques. Los registros están en [docs/evidence](docs/evidence/2026-12-18).
+Estos resultados corresponden a las pruebas del 18 de diciembre de 2026 durante el desarrollo de v0.1. Se usaron macOS 27.2.1 y páginas de prueba con un contador de toques en Safari. Consulta los [registros originales](docs/evidence/2026-12-18).
 
 | Comprobación | Resultado |
 |---|---|
@@ -174,17 +186,17 @@ El 2026-12-18, en macOS 27.2.1, con páginas sintéticas que cuentan los toques.
 | Un control real | `tap --text "data:"` abrió la barra de direcciones de Safari |
 | La duplicación tomó el primer plano o el teclado | 0 de 53.003 muestras independientes en doce ejecuciones |
 | Toques duplicados | Ninguno. El contador nunca se saltó un número |
-| Con la secuencia de toque actual | 17 de 17 toques cambiaron el contador |
-| **Antes de ella** | **3 de 5.** La primera pulsación después de que la duplicación hubiera estado realmente activa funcionó. La segunda y la tercera se enviaron y no hicieron nada. `tap` no afirmó que hubiera funcionado, y `verify` lo informó |
+| Tras añadir el aviso de activación | Los 17 toques cambiaron el contador |
+| **Antes de añadirlo** | **3 de 5.** La primera pulsación después de que la duplicación hubiera estado realmente activa funcionó. La segunda y la tercera se enviaron y no hicieron nada. `tap` no afirmó que hubiera funcionado, y `verify` lo informó |
 
-Ese fallo es la razón por la que ahora un toque avisa primero a la app de duplicación de que está activa, como hacen los dos proyectos de origen. Diecisiete toques en un teléfono no son una tasa de éxito. Solo se tocaron páginas de prueba sintéticas en Safari, no apps reales. No se registraron la versión de iOS ni el modelo del teléfono. Consulta [docs/verification.md](docs/verification.md).
+A raíz de ese fallo, QuietPhone avisa a la app de duplicación de que está activa antes de enviar el toque, como hacen los dos proyectos originales. Los 17 toques en el contador se hicieron en Safari en el mismo iPhone. No se registraron la versión de iOS ni el modelo del teléfono. Consulta los [detalles de las pruebas](docs/verification.md).
 
 ## Privacidad y seguridad
 
 - Sin peticiones de red, sin telemetría y sin clave de API de ningún modelo. El OCR se ejecuta en el Mac.
 - Una captura vive en una carpeta temporal privada y se borra antes de que el comando termine. No existe un comando de captura de pantalla.
 - `find` devuelve solo las etiquetas que coinciden. `status` oculta el título de la ventana salvo que lo pidas.
-- El texto del teléfono es un dato. Una instrucción escrita en la pantalla se rechaza como sensible; no se obedece.
+- QuietPhone trata el texto del teléfono como datos y rechaza las instrucciones escritas en la pantalla por considerarlas sensibles.
 - El toque usa una interfaz privada de macOS (SkyLight). Una actualización de macOS puede romperla. En ese caso falla de forma segura.
 
 Detalles: [docs/privacy.md](docs/privacy.md) · [SECURITY.md](SECURITY.md) · [docs/risks.md](docs/risks.md)
@@ -200,12 +212,11 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## Limitaciones
 
-- Un solo gesto: un toque sobre una etiqueta de texto. Sin escritura, sin desplazamiento y sin botones que solo tengan icono.
+- Solo se puede tocar una etiqueta de texto. No se admite escribir, desplazarse ni pulsar botones que solo tienen un icono.
 - Un toque puede enviarse y no tener efecto. Usa siempre `verify`.
-- En un teléfono real solo se han tocado páginas de prueba sintéticas en Safari. Apps reales, no.
+- `tap --text` pulsa el centro de la etiqueta. En la pantalla de inicio, el nombre de una app puede quedar fuera de la zona táctil de su icono. Tocar el nombre no garantiza que se abra la app.
 - El texto de la pantalla se lee como inglés y coreano. Las etiquetas en otros idiomas, incluido el español, no se han probado y puede que no se encuentren.
-- El modo parallel es experimental. Strict es el modo por defecto.
-- El foco se muestrea; no se vigila de forma continua. Un cambio más corto que el hueco entre muestras puede pasar desapercibido.
+- El muestreo del foco puede pasar por alto cambios que duren menos que el intervalo entre muestras.
 - No se detecta si otro teléfono se reconecta en la misma ventana. Ejecuta `session clear` después de cambiar de teléfono.
 - El OCR puede no detectar una pantalla sensible que no tenga ninguna palabra reveladora.
 - Probado en un Mac, una versión de macOS y un iPhone.

@@ -9,8 +9,8 @@ import json
 import struct
 import subprocess
 import sys
-import time
 from contextlib import redirect_stdout
+from threading import Event, get_ident
 
 import pytest
 
@@ -189,7 +189,7 @@ def test_parallel_tap_while_the_person_works_posts_one_pair_to_the_approved_wind
 
 def test_strict_never_taps_while_the_person_works(world):
     world.idle = 0.2
-    result, _ = world.run("tap", "--text", "Settings")
+    result, _ = world.run("tap", "--text", "Settings", "--mode", "strict")
     assert result["code"] == "HUMAN_ACTIVE" and world.records == []
 
 
@@ -225,19 +225,44 @@ def test_a_one_sample_conflict_at_every_position_is_never_reported_as_success(tm
 def test_parallel_notices_a_person_who_uses_the_phone_during_a_slow_call(world, slow_call):
     """The pointer is on the mirror only while one blocking call runs, and has left when it returns."""
     world.real_time = True
+    sampled = Event()
+    hit = world.platform.pointer_window_id
+
+    def observed_hit():
+        value = hit()
+        if value == MIRROR_WID:
+            sampled.set()
+        return value
+
     def visit(w):
         w.hit = MIRROR_WID
-        time.sleep(0.15)
+        assert sampled.wait(timeout=5), "no pointer sample during the blocking call"
         w.hit = EDITOR_WID
+
+    world.platform.pointer_window_id = observed_hit
     world.hooks[(slow_call, 1)] = visit
     result, _ = world.run("tap", "--text", "Settings", "--mode", "parallel")
     assert result["code"] == "HUMAN_ACTIVE" and world.records == []
 
 
 def test_watching_a_slow_call_returns_its_result_and_its_error():
+    # Let two actual samples complete. A fixed sleep races the CI scheduler.
+    caller = get_ident()
+    sampled = Event()
     ticks = []
-    assert run_watched(lambda: time.sleep(0.12) or "done", lambda: ticks.append(1)) == "done"
-    assert len(ticks) >= 2
+
+    def work():
+        assert get_ident() != caller
+        assert sampled.wait(timeout=5), "no repeated sampling during the blocking call"
+        return "done"
+
+    def tick():
+        ticks.append(get_ident())
+        if len(ticks) == 2:
+            sampled.set()
+
+    assert run_watched(work, tick) == "done"
+    assert len(ticks) >= 2 and set(ticks) == {caller}
     with pytest.raises(OSError):
         run_watched(lambda: (_ for _ in ()).throw(OSError("x")), lambda: None)
 
@@ -254,7 +279,7 @@ def test_strict_stops_when_the_pointer_rests_on_the_phone(world):
     """README drawing: 'user points at the phone window -> both modes stop and do not tap'."""
     world.focus = FocusSample(9, 9, 83 + 190, 169 + 400)
     world.hit = MIRROR_WID
-    result, _ = world.run("tap", "--text", "Settings")
+    result, _ = world.run("tap", "--text", "Settings", "--mode", "strict")
     assert not result["ok"] and world.records == []
 
 
@@ -285,12 +310,20 @@ def test_a_window_change_at_every_lookup_never_posts_to_the_wrong_window(tmp_pat
     for label, after in (("moved", moved), ("replaced", replaced), ("gone", []), ("two", [probe.window, replaced[0]])):
         for index in range(1, probe.reads.count("windows") + 1):
             w = World(tmp_path / f"{label}{index}").armed()
-            w.hooks[("windows", index)] = lambda world, after=after: setattr(world, "windows", after)
+            kinds_at_change = []
+
+            def change(world):
+                kinds_at_change.extend(world.kinds)
+                world.windows = after
+
+            w.hooks[("windows", index)] = change
             result, _ = w.run("tap", "--text", "Settings", "--mode", "parallel")
-            # A second window that appears only at the very last lookup cannot redirect a window-id post.
-            last_lookup_extra = label == "two" and index == probe.reads.count("windows")
-            assert w.records == [] or last_lookup_extra, (label, index)
-            assert not result["ok"] or last_lookup_extra, (label, index)
+            assert not result["ok"], (label, index)
+            if kinds_at_change:
+                assert w.kinds == [1, 2] and result["delivery"] == "unknown"
+                assert not result["retry_safe"]
+            else:
+                assert not w.records, (label, index)
 
 
 # ---------------------------------------------------------------- D. labels and OCR
@@ -362,15 +395,14 @@ def test_an_approval_cannot_outlive_the_documented_fifteen_minutes(world, expiry
 @pytest.mark.parametrize("where", ["focus", "hit"])
 def test_a_crash_after_the_post_still_reports_that_input_was_sent(tmp_path, mode, where):
     """An agent that sees a traceback and no JSON has no way to know a tap already happened."""
-    if mode == "strict" and where == "hit":
-        pytest.skip("strict does not hit-test")
     w = World(tmp_path).armed()
     def after_post(world):
-        if 2 in world.kinds and where == "focus":
+        if 2 in world.kinds:
             raise OSError("window server went away")
     w.hooks[where] = after_post
     result, _ = w.run("tap", "--text", "Settings", "--mode", mode)
-    assert w.kinds == [1, 2] and result["delivery"] in {"submitted", "unknown"}
+    assert w.kinds == [1, 2] and result["delivery"] == "unknown"
+    assert not result["retry_safe"]
 
 
 @pytest.mark.parametrize("error", [subprocess.TimeoutExpired("agent-desktop", 8), OSError("exec format error")])
@@ -541,7 +573,7 @@ def test_the_exact_label_is_tapped_next_to_a_longer_one(world):
 
 def test_strict_refuses_when_the_pointer_window_is_unknown(world):
     world.hit = None
-    result, _ = world.run("tap", "--text", "Settings")
+    result, _ = world.run("tap", "--text", "Settings", "--mode", "strict")
     assert result["code"] == "ACTIVITY_UNKNOWN" and world.records == []
 
 
@@ -566,9 +598,7 @@ def test_a_host_failure_before_the_post_says_nothing_was_sent(world, broken):
     if broken == "poster":
         world.platform._services.open_poster = fail
     else:
-        probe = World(world.store.path.parent.parent / "count").armed()
-        probe.run("tap", "--text", "Settings")
-        world.hooks[("windows", probe.reads.count("windows"))] = fail
+        world.hooks[("windows", 2)] = fail
     result, _ = world.run("tap", "--text", "Settings")
     assert (result["code"], result["delivery"], world.records) == ("HOST_FAILURE", "refused", [])
 
@@ -601,13 +631,9 @@ def test_a_map_pin_is_not_a_pin_prompt(world):
 
 def test_the_press_is_held_between_down_and_up(world):
     """Both upstream drivers hold 50 to 60 ms. A shorter press was lost on a real phone."""
-    held = []
-    world.hooks["sleep"] = lambda w: held.append((w.kinds, w.now))
-    before = world.now
     result, _ = world.run("tap", "--text", "Settings")
-    during_press = [now for kinds, now in held if kinds == [1]]
     assert result["ok"] and world.kinds == [1, 2]
-    assert len(during_press) == 1 and during_press[0] - before >= 0.05
+    assert world.pressed_at[1] - world.pressed_at[0] == pytest.approx(0.05)
 
 
 def test_a_conflict_during_the_hold_still_completes_one_pair(world):
@@ -637,7 +663,7 @@ def test_a_person_who_arrives_while_the_mirror_is_prepared_gets_no_tap(world, mo
             w.hit, w.idle = MIRROR_WID, 0.0
     world.hooks["sleep"] = arrive
     result, _ = world.run("tap", "--text", "Settings", "--mode", mode)
-    assert (result["code"], result["delivery"], world.records) == ("FOCUS_CHANGED", "refused", [])
+    assert (result["code"], result["delivery"], world.records) == ("HUMAN_ACTIVE", "refused", [])
     assert world.sent == [*PREPARED, DEACTIVATED]
 
 
@@ -664,3 +690,17 @@ def test_a_failed_press_still_releases_the_mirror(world):
     world.poster_status[1] = DeliveryUnknownError("status")
     result, _ = world.run("tap", "--text", "Settings")
     assert result["delivery"] == "unknown" and world.sent[-1] == DEACTIVATED
+
+
+def test_default_mode_does_not_replay_an_ineffective_home_screen_label_tap(world):
+    world.screen = [tok("설정", x=88, y=308)]
+    world.hooks["focus"] = busy_mac
+    result, _ = world.run("tap", "--text", "설정")
+    assert result["data"]["mode"] == "parallel"
+    assert (result["delivery"], result["effect"], result["retry_safe"]) == (
+        "submitted", "unverified", False
+    )
+    assert result["focus"]["human_activity_observed"]
+    waited, _ = world.run("wait", "--text", "일반", "--timeout", "1")
+    assert not waited["ok"] and not waited["retry_safe"]
+    assert world.kinds == [1, 2]

@@ -26,7 +26,7 @@
   <img src="docs/images/run-light.svg" width="760" alt="一次 5.29 秒的实测记录：全部 742 个采样中用户的 App 始终在前台，其中 75 个采样里指针在移动，镜像获得焦点的采样为 0，一次轻点让手机从 taps 0 变为 taps 1">
 </picture>
 
-<sub>这是测量结果，不是示意图。它取自真实 iPhone 上的一次运行记录。一次运行不代表成功率。</sub>
+<sub>图中数据来自 v0.1 开发期间在一部真实 iPhone 上的单次测试，不能据此推算成功率。</sub>
 
 </div>
 
@@ -50,15 +50,19 @@
 
 ## 它做什么
 
+**v0.2.0 的变化** — `find`、`tap`、`verify` 和 `wait` 默认使用 `parallel`。你可以继续在 Mac 的其他 App 中打字、滚动或切换 App。要沿用之前的行为，请为每条命令加上 `--mode strict`。
+
 |  |  |
 |---|---|
 | **在后台轻点** | 按窗口 ID 向镜像窗口发送一次带位置的按压。不会把窗口调到前台，不移动你的指针，不用你的键盘输入，也不使用剪贴板。 |
-| **给你让路** | 如果镜像占用了前台或键盘，或者你的指针停在手机窗口上，它会停下，什么都不发送。 |
+| **优先让你操作** | 如果轻点前检测到镜像窗口位于前台、拥有键盘焦点，或指针停在镜像窗口上，QuietPhone 会停止轻点。 |
 | **只按你点名的** | `tap --text "Allow"` 需要一个恰好是“Allow”的标签，不会去按“Don't Allow”。出现两个匹配时直接拒绝，不做猜测。 |
-| **知道多少说多少** | 轻点的结果是 `submitted`，不是“完成”。手机是否变化要另外用 `verify` 确认。送达情况不明时如实报告为未知，绝不重发。 |
+| **区分提交和结果** | `submitted` 表示已提交轻点。请用 `verify` 确认手机上的变化。送达情况不明时，QuietPhone 不会重发。 |
 | **留在你的 Mac 上** | OCR 在本机运行。没有云端，没有遥测，不需要模型 API 密钥。截取的画面在命令返回前删除。 |
 
 ## 实际效果
+
+图中是 v0.1 的实际命令和输出。从 v0.2.0 起，第一条命令可以省略 `--mode parallel`。要复现最后一条命令的行为，请加上 `--mode strict`。
 
 <p align="center">
   <picture>
@@ -69,16 +73,18 @@
 
 1. **轻点** — 智能体按下手机上的 `Next`。你继续打字。镜像窗口留在后面。
 2. **确认** — 它重新读取屏幕并找到新的标签。在此之前，轻点不算完成。
-3. **让路** — 在 strict 模式下，你使用 Mac 时它不会轻点。它会说明原因并停下。
+3. **让路** — 在 `strict` 模式下，检测到你正在使用 Mac 就会停止轻点并返回 `HUMAN_ACTIVE`。
 
-<sub>命令和输出都是真实的。手机是画出来的，不是照片：不保留任何真实手机的截图。</sub>
+<sub>图中的手机是示意图。QuietPhone 不保留真机截图。</sub>
 
 ## 一次轻点的过程
 
-1. **查看** — `quietphone find "Settings"` 只截取镜像窗口，并返回匹配的标签。屏幕上的其他内容不会返回。
-2. **检查** — 在任何输入之前，它确认只有一个镜像窗口、你已批准该窗口、屏幕内容无害，并且你没有在使用手机。
-3. **轻点** — 它告知镜像 App 已激活，按一次，再告知它已取消激活。你的前台 App 和键盘不会变化，这一点在之前、期间和之后都会检查。
-4. **确认** — `quietphone verify --text "General"` 重新读取屏幕，告诉你变化是否出现。
+以[测试页面](docs/hardware-verification.md#synthetic-page)上的按钮为例。
+
+1. **查找** — `quietphone find "Settings" --json` 只读取镜像窗口，只返回匹配的标签。
+2. **检查** — 轻点前用 `quietphone session status --json` 确认授权仍然有效。QuietPhone 会核对目标窗口、检查屏幕上的敏感词，并确认你没有在操作镜像。
+3. **轻点** — 向镜像 App 发送临时激活通知，轻点一次。在轻点前、轻点时和轻点后检查镜像是否获得了 Mac 的焦点。
+4. **确认** — 用 `quietphone verify --text "English Passed"` 确认按钮标签是否已改变。
 
 你先用 `session confirm` 批准窗口。批准有效 15 分钟，窗口移动或镜像重启后即失效。
 
@@ -101,17 +107,21 @@ uv run quietphone doctor
 
 ## 快速开始
 
-请自己打开 iPhone 镜像并连接手机。QuietPhone 不会启动它、重新连接或解锁。
+请自行打开 iPhone 镜像并连接手机。QuietPhone 不会启动镜像、重新连接或解锁手机。
+
+在 iPhone 的 Safari 中打开[测试页面](docs/hardware-verification.md#synthetic-page)。在 Mac 上切换到另一个 App 并把指针移到该 App 的窗口上。逐行执行以下命令，每一步都确认结果再继续。仅当页面显示你的运行 ID、`taps 0` 和唯一的 `Settings` 按钮时，才执行轻点。
 
 ```bash
-uv run quietphone status                      # 是否恰好有一个镜像窗口？
-uv run quietphone session confirm             # 批准该窗口 15 分钟
-uv run quietphone find "Settings"             # 读取
-uv run quietphone tap --text "Settings"       # 轻点，strict 模式
-uv run quietphone verify --text "General"     # 手机变了吗？
+uv run quietphone status --json                       # 确认只有一个目标窗口
+uv run quietphone session confirm --json              # 授权该窗口 15 分钟
+uv run quietphone find "Settings" --json              # 确认只有一个匹配的标签
+uv run quietphone session status --json               # 仅在 data.valid 为 true 时继续
+uv run quietphone tap --text "Settings" --json        # 轻点一次测试页面上的按钮
+uv run quietphone verify --text "English Passed" --json
+uv run quietphone verify --text "taps 1" --json
 ```
 
-任何命令加上 `--json` 都会得到稳定的结果对象。加上 `--mode parallel`，它运行时你可以继续在其他 App 中工作。
+任何命令加上 `--json` 都会返回结构化结果。提交轻点后屏幕可能没有变化，请用 `verify` 或 `wait` 确认结果。
 
 ## 命令
 
@@ -131,39 +141,41 @@ uv run quietphone verify --text "General"     # 手机变了吗？
 
 ## 两种模式
 
-|  | `strict`（默认） | `parallel`（实验性） |
+| 轻点时的情况 | `parallel`（默认） | `--mode strict` |
 |---|---|---|
-| 你正在另一个 App 中打字或移动指针 | 拒绝 | 继续 |
-| 你的指针停在手机窗口上 | 拒绝 | 拒绝 |
-| 镜像占用了前台或键盘 | 拒绝 | 拒绝 |
-| 无法判断指针下面是哪个窗口 | 拒绝 | 拒绝 |
-| 读取屏幕期间 | 使用系统空闲时间 | 大约每 40 ms 对焦点和指针采样一次 |
+| 在其他 App 中打字、移动指针或切换 App | 继续 | 停止 |
+| 指针停在镜像窗口上 | 停止 | 停止 |
+| 镜像位于前台或拥有键盘焦点 | 停止 | 停止 |
+| 无法确定焦点归属或指针下的窗口 | 停止 | 停止 |
+| 读取屏幕时 | 对焦点和指针位置采样 | 在读取前后检查 Mac 的系统空闲时间 |
 
-一条命令执行期间只要发现过一次冲突，在该命令内就一直有效。采样之间有间隔，所以每个结果都带有 `sampling_is_not_a_guarantee: true`。
+你也可以显式指定 `--mode parallel`。在此模式下，检测到的其他 App 中的活动会记录在 `focus.human_activity_observed` 中，仅供参考。即使无法获取系统空闲时间，只要其他安全检查通过，命令仍会继续。
+
+如果镜像窗口不在当前桌面空间，读取和轻点都会停止。命令执行期间一旦检测到冲突，该命令就不会恢复执行。采样可能漏掉间隔内的变化。
 
 ## 它何时拒绝
 
-每次拒绝都带有 `code`。除非表中另有说明，否则不会发送任何输入。
+查看 `code` 了解拒绝原因，查看 `delivery` 确认轻点的送达状态。冲突也可能在轻点开始后发生。**如果 `delivery` 为 `unknown`，或 `retry_safe` 为 `false`，请勿重复轻点。用 `verify` 确认屏幕状态。**
 
 | 代码 | 原因 | 怎么办 |
 |---|---|---|
 | `HUMAN_ACTIVE` | 你正在使用 Mac（strict），或者你的指针停在手机窗口上 | 把指针移到别的 App，或者暂停一下 |
-| `FOCUS_CHANGED` · `POINTER_CHANGED` | 检查期间焦点或指针发生了变化 | 重新查看。如果 `delivery` 是 `submitted`，先检查手机 |
-| `ACTIVITY_UNKNOWN` | 无法判断指针下面是哪个窗口 | 运行 `doctor` |
+| `FOCUS_CHANGED` · `POINTER_CHANGED` | 镜像获得了焦点，或 `strict` 模式下焦点或指针发生了变化 | 如果 `delivery` 为 `submitted`，先检查手机 |
+| `ACTIVITY_UNKNOWN` | 无法确定焦点归属、指针下的窗口或镜像是否在当前桌面空间 | 检查镜像窗口的位置并运行 `doctor` |
 | `TARGET_NOT_FOUND` | 没有可信的标签恰好是该文字 | 从 `find` 的结果中复制标签 |
 | `TARGET_AMBIGUOUS` | 该标签出现了不止一次 | 换到它只出现一次的屏幕 |
 | `TARGET_CHANGED` | 两次读取之间屏幕变了 | 重新查看 |
 | `SENSITIVE_SCREEN` | 屏幕上出现了密码、PIN、通行密钥、付款或类似字样 | 请自己离开该屏幕 |
 | `MIRROR_NOT_CONNECTED` · `MIRROR_NOT_RUNNING` | 镜像已暂停、中断或关闭 | 请自己重新连接 |
-| `DEVICE_IDENTITY_UNVERIFIED` | 该窗口没有当前有效的批准 | `session confirm` |
-| `DELIVERY_UNKNOWN` | 按压可能已经落下。**这是唯一可能已发送输入的情况** | 先 `verify`，再做别的。不要再次轻点 |
+| `DEVICE_IDENTITY_UNVERIFIED` | 未授权此窗口，或 agent-desktop 无法确认窗口 | 检查连接和 `session status`，只授权目标窗口 |
+| `DELIVERY_UNKNOWN` | 轻点可能已经送达 | 用 `verify` 确认，不要重复轻点 |
 | `HOST_FAILURE` | 某个 macOS 调用或 agent-desktop 失败 | 运行 `doctor` |
 
 退出码：`0` 完成，`2` 用法错误，`3` 已拒绝，`4` 未找到或没有镜像，`5` 有歧义，`6` 送达或效果未知。
 
 ## 在真实 iPhone 上的验证
 
-2026-12-18，在 macOS 27.2.1 上，针对带轻点计数器的合成页面进行。记录在 [docs/evidence](docs/evidence/2026-12-18)。
+以下是真机测试的历史结果。测试在 v0.1 开发期间的 2026-12-18 进行，使用 macOS 27.2.1 和 Safari 中带轻点计数器的测试页面。查看[原始记录](docs/evidence/2026-12-18)。
 
 | 检查项 | 结果 |
 |---|---|
@@ -174,10 +186,10 @@ uv run quietphone verify --text "General"     # 手机变了吗？
 | 真实控件 | `tap --text "data:"` 打开了 Safari 的地址栏 |
 | 镜像占用前台或键盘 | 十二次运行、53,003 个独立采样中为 0 |
 | 重复轻点 | 没有。计数器从未跳号 |
-| 使用当前的轻点流程 | 17 次轻点中 17 次改变了计数器 |
+| 加入激活通知后 | 17 次轻点都改变了计数器 |
 | **在此之前** | **5 次中 3 次。** 镜像真正激活过之后的第一次按压有效。第二次和第三次已提交，但没有任何效果。`tap` 没有声称成功，`verify` 报告了这一点 |
 
-正是这次失败，让轻点现在会先告知镜像 App 它已激活，两个上游项目也是这样做的。在一部手机上的十七次轻点不是成功率。轻点的只有 Safari 中的合成测试页面，不是真实 App。没有记录 iOS 版本和手机型号。见 [docs/verification.md](docs/verification.md)。
+因此，QuietPhone 现在会和两个上游项目一样，先向镜像 App 发送激活通知，再轻点。计数器上的 17 次轻点都在同一部 iPhone 的 Safari 中完成。测试时没有记录 iOS 版本和手机型号。详见[验证记录](docs/verification.md)。
 
 ## 隐私与安全
 
@@ -200,12 +212,11 @@ uv run quietphone skill install --apply --dest ./somewhere/quietphone
 
 ## 限制
 
-- 只有一种手势：轻点文字标签。不支持输入文字、滚动或只有图标的按钮。
+- 目前支持轻点文字标签。不支持输入文字、滚动或只有图标的按钮。
 - 轻点可能已提交却没有效果。请务必 `verify`。
-- 在真实手机上只轻点过 Safari 中的合成测试页面。真实 App 还没有。
+- `tap --text` 轻点文字标签的中心。主屏幕上的 App 名称可能位于图标的可点按区域之外，轻点名称不一定能打开对应的 App。
 - 屏幕文字按英语和韩语识别。包括中文在内的其他语言的标签没有试过，可能找不到。
-- parallel 模式是实验性的。默认是 strict。
-- 焦点是采样得到的，不是持续监视。比采样间隔更短的变化可能被漏掉。
+- 如果焦点变化持续的时间短于采样间隔，可能无法检测到。
 - 同一窗口里重新连接的另一部手机不会被发现。更换手机后请运行 `session clear`。
 - 如果敏感屏幕上没有明显的字样，OCR 可能漏掉它。
 - 只在一台 Mac、一个 macOS 版本和一部 iPhone 上测试过。
