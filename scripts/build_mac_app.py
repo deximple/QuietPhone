@@ -1,4 +1,4 @@
-"""Build an ad-hoc signed QuietPhone companion. Does not install or touch a phone."""
+"""Build a QuietPhone companion. Does not install it or touch a phone."""
 
 import argparse
 import platform
@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +34,32 @@ def icon(binary: Path, temp: Path, target: Path) -> None:
     run("/usr/bin/iconutil", "-c", "icns", "-o", target, icons)
 
 
-def build(output: Path, cli: Path | None) -> None:
+def embed_wheel(source: Path, destination: Path, version: str) -> None:
+    name = f"quietphone-{version}-py3-none-any.whl"
+    if source.name != name:
+        raise SystemExit("Use the matching QuietPhone wheel.")
+    with zipfile.ZipFile(source) as wheel:
+        # Only the distribution built from this checkout can accompany the app.
+        expected = {
+            entry.relative_to(ROOT / "src").as_posix(): entry
+            for entry in (ROOT / "src/quietphone").rglob("*")
+            if entry.is_file() and entry.suffix in {".py", ".swift", ".md"}
+        }
+        actual = {
+            path
+            for path in wheel.namelist()
+            if not path.startswith(f"quietphone-{version}.dist-info/")
+        }
+        if actual != set(expected) or any(
+            file.read_bytes() != wheel.read(path) for path, file in expected.items()
+        ):
+            raise SystemExit("The bundled CLI must match the current sources.")
+    shutil.copyfile(source, destination / name)
+
+
+def build(
+    output: Path, cli: Path | None, wheel: Path | None = None, identity: str | None = None
+) -> None:
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         raise SystemExit("Build on Apple silicon with the macOS 26 SDK or later.")
     if output.name != "QuietPhone.app" or output.exists() or output.is_symlink():
@@ -80,7 +106,21 @@ def build(output: Path, cli: Path | None) -> None:
         icon(binary, temp, resources / "QuietPhone.icns")
         for name in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"):
             shutil.copyfile(ROOT / name, resources / name)
-        run("/usr/bin/codesign", "--force", "--sign", "-", app)
+        if wheel:
+            embed_wheel(wheel, resources, version)
+        entitlements = temp / "audio.plist"
+        entitlements.write_bytes(plistlib.dumps({"com.apple.security.device.audio-input": True}))
+        signing = ["--options", "runtime", "--timestamp"] if identity else []
+        run(
+            "/usr/bin/codesign",
+            "--force",
+            "--sign",
+            identity or "-",
+            *signing,
+            "--entitlements",
+            entitlements,
+            app,
+        )
         run("/usr/bin/codesign", "--verify", "--strict", app)
         run(binary, "--self-test", *([cli.absolute()] if cli else []))
         app.rename(output)
@@ -91,5 +131,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "dist/QuietPhone.app")
     parser.add_argument("--cli", type=Path, help="CLI to use only for the offline preview test")
+    parser.add_argument("--wheel", type=Path, help="Bundle the matching CLI for app-only setup")
+    parser.add_argument(
+        "--identity", help="Developer ID Application identity for a timestamped build"
+    )
     args = parser.parse_args()
-    build(args.output.absolute(), args.cli)
+    build(args.output.absolute(), args.cli, args.wheel, args.identity)

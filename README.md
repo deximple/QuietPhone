@@ -24,7 +24,7 @@ QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and ic
 
 Use the [QuietPhone Mac app](docs/live.md) to choose a CLI, speak several commands and stop with **Stop** or Esc. Start in preview. To use your phone, connect iPhone Mirroring yourself, approve its window and allow only the actions you need. Try **Find Clock → Open Clock → Check Timers → Go home**. Wait for the result after each phrase. The interface is Korean. Speech supports Korean and US English.
 
-The local planner is the fastest path. Select **agy** for Gemini, **Claude Code**, **Codex** or **Grok CLI** to have an installed CLI interpret supported commands. This may use provider quota. [Setup and app permissions](docs/live.md#first-minute) · [Measured latency and limits](docs/performance-0.13.md)
+The [Mac ZIP](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0) includes a matching CLI wheel. Open **Settings (⌘,)** to set it up with uv. Local QuietPhone is the fastest path. Choose **agy**, **Claude Code**, **Codex** or **Grok CLI** in [CLI settings](docs/live.md#connect-a-cli), check the login, then select a model and reasoning effort. This may use provider quota. [Setup and app permissions](docs/live.md#first-minute) · [Measured latency and limits](docs/performance-0.13.md)
 
 ## Install
 
@@ -142,6 +142,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 |---|---|---|
 | `doctor` | Checks permissions, helper programs and pointer hit testing | No |
 | `doctor --ocr --home` | Times a small bilingual sample and two reads of a generated Home Screen | No |
+| `engines` | List installed CLIs or check one login and its model options | No |
 | `live` | [One session for final phrases](docs/live.md). Preview by default | Only approved opens and returns with `--execute` |
 | `voice --stream` | Preview one final phrase per line as JSON. Rejects `--execute` | No |
 | `voice --stdin` · `--audio FILE` · `--listen` | [Preview one command](docs/voice.md). Only `--listen` asks for microphone access | No |

@@ -7,9 +7,6 @@ MODES = (DEFAULT_MODE, "strict")
 TARGETS = ("auto", "label", "home-icon", "room-start")
 MAX_PHRASE_BYTES = 256
 LIVE_ENGINES = ("quietphone", "agy", "claude", "codex", "grok")
-AGY_MODELS = (
-    "gemini-4-neon-low", "gemini-4-carbon-low", "gemini-helium-low", "gemini-4-hydrogen-low"
-)
 
 BUNDLE_ID = "com.apple.ScreenContinuity"
 MIRROR_APP_NAMES = frozenset({"iPhone Mirroring", "iPhone 미러링"})

@@ -6,14 +6,16 @@ Run QuietPhone from Applications. No project, terminal session, phone-side insta
 
 ## Install the companion
 
-Use an Apple silicon Mac running macOS 26 or later. The app needs **the matching 0.13.0 CLI**, which remains responsible for all phone operations. For the release build, get the CLI wheel, the arm64 app ZIP and checksums from [v0.13.0](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0). Verify the downloads. In the directory with the wheel, use [uv](https://docs.astral.sh/uv/) to install the CLI in a stable location.
+Use an Apple silicon Mac running macOS 26 or later. The app needs **the matching 0.13.0 CLI**, which remains responsible for all phone operations. Get the arm64 app ZIP and checksums from [v0.13.0](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0). Verify the download and move the app into Applications. **Settings (⌘,) → QuietPhone** checks the installed version. **앱 전용 CLI 설치** installs the bundled wheel with [uv](https://docs.astral.sh/uv/getting-started/installation/). This may download Python 3.12 and dependencies. It preserves your existing terminal tools. The companion prefers the private installation under `~/Library/Application Support/QuietPhone/CLI/0.13.0`.
+
+For a CLI also available in a terminal, download the separate wheel and run the following commands.
 
 ```sh
 uv tool install --python 3.12 ./quietphone-0.13.0-py3-none-any.whl
 "$HOME/.local/bin/quietphone" --version
 ```
 
-If you already have a CLI or use a custom tool directory, check the executable before replacing anything. The app looks in `~/.local/bin`, `~/.grok/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin` in order. It does not search the current project. Put `QuietPhone.app` in Applications. The alpha is **ad-hoc signed and not notarized**. If macOS blocks it, build locally from the tagged source with the macOS 26 SDK or later. Keep Gatekeeper enabled.
+If you already have a CLI or use a custom tool directory, check the executable before replacing anything. The app looks in `~/.local/bin`, `~/.grok/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin` in order. It does not search the current project. Check signing and notarization status in the release notes. If macOS blocks it, build locally from the tagged source with the macOS 26 SDK or later. Keep Gatekeeper enabled.
 
 ```sh
 # From the v0.13.0 checkout after the normal CLI installation
@@ -21,7 +23,7 @@ uv run --locked python scripts/build_mac_app.py --output "$HOME/Applications/Qui
 "$HOME/Applications/QuietPhone.app/Contents/MacOS/QuietPhone" --self-test
 ```
 
-The builder requires a new destination. `--cli PATH` only selects a CLI for the build check. The app embeds no developer machine path. The test exercises four local previews without a microphone or phone. To uninstall, quit and remove the app. If you installed the CLI as a uv tool, `uv tool uninstall quietphone` removes that copy.
+The builder requires a new destination. Supply `--wheel PATH` to embed a matching wheel. A local build without `--identity` uses an ad-hoc signature. `--cli PATH` only selects a CLI for the build check. The app embeds no developer machine path. The test exercises four local previews without a microphone or phone. To uninstall, quit and remove the app. Remove its private CLI folder above if you used the in-app setup. If you installed the CLI as a uv tool, `uv tool uninstall quietphone` removes that copy.
 
 ## First minute
 
@@ -47,9 +49,24 @@ Use the language of the visible labels. A successful destination check verifies 
 
 ## Choose a planner
 
+### Connect a CLI
+
+Open **QuietPhone → 설정…** (⌘,) or use the sidebar gear. Select one installed CLI and click **연결 확인**. The check can contact the provider for account and model metadata. No prompt is submitted. **CLI 로그인** starts that tool’s browser sign-in when needed. If the browser does not open, run the command shown in the appropriate terminal profile. Claude profiles under `~/.claude-instances` can be selected explicitly. QuietPhone does not collect credentials.
+
+Choose **모델** and **추론 강도**, then **연결하고 사용**. After a session ends, either picker is also available in the sidebar. Per-CLI choices are saved locally. Launch always starts with QuietPhone in preview. **연결 해제** forgets the selection without logging out of the CLI. A connection check cannot guarantee access to an individual model or predict billing.
+
+| Planner | Source of choices and flags |
+|---|---|
+| agy | `agy models` filters known families and exact variants. Gemini Helium with High requests `gemini-helium-high`. |
+| [Claude Code](https://code.claude.com/docs/en/model-config) | After a login check, choose a model alias and `--effort`. Account and organization policy determine access and the effective effort. |
+| [Codex](https://developers.openai.com/codex/config-reference/) | Visible GPT entries from `codex debug models`, with the listed `model_reasoning_effort` options. |
+| [Grok CLI](https://docs.grok.com/build/cli/reference) | `grok models` intersected with supported [reasoning levels](https://docs.grok.com/developers/model-capabilities/text/reasoning). |
+
+`quietphone engines --json` lists installations. `quietphone engines --check agy --json` checks one login and lists supported choices. `quietphone live --engine agy --model gemini-helium --effort low` selects an exact pair. The CLI default omits both flags.
+
 The shortest path is the default **QuietPhone** grammar on the Mac. Explicitly selecting **agy**, **Claude Code**, **Codex** or **Grok CLI** uses that installed, signed-in CLI as a second interpreter. A supported phrase and fixed label names can reach the provider, including in preview. Account quotas, billing, logs and retention follow that CLI. The wrapper uses a separate temporary directory. It supplies no phone pixels, microphone audio, window metadata, personal messages, free-form shell instructions or OCR transcript. Other CLIs may load their own account configuration.
 
-Only a complete locally supported phrase in scope is eligible. The response must agree on the action and exact ordered targets. A mismatch, tool step in the agy stream, failed login, timeout or missing executable stops the session. A repeated intent can reuse its interpretation in this session. All screen, window and posting checks still run. A CLI cannot grant phone permissions. For agy, one [streaming conversation](https://antigravity.google/docs/cli/headless/) serves the session. Choose Gemini Neon, Carbon, Helium or Hydrogen Low, or the CLI default. The installed account determines availability.
+Only a complete locally supported phrase in scope is eligible. The response must agree on the action and exact ordered targets. A mismatch, tool step in the agy stream, failed login, timeout or missing executable stops the session. A repeated intent can reuse its interpretation in this session. All screen, window and posting checks still run. A CLI cannot grant phone permissions. For agy, one [streaming conversation](https://antigravity.google/docs/cli/headless/) serves the session. Choose a listed Gemini or Claude variant or the CLI default. The installed account determines availability.
 
 ## Line protocol
 

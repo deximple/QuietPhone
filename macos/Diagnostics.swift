@@ -1,4 +1,5 @@
-// Offline checks. None of these options can construct a device scope or start a microphone.
+// Diagnostics never construct a device scope or start a microphone.
+// Provider status is queried only when the caller explicitly selects --check-engine.
 import SwiftUI
 
 @MainActor
@@ -17,8 +18,20 @@ enum Diagnostics {
                     state.stop()
                     try await wait { state.idleNow }
                 }
-                if args[0] == "--render-agy" { state.engine = .agy }
+                if args[0] == "--render-agy" { state.saveConnection(exampleConnection()) }
                 try snapshot(state, to: args[1])
+            }
+        case ("--render-settings", 2), ("--render-picker", 2):
+            NSApplication.shared.setActivationPolicy(.prohibited)
+            let console = Console()
+            let connected = exampleConnection()
+            console.saveConnection(connected)
+            if args[0] == "--render-settings" {
+                try bitmap(EngineSettings(c: console, initial: .agy, example: connected)
+                    .environment(\.colorScheme, .dark)
+                    .background(Color.baseQP), width: 540, height: nil, to: args[1])
+            } else {
+                try snapshot(console, to: args[1])
             }
         case ("--render-permissions", 2):
             NSApplication.shared.setActivationPolicy(.prohibited)
@@ -28,6 +41,23 @@ enum Diagnostics {
             state.message = state.host?.missing ?? ""
             try bitmap(ConnectionSheet(c: state).environment(\.colorScheme, .dark)
                 .background(Color.baseQP), width: 455, height: nil, to: args[1])
+        case ("--check-bundled-cli", 1):
+            // Only an isolated, offline installation. Never change the person's CLI.
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let binary = try await AppRuntime.prepare(in: root, offline: true)
+            try await check(binary)
+        case ("--check-engine", 2...3):
+            guard let engine = Engine(rawValue: args[1]), engine != .quietphone else { throw LinkFailure.input }
+            let exe = args.count == 3 ? URL(fileURLWithPath: args[2]) : nil
+            let receipt = try await Worker.checked(["engines", "--check", engine.rawValue], executable: exe)
+            if receipt.data.connection == "login_required" {
+                print("\(engine.name) login required")
+                return
+            }
+            let item = try PlannerConnection.checked(receipt, engine: engine, profile: "", prior: nil)
+            print("\(engine.name) · \(item.choices.count) model choices · no prompt")
         case ("--host-check", 1):
             // Run the ordinary public doctor inside this app's launch context. No capture.
             let report = try await Worker.checked(["doctor"])
@@ -73,8 +103,40 @@ enum Diagnostics {
         }
         try await wait { state.idleNow }
         guard !state.warning, state.scope.preview else { throw LinkFailure.protocolError }
+        try checkConnectionSettings()
         try await checkShutdown(exe)
         print("QuietPhone \(requiredVersion) · 4 local previews · no microphone, provider or phone")
+    }
+
+    static func exampleConnection() -> PlannerConnection {
+        PlannerConnection(engine: .agy, profile: "", version: "1.6.1", choices: [
+            ModelChoice(id: "gemini-4-carbon", title: "Gemini Carbon", efforts: ["low", "medium", "high"]),
+            ModelChoice(id: "gemini-helium", title: "Gemini Helium", efforts: ["low", "medium", "high", "xhigh"])
+        ], model: "gemini-helium", effort: "xhigh")
+    }
+
+    static func checkConnectionSettings() throws {
+        var choice = exampleConnection()
+        guard choice.valid, choice.variant == "gemini-helium-xhigh" else { throw LinkFailure.protocolError }
+        choice.selectModel("gemini-4-carbon")
+        guard choice.effort == "low" else { throw LinkFailure.protocolError }
+        choice.effort = "xhigh"
+        guard !choice.valid else { throw LinkFailure.protocolError }
+        choice.selectModel("")
+        guard choice.valid, choice.variant == nil, choice.effort.isEmpty else { throw LinkFailure.protocolError }
+        let settings = "dev.inmove.quietphone.test." + UUID().uuidString
+        guard let prefs = UserDefaults(suiteName: settings) else { throw LinkFailure.protocolError }
+        defer { prefs.removePersistentDomain(forName: settings) }
+        let first = Console(defaults: prefs)
+        first.saveConnection(exampleConnection())
+        let second = Console(defaults: prefs)
+        guard second.engine == .quietphone, let saved = second.connections[.agy],
+              saved == exampleConnection(), second.scope.preview else { throw LinkFailure.protocolError }
+        let argv = Scope().arguments(engine: .agy, connection: saved)
+        guard argv.suffix(4) == ["--model", "gemini-helium", "--effort", "xhigh"],
+              !argv.contains("--execute") else { throw LinkFailure.protocolError }
+        second.disconnect(.agy)
+        guard Console(defaults: prefs).connections.isEmpty else { throw LinkFailure.protocolError }
     }
 
     static func checkShutdown(_ exe: URL?) async throws {

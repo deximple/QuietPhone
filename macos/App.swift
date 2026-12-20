@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    let state = Console()
+    let state = Console(defaults: .standard)
     private var window: NSWindow?
     private var indicator: NSStatusItem?
     private var shortcut: EventHotKeyRef?
@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         let product = menu.addItem(withTitle: "QuietPhone", action: nil, keyEquivalent: "")
         let main = NSMenu()
+        main.addItem(withTitle: "설정…", action: #selector(settings), keyEquivalent: ",").target = self
+        main.addItem(.separator())
         main.addItem(withTitle: "명령 중단", action: #selector(stop), keyEquivalent: ".").target = self
         main.addItem(.separator())
         main.addItem(withTitle: "QuietPhone 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -44,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate()
     }
 
+    @objc func settings() { state.openSettings() }
     @objc func stop() { state.stop() }
 
     private func showIndicator(_ active: Bool) {

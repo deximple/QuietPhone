@@ -12,7 +12,7 @@ let toolRoots = [
     URL(fileURLWithPath: "/usr/bin")
 ]
 
-enum Engine: String, CaseIterable, Identifiable {
+enum Engine: String, CaseIterable, Identifiable, Codable, Sendable {
     case quietphone, agy, claude, codex, grok
     var id: String { rawValue }
     var name: String {
@@ -25,15 +25,12 @@ enum Engine: String, CaseIterable, Identifiable {
         }
     }
     var path: URL? {
-        toolRoots.map { $0.appendingPathComponent(rawValue) }
+        if self == .quietphone && FileManager.default.isExecutableFile(atPath: AppRuntime.executable.path) {
+            return AppRuntime.executable
+        }
+        return toolRoots.map { $0.appendingPathComponent(rawValue) }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
-    static let models = [
-        ("gemini-4-neon-low", "Gemini Neon · Low"),
-        ("gemini-4-carbon-low", "Gemini Carbon · Low"),
-        ("gemini-helium-low", "Gemini Helium · Low"),
-        ("gemini-4-hydrogen-low", "Gemini Hydrogen · Low")
-    ]
 }
 
 struct Scope: Equatable {
@@ -48,9 +45,12 @@ struct Scope: Equatable {
         (["아이콘 찾기"] + (clock ? ["시계 열기"] : []) + (settings ? ["설정 열기"] : [])
          + (home && canOpen ? ["홈 복귀"] : [])).joined(separator: " · ")
     }
-    func arguments(engine: Engine, model: String) -> [String] {
+    func arguments(engine: Engine, connection: PlannerConnection?) -> [String] {
         var options = ["live", "--events", "--engine", engine.rawValue]
-        if engine == .agy && !model.isEmpty { options += ["--model", model] }
+        if let connection {
+            if !connection.model.isEmpty { options += ["--model", connection.model] }
+            if !connection.effort.isEmpty { options += ["--effort", connection.effort] }
+        }
         if let windowID {
             options += ["--execute", "--window-id", String(windowID)]
             for label in labels { options += ["--allow-open", label] }
@@ -68,6 +68,8 @@ struct Receipt: Decodable, Sendable {
             let total: Double?
         }
         let event, version, engine, intent, window_identity, device_identity, reason: String?
+        let model, effort, connection, cli_version: String?
+        let choices: [ModelChoice]?
         let labels: [String]?
         let verified: [Bool]?
         let window_id: Int?
@@ -130,10 +132,11 @@ struct Receipt: Decodable, Sendable {
 }
 
 enum LinkFailure: Error {
-    case missing, protocolError, input, window, permissions, occupied, version, approval
+    case missing, protocolError, input, window, permissions, occupied, version, approval, account
     var detail: String {
         switch self {
-        case .missing: "QuietPhone CLI를 ~/.local/bin에 설치하세요."
+        case .account: "설정에서 CLI 로그인과 모델을 다시 확인하세요."
+        case .missing: "설정(⌘,)에서 QuietPhone CLI를 준비하세요."
         case .version: "앱과 CLI 버전이 다릅니다. 둘 다 \(requiredVersion)으로 맞춰 주세요."
         case .protocolError: "CLI 응답을 확인하지 못했어요. 입력을 반복하지 마세요."
         case .input: "한 번에 한 문장만 입력하세요. 최대 256바이트입니다."
@@ -152,15 +155,12 @@ final class Worker {
     private let output = Pipe()
     private var closed = false
     private(set) var ready = false
-    init(_ args: [String], executable: URL? = nil) throws {
+    init(_ args: [String], executable: URL? = nil, profile: String = "") throws {
         guard let binary = executable ?? Engine.quietphone.path else { throw LinkFailure.missing }
         process.executableURL = binary
         process.arguments = args
         process.currentDirectoryURL = URL(fileURLWithPath: "/")
-        var env = ProcessInfo.processInfo.environment
-        env["PATH"] = (toolRoots.map(\.path) + ["/bin", "/usr/sbin", "/sbin"]).joined(separator: ":")
-        env["PYTHONUTF8"] = "1"
-        process.environment = env
+        process.environment = try Engine.environment(profile: profile)
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
@@ -187,8 +187,8 @@ final class Worker {
         if cancel && ready && process.isRunning { kill(process.processIdentifier, SIGUSR1) }
         try? input.fileHandleForWriting.close()
     }
-    static func checked(_ args: [String], executable: URL? = nil) async throws -> Receipt {
-        let worker = try Worker(args + ["--json"], executable: executable)
+    static func checked(_ args: [String], executable: URL? = nil, profile: String = "") async throws -> Receipt {
+        let worker = try Worker(args + ["--json"], executable: executable, profile: profile)
         var answer: Receipt?
         try await worker.read { result in
             guard answer == nil else { throw LinkFailure.protocolError }

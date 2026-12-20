@@ -18,7 +18,10 @@ struct Record: Identifiable {
 final class Console: ObservableObject {
     enum Phase { case idle, checking, starting, ready, busy, stopping }
     @Published var engine: Engine = .quietphone
-    @Published var model = Engine.models[0].0
+    @Published var connections: [Engine: PlannerConnection]
+    @Published var settingsVisible = false
+    @Published var settingsEngine: Engine = .agy
+    let preferences: UserDefaults?
     @Published var language = "ko"
     @Published var scope = Scope()
     @Published var host: HostChecks?
@@ -50,9 +53,11 @@ final class Console: ObservableObject {
     typealias Listen = @Sendable (String, @escaping MicrophoneFeed.Handler) async throws -> Void
     private let listen: Listen
 
-    init(executable: URL? = nil, listen: @escaping Listen = {
+    init(executable: URL? = nil, defaults: UserDefaults? = nil, listen: @escaping Listen = {
         try await MicrophoneFeed.listen(language: $0, handler: $1)
     }) {
+        self.preferences = defaults
+        self.connections = PlannerConnection.load(defaults)
         self.executable = executable
         self.listen = listen
     }
@@ -168,7 +173,7 @@ final class Console: ObservableObject {
     }
 
     func toggleVoice() {
-        guard !connectionVisible, phase != .checking else { return }
+        guard !connectionVisible, !settingsVisible, phase != .checking else { return }
         if idleNow { begin(voice: true) }
         else if !mic && phase == .ready { startMic() }
         else { stop() }
@@ -176,7 +181,7 @@ final class Console: ObservableObject {
 
     func submit(_ command: String) {
         let phrase = command.trimmingCharacters(in: .whitespaces)
-        guard !phrase.isEmpty, allowsText else { return }
+        guard !phrase.isEmpty, !connectionVisible, !settingsVisible, allowsText else { return }
         field = ""
         if idleNow { begin(voice: false, first: phrase) }
         else { dispatch(phrase, tail: nil) }
@@ -192,7 +197,11 @@ final class Console: ObservableObject {
             return
         }
         do {
-            let link = try Worker(scope.arguments(engine: engine, model: model), executable: executable)
+            let item = connections[engine]
+            guard engine == .quietphone || item?.valid == true && item?.engine == engine
+                else { throw LinkFailure.account }
+            let link = try Worker(scope.arguments(engine: engine, connection: item), executable: executable,
+                                  profile: item?.profile ?? "")
             worker = link
             phase = .starting
             turns = 0
@@ -220,6 +229,8 @@ final class Console: ObservableObject {
             guard phase != .stopping else { return }
             guard phase == .starting, receipt.ok, data.version == requiredVersion,
                   data.engine == engine.rawValue, data.preview == scope.preview,
+                  data.model == connections[engine]?.variant,
+                  (data.effort ?? "") == (connections[engine]?.effort ?? ""),
                   data.window_id == scope.windowID else { throw LinkFailure.version }
             phase = .ready
             scheduleIdle()

@@ -1710,7 +1710,8 @@ def permissions(platform: Platform) -> dict[str, Any]:
 
 
 def capabilities() -> dict[str, Any]:
-    from quietphone.config import AGY_MODELS, LIVE_ENGINES
+    from quietphone.config import LIVE_ENGINES
+    from quietphone.models_cli import AGY_MODELS
 
     return make_result(
         "capabilities",
@@ -1729,6 +1730,7 @@ def capabilities() -> dict[str, Any]:
                 "observe",
                 "voice",
                 "live",
+                "engines",
                 "session",
                 "tap",
                 "search",
@@ -1766,6 +1768,8 @@ def capabilities() -> dict[str, Any]:
                 "preview_default": True,
                 "engines": list(LIVE_ENGINES),
                 "agy_models": list(AGY_MODELS),
+                "model_discovery": "engines --check",
+                "effort_per_model": True,
                 "max_requests": OBSERVE_MAX_REQUESTS,
                 "idle_seconds": OBSERVE_IDLE_SECONDS,
                 "requires_approved_window_to_execute": True,

@@ -12,6 +12,7 @@ from time import monotonic
 from typing import TYPE_CHECKING
 
 from quietphone.config import LIVE_ENGINES
+from quietphone.models_cli import selection
 from quietphone.voice import Intent
 
 if TYPE_CHECKING:
@@ -46,9 +47,15 @@ def executable(engine: str) -> Path | None:
     )
 
 
-def command(engine: str, model: str | None, prompt: str) -> list[str]:
+def command(engine: str, model: str | None, prompt: str, *, effort: str | None = None) -> list[str]:
+    if engine not in ("claude", "codex", "grok"):
+        raise PlannerError
+    try:
+        selection(engine, model, effort)
+    except ValueError:
+        raise PlannerError from None
     binary = executable(engine)
-    if not binary or engine == "agy" or model is not None:
+    if not binary:
         raise PlannerError
     options = {
         "claude": [
@@ -88,37 +95,51 @@ def command(engine: str, model: str | None, prompt: str) -> list[str]:
             "1",
             "--output-format",
             "plain",
-            "-p",
         ],
     }
-    return [str(binary), *options[engine], prompt]
+    argv = [str(binary), *options[engine]]
+    if model:
+        argv.extend(["--model", model])
+    if effort:
+        argv.extend(
+            {
+                "codex": ["-c", f'model_reasoning_effort="{effort}"'],
+                "claude": ["--effort", effort],
+                "grok": ["--reasoning-effort", effort],
+            }[engine]
+        )
+    if engine == "grok":
+        argv.append("-p")
+    return [*argv, prompt]
 
 
-def _bounded_output(process: subprocess.Popen[bytes], stop: Event) -> str:
+def read_output(
+    process: subprocess.Popen[bytes], stop: Event, *, limit: int, timeout: float
+) -> tuple[int, str]:
     assert process.stdout is not None
     fd = process.stdout.fileno()
-    deadline = monotonic() + TIMEOUT
+    deadline = monotonic() + timeout
     data = bytearray()
-    while not stop.is_set() and len(data) <= MAX_OUTPUT:
+    while not stop.is_set() and len(data) <= limit:
         remaining = deadline - monotonic()
         if remaining <= 0:
             break
         if not select.select([fd], [], [], min(remaining, 0.04))[0]:
             continue
-        if chunk := os.read(fd, MAX_OUTPUT + 1):
+        if chunk := os.read(fd, min(65536, limit + 1 - len(data))):
             data.extend(chunk)
         elif process.poll() is not None:
-            if process.returncode != 0:
-                break
-            return data.decode("utf-8").strip()
+            return process.returncode, data.decode("utf-8").strip()
         else:
             stop.wait(0.01)
     raise PlannerError
 
 
-def invoke(engine: str, model: str | None, prompt: str, stop: Event) -> str:
+def invoke(
+    engine: str, model: str | None, prompt: str, stop: Event, *, effort: str | None = None
+) -> str:
     """No shell, inherited project, terminal, permission prompt or unbounded output."""
-    argv = command(engine, model, prompt)
+    argv = command(engine, model, prompt, effort=effort)
     if stop.is_set():
         raise PlannerError
     try:
@@ -134,7 +155,10 @@ def invoke(engine: str, model: str | None, prompt: str, stop: Event) -> str:
             ) as process,
         ):
             try:
-                return _bounded_output(process, stop)
+                code, text = read_output(process, stop, limit=MAX_OUTPUT, timeout=TIMEOUT)
+                if code:
+                    raise PlannerError
+                return text
             finally:
                 if process.poll() is None:
                     with suppress(ProcessLookupError):
@@ -150,6 +174,8 @@ def plan(
     expected: Intent,
     stop: Event,
     agy: "AgyStream | None" = None,
+    *,
+    effort: str | None = None,
 ) -> Intent:
     """Only callers with a fully matched, finite command may enter this boundary."""
     if engine == "quietphone" or expected.action == "cancel":
@@ -163,7 +189,7 @@ def plan(
         + "\nInstruction: "
         + phrase
     )
-    answer = agy.ask(prompt) if agy else invoke(engine, model, prompt, stop)
+    answer = agy.ask(prompt) if agy else invoke(engine, model, prompt, stop, effort=effort)
     tokens = answer.split("|")
     proposal = Intent(tokens[0], tuple(tokens[1:]))
     if proposal != expected:

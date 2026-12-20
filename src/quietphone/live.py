@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 from quietphone import __version__, errors, planners
 from quietphone.config import MAX_PHRASE_BYTES, OBSERVE_MAX_REQUESTS
 from quietphone.line_stream import lines, write_reply
+from quietphone.models_cli import selection
 from quietphone.results import make_result, refusal
 from quietphone.voice import DESTINATIONS, Intent, parse_phrase
 
@@ -36,9 +37,12 @@ def _denied(code: str, reason: str) -> Reply:
 
 
 def _validate(a: Namespace) -> bool:
+    try:
+        selection(a.engine, a.model, a.effort)
+    except ValueError:
+        return False
     return (
-        (not a.model or a.engine == "agy")
-        and (
+        (
             (a.execute and a.window_id is not None and 0 < a.window_id <= 0xFFFFFFFF)
             or (not a.execute and a.window_id is None and not a.allow_open)
         )
@@ -108,6 +112,7 @@ class Conversation:
         self, args: Namespace, platform: Callable[[], "Platform"], stop: Event, stack: ExitStack
     ) -> None:
         self.args = args
+        self.model, self.effort = selection(args.engine, args.model, args.effort)
         self.stop = stop
         self.stack = stack
         self.platform = platform
@@ -121,7 +126,7 @@ class Conversation:
         if args.engine == "agy":
             from quietphone.agy import AgyStream
 
-            self.agy = AgyStream(args.model, stop)
+            self.agy = AgyStream(self.model, stop)
             self.stack.callback(self.agy.close)
 
     def connect(self) -> Reply | None:
@@ -168,6 +173,8 @@ class Conversation:
                 "preview": not a.execute,
                 "version": __version__,
                 "engine": a.engine,
+                "model": self.model,
+                "effort": self.effort,
                 "window_id": a.window_id,
             },
         )
@@ -190,7 +197,9 @@ class Conversation:
         reused = intent in self.agreed
         try:
             if not reused:
-                intent = planners.plan(a.engine, a.model, text, intent, self.stop, self.agy)
+                intent = planners.plan(
+                    a.engine, self.model, text, intent, self.stop, self.agy, effort=self.effort
+                )
                 if a.engine != "quietphone" and intent.action != "cancel":
                     self.agreed.add(intent)
         except planners.PlannerError:
@@ -222,11 +231,12 @@ class Conversation:
             labels=list(intent.labels),
             preview=not a.execute,
             engine=a.engine,
+            model=self.model,
+            effort=self.effort,
             plan_reused=reused,
             voice_ms=timing,
         )
         if self.agy and intent.action != "cancel":
-            result["data"]["model"] = self.agy.model
             result["data"]["output_tokens_per_second"] = (
                 None if reused else self.agy.tokens_per_second
             )
@@ -323,20 +333,19 @@ def serve(
 
 def serve_stdio(args: Namespace, platform: Callable[[], "Platform"]) -> int:
     stop = Event()
+
+    def requests() -> Iterable[bytes]:
+        # Validate CLI choices before touching stdin, even with no attached terminal.
+        yield from lines(
+            sys.stdin.fileno(),
+            limit=MAX_PHRASE_BYTES,
+            require_lf=True,
+            one_at_a_time=args.execute,
+        )
+
     old = signal.signal(signal.SIGUSR1, lambda *_: stop.set())
     try:
-        return serve(
-            args,
-            lines(
-                sys.stdin.fileno(),
-                limit=MAX_PHRASE_BYTES,
-                require_lf=True,
-                one_at_a_time=args.execute,
-            ),
-            sys.stdout,
-            platform,
-            stop,
-        )
+        return serve(args, requests(), sys.stdout, platform, stop)
     except (BrokenPipeError, OSError):
         return 1
     except KeyboardInterrupt:

@@ -26,7 +26,7 @@ QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾�
 
 앱을 열고 **미리보기 → 음성 시작**을 누르세요. “시계 찾아줘”라고 말하면 해석 결과가 표시됩니다. 아이폰에서 실행하려면 직접 미러링을 연결하고 **iPhone 연결**에서 창과 허용할 앱을 선택하세요. 시계 열기와 홈 복귀를 허용했다면 “시계 열어줘”, “알람 있어?”, “홈 화면”을 한 문장씩 말하고 결과를 기다립니다. “멈춰”나 Esc로 종료합니다.
 
-바로 처리하려면 **QuietPhone**을 쓰세요. **agy**에서 Gemini 모델을 고르거나 **Claude Code**, **Codex**, **Grok CLI**를 선택할 수도 있습니다. 외부 CLI에는 지원 문장이 전달되며 계정 사용량과 비용이 발생할 수 있습니다. **전역 단축키**를 켜면 앱이 실행되는 동안 다른 프로젝트에서도 ⌃⌥Space로 음성을 시작하거나 중단합니다.
+[Mac 앱 ZIP](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)에는 같은 버전의 CLI 설치 파일이 들어 있습니다. **설정(⌘,) → QuietPhone**에서 uv로 준비하세요. 빠른 실행은 로컬 **QuietPhone**을 사용하세요. [CLI 연결](docs/live.ko.md#cli-연결)에서 **agy**, **Claude Code**, **Codex**, **Grok CLI** 중 하나를 선택하고 로그인 확인 후 **모델**과 **추론 강도**를 고를 수 있습니다. 외부 CLI에는 지원 문장이 전달되며 계정 사용량과 비용이 발생할 수 있습니다. **전역 단축키**를 켜면 앱이 실행되는 동안 다른 프로젝트에서도 ⌃⌥Space로 음성을 시작하거나 중단합니다.
 
 ## 설치
 
@@ -144,6 +144,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 |---|---|---|
 | `doctor` | 권한, 보조 프로그램, 포인터 아래 창 판별을 점검합니다 | 아니요 |
 | `doctor --ocr --home` | 합성 한·영 예문과 홈 화면의 첫 판독 및 재판독 시간을 확인합니다 | 아니요 |
+| `engines` | CLI 설치 여부 또는 선택한 CLI의 로그인과 모델 목록을 확인합니다 | 아니요 |
 | `live` | [연속 명령](docs/live.ko.md)을 처리합니다. 기본값은 미리보기입니다 | `--execute`에서 허용한 앱 열기와 홈 복귀만 |
 | `voice --stream` | 확정 문장을 한 줄씩 받아 JSON으로 미리 봅니다. `--execute`를 거절합니다 | 아니요 |
 | `voice --stdin` · `--audio FILE` · `--listen` | 한 문장을 미리 봅니다. `--listen`만 마이크를 사용합니다 | 아니요 |

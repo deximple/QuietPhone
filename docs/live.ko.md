@@ -6,14 +6,18 @@
 
 ## 설치
 
-Apple silicon Mac과 macOS 26 이상이 필요합니다. [0.13.0 릴리스](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)에서 Mac 앱 ZIP과 같은 버전의 CLI 휠을 받으세요. 체크섬을 확인한 뒤 [uv](https://docs.astral.sh/uv/)로 CLI를 설치하고 압축을 푼 앱을 응용 프로그램 폴더에 넣습니다.
+Apple silicon Mac과 macOS 26 이상이 필요합니다. [0.13.0 릴리스](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)에서 Mac 앱 ZIP을 받으세요. 체크섬을 확인하고 압축을 푼 앱을 응용 프로그램 폴더에 넣습니다. **설정(⌘,) → QuietPhone**을 열고 버전을 확인하세요. 같은 버전의 CLI가 있으면 바로 사용합니다.
+
+**앱 전용 CLI 설치**를 누르면 ZIP에 포함된 휠로 별도 설치합니다. [uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요하며, Python 3.12와 필요한 패키지를 내려받을 수 있습니다. 터미널의 기존 CLI는 유지됩니다. 이 앱은 `~/Library/Application Support/QuietPhone/CLI/0.13.0`의 전용 설치를 먼저 찾습니다.
+
+터미널에서도 사용하려면 릴리스의 휠을 별도로 다운로드하고 다음 명령으로 설치할 수 있습니다.
 
 ```sh
 uv tool install --python 3.12 ./quietphone-0.13.0-py3-none-any.whl
 "$HOME/.local/bin/quietphone" --version
 ```
 
-이미 설치한 CLI가 있으면 경로와 버전을 먼저 확인하세요. 앱은 `~/.local/bin`, `~/.grok/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` 순서로 실행 파일을 찾습니다. 배포본은 임시 서명한 알파 버전으로 Apple 공증을 받지 않았습니다. macOS가 실행을 차단하면 보안 설정을 유지하고 0.13.0 소스에서 직접 빌드하세요. macOS 26 이상의 SDK가 필요합니다.
+이미 설치한 CLI가 있으면 경로와 버전을 먼저 확인하세요. 앱은 `~/.local/bin`, `~/.grok/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` 순서로 실행 파일을 찾습니다. 배포본의 서명과 Apple 공증 상태는 릴리스 노트에서 확인하세요. macOS가 실행을 차단하면 보안 설정을 유지하고 0.13.0 소스에서 직접 빌드하세요. macOS 26 이상의 SDK가 필요합니다.
 
 ```sh
 # 프로젝트에서 실행합니다. 기존 앱을 덮어쓰지 않습니다.
@@ -41,11 +45,28 @@ uv run --locked python scripts/build_mac_app.py --output "$HOME/Applications/Qui
 
 **전역 단축키**를 켜면 앱이 실행되는 동안 ⌃⌥Space로 시작하거나 중단합니다. 메뉴 막대의 QP, Esc 또는 ⌘.로도 중단할 수 있습니다. 이미 전달한 동작은 취소할 수 없습니다. 처리 중 겹친 일반 명령은 예약하지 않습니다. 약 30초 동안 입력이 없거나 32건을 처리하면 세션이 끝납니다. 마이크는 한 번에 최대 3분, 한 문장은 최대 8초입니다. 불확실한 결과를 자동으로 재시도하지 않습니다.
 
+## CLI 연결
+
+1. **QuietPhone → 설정…** 또는 사이드바의 톱니바퀴를 누릅니다. **agy**, **Claude Code**, **Codex**, **Grok CLI** 중 사용할 도구를 선택하세요.
+2. **연결 확인**을 누르세요. 해당 CLI에 로그인 상태와 모델 정보를 요청합니다. 서비스에 접속할 수 있으며, 음성 명령이나 화면을 보내지 않습니다. Claude는 `~/.claude-instances` 아래 기존 프로필도 선택할 수 있습니다.
+3. 로그인 안내가 나오면 **CLI 로그인**을 눌러 해당 서비스의 브라우저 절차를 완료하세요. 브라우저가 뜨지 않으면 화면에 나온 로그인 명령을 해당 프로필의 터미널에서 실행하고 다시 확인하세요. 비밀번호나 키는 앱에 입력하지 않습니다.
+4. **모델**과 **추론 강도**를 고르고 **연결하고 사용**을 누릅니다. 연결 확인은 모델 응답이나 계정의 유료 사용 가능 여부를 보장하지 않습니다. 미리보기에서 짧은 한 문장으로 실제 응답을 확인할 수 있습니다.
+5. 세션을 끝내면 사이드바에서 모델과 추론 강도를 바로 바꿀 수 있습니다. 각 CLI의 선택은 이 Mac에 보관합니다. 재시작하면 로컬 미리보기로 돌아갑니다. **연결 해제**는 QuietPhone의 선택만 지웁니다.
+
+| 도구 | 선택 방식 |
+|---|---|
+| agy | `agy models`에 있는 Gemini Neon, Carbon, Helium, Hydrogen과 일부 Claude 계열만 지원합니다. 계정에 표시된 조합을 사용합니다. |
+| Claude Code | 로그인 확인 뒤 Sonnet, Opus, Haiku, Fable 별칭을 제공합니다. 계정과 조직 정책에 따라 사용 가능 여부와 실제 강도가 달라집니다. |
+| Codex | CLI가 공개한 GPT 모델과 각 모델의 추론 단계만 표시합니다. |
+| Grok CLI | 로그인된 CLI의 모델 목록과 지원하는 추론 단계를 대조합니다. 별도 강도를 지원하지 않는 모델은 CLI 기본값을 사용합니다. |
+
+`quietphone engines --json`은 설치 여부만 확인합니다. `quietphone engines --check agy --json`은 선택한 CLI의 로그인 상태와 모델 옵션을 반환합니다. 모델과 추론 옵션은 `quietphone live --engine agy --model gemini-helium --effort low`처럼 지정합니다.
+
 ## CLI 선택과 속도
 
 바로 처리하려면 기본 **QuietPhone**을 사용하세요. **agy**, **Claude Code**, **Codex**, **Grok CLI**를 직접 선택하면 미리보기에서도 지원하는 문장과 고정된 앱 이름이 해당 서비스로 전달될 수 있습니다. 해당 CLI의 로그인과 사용량, 요금, 기록 정책이 적용됩니다. 마이크 음성, 미러링 화면, OCR 원문은 외부 CLI에 전달하지 않습니다. Grok CLI는 메신저의 봇과 별개입니다.
 
-agy는 Gemini Neon, Carbon, Helium, Hydrogen의 Low 모델과 CLI 기본 모델 중 선택할 수 있습니다. 실제 계정에서 사용 가능한 모델은 `agy models`로 확인하세요. 응답 단계의 출력 토큰 수와 시간을 모두 받으면 초당 토큰 수를 표시합니다. 추론 토큰이 포함될 수 있습니다. 응답 속도가 높아도 프로세스 시작과 첫 응답을 기다리는 시간은 길 수 있습니다.
+agy에서 응답 단계의 출력 토큰 수와 시간을 모두 제공하면 앱에 초당 토큰 수가 표시됩니다. 추론 토큰이 포함될 수 있습니다. 응답 속도가 높아도 프로세스 시작과 첫 응답을 기다리는 시간은 길 수 있습니다.
 
 동일한 세션에서 같은 명령은 일치가 확인된 해석을 재사용합니다. 창과 아이콘은 매번 새로 확인합니다. **음성 확정**은 마지막 음성 신호 이후의 시간이고, **CLI 해석**에는 모델 대기가 포함됩니다. **기기 확인**은 창 확인과 실제 명령 처리 구간입니다. **왕복**은 음성 확정과 명령 전송부터 결과 수신까지를 합한 값입니다. 앱 시작과 말하는 시간은 제외합니다.
 

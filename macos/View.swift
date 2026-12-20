@@ -76,15 +76,19 @@ private struct Sidebar: View {
                     Text("v" + requiredVersion).font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(Color.secondaryQP)
                 }
-            }.padding(.bottom, 28)
+                Spacer(minLength: 0)
+                Button { c.openSettings() } label: {
+                    Image(systemName: "gearshape").font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Color.secondaryQP).frame(width: 24, height: 30)
+                }.buttonStyle(.plain).help("설정 · CLI 연결 (⌘,)").accessibilityLabel("설정 · CLI 연결")
+                    .disabled(!c.idleNow)
+            }.padding(.bottom, 23)
             Text("명령을 처리할 CLI").font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color.secondaryQP).padding(.bottom, 9)
             ForEach(Array(Engine.allCases.enumerated()), id: \.element) { i, engine in
                 let selected = engine == c.engine
                 Button {
-                    c.engine = engine
-                    c.message = ""
-                    c.warning = false
+                    c.select(engine)
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: icons[i]).font(.system(size: 15, weight: .medium))
@@ -93,18 +97,20 @@ private struct Sidebar: View {
                         Spacer()
                         if selected { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
                         else if engine.path == nil { Text("미설치").font(.system(size: 11)) }
-                        else if engine == .agy { Text("Gemini").font(.system(size: 11)) }
-                    }.padding(.horizontal, 11).frame(height: 41)
+                        else if c.connections[engine] != nil {
+                            Image(systemName: "link").font(.system(size: 11)).foregroundStyle(Color.mintQP)
+                        }
+                        else if engine != .quietphone { Text("연결").font(.system(size: 11)) }
+                    }.padding(.horizontal, 11).frame(height: 38)
                         .foregroundStyle(selected ? Color.mintQP : .white.opacity(0.82))
                         .background(selected ? Color.mintQP.opacity(0.11) : .clear,
                                     in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(!c.idleNow || engine.path == nil && engine != .quietphone)
+                }.buttonStyle(.plain).disabled(!c.idleNow)
             }
-            if c.engine == .agy {
-                Picker("Gemini 모델", selection: $c.model) {
-                    ForEach(Engine.models, id: \.0) { item in Text(item.1).tag(item.0) }
-                    Text("agy 기본 모델").tag("")
-                }.labelsHidden().disabled(!c.idleNow).padding(.top, 10)
+            if let active = c.connections[c.engine] {
+                ModelControls(choice: Binding(get: { c.connections[active.engine] ?? active },
+                                               set: { c.saveConnection($0) }), compact: true)
+                    .disabled(!c.idleNow).padding(.top, 9)
             }
             Text(c.engine == .quietphone ? "Mac에서 직접 해석합니다.\n외부 모델을 호출하지 않습니다." :
                     "지원 문구를 \(c.engine.name)에 전달합니다. 계정 사용량과 비용이 발생할 수 있습니다.")
@@ -244,6 +250,9 @@ struct Dashboard: View {
             .foregroundStyle(Color.white).background(Color.baseQP)
             .preferredColorScheme(.dark).environment(\.colorScheme, .dark)
             .onExitCommand { c.stop() }
+            .sheet(isPresented: $c.settingsVisible) {
+                EngineSettings(c: c, initial: c.settingsEngine)
+            }
             .sheet(isPresented: Binding(get: { c.connectionVisible }, set: { if !$0 { c.dismissConnection() } })) {
                 ConnectionSheet(c: c)
             }

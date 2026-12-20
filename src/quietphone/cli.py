@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, NoReturn
 
 from quietphone import __version__
 from quietphone.config import (
-    AGY_MODELS,
     DEFAULT_MODE,
     FOCUS_TEST_SAMPLES,
     LIVE_ENGINES,
@@ -94,6 +93,9 @@ def parser() -> QuietParser:
     add("inspect", "Show window geometry without screen text")
     add("permissions", "Report permission preflights")
     add("capabilities", "List supported and refused actions")
+    engines = add("engines", "Find CLI planners without reading the phone")
+    engines.add_argument("--check", choices=LIVE_ENGINES[1:], action=SingleOption,
+                         help="Check one CLI login and available models without sending a prompt")
     voice = add("voice", "Preview Korean or English Home Screen commands")
     source = voice.add_mutually_exclusive_group(required=True)
     source.add_argument(
@@ -127,7 +129,8 @@ def parser() -> QuietParser:
     live = add("live", "Keep a bounded session for final phrases on stdin (JSON lines out)")
     live.add_argument("--engine", choices=LIVE_ENGINES, default="quietphone", action=SingleOption,
                       help="Opt in to a CLI planner for recognized phrases. May use a paid account.")
-    live.add_argument("--model", choices=AGY_MODELS, action=SingleOption, help="Optional agy model")
+    live.add_argument("--model", action=SingleOption, help="Model ID from engines --check")
+    live.add_argument("--effort", action=SingleOption, help="Reasoning level for that model")
     live.add_argument("--mode", choices=MODES, default=DEFAULT_MODE, action=SingleOption)
     live.add_argument("--execute", action="store_true", help="Use an already approved window")
     live.add_argument("--window-id", type=int, action=SingleOption)
@@ -382,6 +385,10 @@ def default_platform() -> Platform:
 
 def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, object]:
     command = args.command
+    if command == "engines":
+        from quietphone.engines import connections
+
+        return connections(args.check)
     if command == "voice":
         from quietphone.voice import run
 

@@ -11,7 +11,7 @@ from contextlib import suppress
 from threading import Event
 from time import monotonic
 
-from quietphone.config import AGY_MODELS
+from quietphone.models_cli import AGY_MODELS
 from quietphone.planners import TIMEOUT, PlannerError, executable
 
 MAX_TURN_BYTES = 128 * 1024
