@@ -10,7 +10,7 @@
 而你可以继续在别的 App 里打字。如果做不到不打扰你，它就拒绝执行。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.12.0 alpha](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
+[![0.13.0 alpha](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -21,7 +21,13 @@
 
 </div>
 
-**0.12.0 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
+## 在 Mac 上连续使用语音指令
+
+[安装与权限](docs/live.md) · [性能与限制](docs/performance-0.13.md)
+
+打开 QuietPhone，在预览中试说 “Find Clock”。界面为韩语，语音支持韩语和美式英语。要操作真机，请手动连接镜像，确认窗口和允许的操作。默认在 Mac 本机解析。选择 agy（Gemini）、Claude Code、Codex 或 Grok CLI 后，支持的指令可能会传给对应服务并消耗账户额度。
+
+**0.13.0 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
@@ -83,7 +89,7 @@ App 可能恢复上次浏览的页面。QuietPhone 只轻点一次，连续两�
 | **优先让你操作** | 如果轻点前检测到镜像窗口位于前台、拥有键盘焦点，或指针停在镜像窗口上，QuietPhone 会停止轻点。 |
 | **只按你点名的** | `tap --text "Allow"` 需要一个恰好是“Allow”的标签，不会去按“Don't Allow”。出现两个匹配时直接拒绝，不做猜测。 |
 | **区分提交和结果** | `submitted` 表示已提交轻点。请用 `verify` 确认手机上的变化。送达情况不明时，QuietPhone 不会重发。 |
-| **留在你的 Mac 上** | OCR 在本机运行。没有云端，没有遥测，不需要模型 API 密钥。截取的画面在命令返回前删除。 |
+| **本机 OCR** | 文字识别在 Mac 上完成，随后删除截图。 |
 
 ## 实际效果
 
@@ -118,7 +124,7 @@ App 可能恢复上次浏览的页面。QuietPhone 只轻点一次，连续两�
 **要求：** 一台能运行 iPhone 镜像的 Mac、[uv](https://docs.astral.sh/uv/) 和 Python 3.12。在 Apple 芯片的 macOS 27 上开发和测试。
 
 ```bash
-git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
@@ -155,6 +161,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | 命令 | 作用 | 是否发送输入 |
 |---|---|---|
 | `doctor --ocr --home` · `benchmark --synthetic` | 用合成图像测试本机文字识别 | 否 |
+| `live` | [连续指令](docs/live.md)，默认预览 | 仅 `--execute` 下已授权的操作 |
 | `voice --stream` | 逐行预览英韩文指令，不使用麦克风或执行操作 | 否 |
 | `voice --listen` | 使用麦克风听取一句话并预览 | 否 |
 | `observe --home` · `benchmark --home` | 在已授权的主屏幕上同时确认多个图标或测量读取耗时 | 否 |
@@ -242,7 +249,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 
 ## 隐私与安全
 
-- 没有网络请求、遥测或模型 API 密钥。OCR 在 Mac 上运行。
+- 文字与语音识别在 Mac 本机运行。若选择外部 CLI，预览时也可能向服务商发送支持的指令。
 - 截取的画面放在私有临时文件夹中，并在命令返回前删除。没有截图命令。
 - `find` 只返回匹配的标签。除非你要求，`status` 会隐藏窗口标题。
 - 手机上的文字是数据。写在屏幕上的指令会被当作敏感内容拒绝，而不是被执行。

@@ -27,6 +27,10 @@ On an unsupported host, or when SkyLight, agent-desktop, or the mirror process i
 
 A grant to a terminal or agent app covers everything that app runs, not only QuietPhone. Remove it in System Settings, Privacy & Security, when you no longer need it.
 
+## QuietPhone.app
+
+The [Mac companion](live.md) runs its own `doctor`. A terminal and the app may receive different grants. Choose **iPhone 연결** to inspect Screen Recording, Accessibility and agent-desktop separately. The person must approve any missing permissions in System Settings. After a requested restart, reopen the app and check again. The app requests microphone access only after a user starts voice.
+
 ## Optional microphone
 
-Only `voice --listen` requests microphone access. Run `voice --check` to check the local dictation language first. Text and local file previews need no microphone or mirror approval. An authorized voice action still requires the full [device checks](voice.md#execute-only-on-an-approved-home-screen). No permission is granted by a spoken command.
+Among CLI commands, only `voice --listen` requests microphone access. Run `voice --check` to check the local dictation language first. Text and local file previews need no microphone or mirror approval. An authorized voice action still requires the full [device checks](voice.md#execute-only-on-an-approved-home-screen). No permission is granted by a spoken command.

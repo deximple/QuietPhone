@@ -12,7 +12,13 @@ from quietphone.config import OBSERVE_IDLE_SECONDS, OBSERVE_MAX_BYTES
 from quietphone.reporting import emit, exit_code
 
 
-def lines(fd: int, *, limit: int = OBSERVE_MAX_BYTES) -> Iterator[bytes]:
+def lines(
+    fd: int,
+    *,
+    limit: int = OBSERVE_MAX_BYTES,
+    require_lf: bool = False,
+    one_at_a_time: bool = False,
+) -> Iterator[bytes]:
     """Bound even an unfinished line. Never block in readline after a partial write."""
     pending = b""
     while True:
@@ -29,7 +35,7 @@ def lines(fd: int, *, limit: int = OBSERVE_MAX_BYTES) -> Iterator[bytes]:
                 return
             chunk = os.read(fd, limit + 2)
             if not chunk:
-                if len(pending) > limit:
+                if len(pending) > limit or (require_lf and pending):
                     raise ValueError
                 if pending:
                     yield pending
@@ -37,7 +43,7 @@ def lines(fd: int, *, limit: int = OBSERVE_MAX_BYTES) -> Iterator[bytes]:
             pending += chunk
         line, _, pending = pending.partition(b"\n")
         line = line.removesuffix(b"\r")
-        if len(line) > limit:
+        if len(line) > limit or (one_at_a_time and pending):
             raise ValueError
         yield line
 

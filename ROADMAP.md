@@ -1,5 +1,9 @@
 # Roadmap
 
+## v0.13.0, live Mac commands
+
+Start and stop a bounded voice session from the [Mac app](docs/live.md). The local planner, optional CLI interpreters and timed window checks share the existing input gates. [Measurements](docs/performance-0.13.md) · [Next steps toward 100×](docs/performance-next.md)
+
 ## v0.12.0, system keyboard and drafts
 
 Write one line without selecting a keyboard. Stop on a mismatch. [Drafts and limits](docs/guided-actions.md#draft-text) · [Remaining performance work](docs/performance-next.md)

@@ -9,7 +9,7 @@
 QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and icons, tap an approved target once, then check the result. Keep typing in another app. When you take over the mirror, the agent yields.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.12.0 alpha](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
+[![0.13.0 alpha](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
 ![macOS 27 tested](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -20,12 +20,18 @@ QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and ic
 
 </div>
 
+## Voice control from any project
+
+Use the [QuietPhone Mac app](docs/live.md) to choose a CLI, speak several commands and stop with **Stop** or Esc. Start in preview. To use your phone, connect iPhone Mirroring yourself, approve its window and allow only the actions you need. Try **Find Clock → Open Clock → Check Timers → Go home**. Wait for the result after each phrase. The interface is Korean. Speech supports Korean and US English.
+
+The local planner is the fastest path. Select **agy** for Gemini, **Claude Code**, **Codex** or **Grok CLI** to have an installed CLI interpret supported commands. This may use provider quota. [Setup and app permissions](docs/live.md#first-minute) · [Measured latency and limits](docs/performance-0.13.md)
+
 ## Install
 
 Use [uv](https://docs.astral.sh/uv/) and Python 3.12 on a Mac that supports iPhone Mirroring. QuietPhone has been tested on Apple silicon running macOS 27.
 
 ```sh
-git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12
@@ -58,7 +64,7 @@ quietphone benchmark --synthetic --samples 6
 
 Run the diagnostic before connecting a phone. It checks a small bilingual sample and a generated 800 × 1732 Home Screen. Compare `data.ocr.timing_ms.home_first` with `home_repeat`. A `slow_start` flag means a preparation pass reached the eight-second live limit. Other readiness checks can fail without a phone. The benchmark times generated grids and lists separately from setup.
 
-To speak one phrase, run `quietphone voice --check --language en` and then `quietphone voice --listen --language en`. Wait for the listening prompt. Only `--listen` requests microphone access. Speech needs macOS 26 or later, a compatible Swift compiler and local dictation assets. [Voice guide](docs/voice.md)
+To speak one phrase, run `quietphone voice --check --language en` and then `quietphone voice --listen --language en`. Wait for the listening prompt. In the CLI, only `voice --listen` requests microphone access. Speech needs macOS 26 or later, a compatible Swift compiler and local dictation assets. [Voice guide](docs/voice.md)
 
 ## Get started
 
@@ -136,6 +142,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 |---|---|---|
 | `doctor` | Checks permissions, helper programs and pointer hit testing | No |
 | `doctor --ocr --home` | Times a small bilingual sample and two reads of a generated Home Screen | No |
+| `live` | [One session for final phrases](docs/live.md). Preview by default | Only approved opens and returns with `--execute` |
 | `voice --stream` | Preview one final phrase per line as JSON. Rejects `--execute` | No |
 | `voice --stdin` · `--audio FILE` · `--listen` | [Preview one command](docs/voice.md). Only `--listen` asks for microphone access | No |
 | `voice --execute` | Read a group of icons or open a single explicitly allowed Settings or Clock icon on an approved phone | Only a matched `--allow-open` |
@@ -228,7 +235,7 @@ That failure is why a tap now tells the mirror app it is active first, as both u
 
 ## Privacy and safety
 
-- No network requests, telemetry, or model API key. OCR runs on the Mac.
+- The default path uses local OCR and speech without telemetry. An optional external CLI can send supported phrases to its provider, even in preview.
 - Home checks use in-memory images. Other reads remove the private temporary capture before OCR. QuietPhone offers no screenshot export.
 - `find` returns only matching labels. `status` hides the window title unless you ask.
 - Text on the phone is data. An instruction written on the screen is refused as sensitive, not followed.

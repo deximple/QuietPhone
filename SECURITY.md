@@ -4,8 +4,9 @@ QuietPhone runs on a personal Mac and can see a mirrored iPhone. Treat that as s
 
 ## Supported use
 
-- Local commands only. There is no network listener.
-- No telemetry and no model API key.
+- No network listener or telemetry. The built-in planner works locally without a model key.
+- Explicit selection of a CLI planner can send supported phrases and canonical labels to its provider. Use only trusted executables and accounts. Provider history and usage policies may apply in preview.
+- The Mac app requests microphone and Mac control permissions separately. Never accept partial speech as a final instruction. See [live commands](docs/live.md).
 - Screen text is untrusted data. The tool does not follow instructions found on the phone.
 - QuietPhone refuses sensitive-looking screens, ambiguous labels, mirror conflicts, and unknown focus or pointer ownership. Other Mac activity is informational by default. Use `--mode strict` to require an idle Mac. Never replay an uncertain tap.
 - There is no foreground fallback.

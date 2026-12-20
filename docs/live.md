@@ -1,0 +1,62 @@
+# Live commands on a Mac
+
+[한국어](live.ko.md) · [Measurements and limits](performance-0.13.md) · [One-shot voice commands](voice.md)
+
+Run QuietPhone from Applications. No project, terminal session, phone-side installation, cloud account or always-on service is needed for the local planner. The app has a Korean interface and understands a bounded set of Korean or US English commands. It opens in preview with its microphone off.
+
+## Install the companion
+
+Use an Apple silicon Mac running macOS 26 or later. The app needs **the matching 0.13.0 CLI**, which remains responsible for all phone operations. For the release build, get the CLI wheel, the arm64 app ZIP and checksums from [v0.13.0](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0). Verify the downloads. In the directory with the wheel, use [uv](https://docs.astral.sh/uv/) to install the CLI in a stable location.
+
+```sh
+uv tool install --python 3.12 ./quietphone-0.13.0-py3-none-any.whl
+"$HOME/.local/bin/quietphone" --version
+```
+
+If you already have a CLI or use a custom tool directory, check the executable before replacing anything. The app looks in `~/.local/bin`, `~/.grok/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin` in order. It does not search the current project. Put `QuietPhone.app` in Applications. The alpha is **ad-hoc signed and not notarized**. If macOS blocks it, build locally from the tagged source with the macOS 26 SDK or later. Keep Gatekeeper enabled.
+
+```sh
+# From the v0.13.0 checkout after the normal CLI installation
+uv run --locked python scripts/build_mac_app.py --output "$HOME/Applications/QuietPhone.app"
+"$HOME/Applications/QuietPhone.app/Contents/MacOS/QuietPhone" --self-test
+```
+
+The builder requires a new destination. `--cli PATH` only selects a CLI for the build check. The app embeds no developer machine path. The test exercises four local previews without a microphone or phone. To uninstall, quit and remove the app. If you installed the CLI as a uv tool, `uv tool uninstall quietphone` removes that copy.
+
+## First minute
+
+1. Choose **QuietPhone** and **미리보기** (preview). Select **English** or **한국어**. Type `Find Clock` and press Return. A preview confirms interpretation only.
+2. Click **음성 시작** and allow microphone access. Wait for **듣고 있어요**. Say “Find Clock”, wait for the receipt, then say “Stop”. Only final phrases are eligible. The language must already be installed for on-device dictation. Check with `quietphone voice --check --language en --json` or `--language ko`.
+3. For a real read, manually connect iPhone Mirroring on a Home Screen. Keep the pointer off the mirror. Click **iPhone 연결**. The sheet checks the app's own rights. A successful doctor run in Terminal can differ. Allow **Screen & System Audio Recording** for QuietPhone. For input, also allow **Accessibility** and install [agent-desktop](installation.md). If macOS asks, quit and reopen the app, then click **다시 확인**.
+4. Verify the displayed window ID and allow only the actions you want. The default is Home icon lookup. You may allow Clock, Settings and a return from an app just opened. Clicking **이 창 허용** uses QuietPhone's shared window approval for up to 15 minutes. The selected action list belongs to this app. Switching to preview ends this app's selection. The CLI approval has its own lifetime.
+5. Use a fresh final command after each reply. A busy session discards overlapping commands. **멈춰**, **취소**, **Stop**, Esc, ⌘. or the menu-bar stop control end listening. The optional **전역 단축키** registers Control–Option–Space while the app is open. It starts or stops voice without focusing another app. No mic starts automatically. The worker ends after 32 requests, approximately 30 seconds idle, or a refusal. A microphone session also has a three-minute cap and an eight-second utterance limit.
+
+A stop interrupts planning and blocks pending input at the next guard. It cannot retract an input already delivered. Inspect an uncertain result directly. There is no automatic replay. A new app build may need a fresh macOS permission grant.
+
+| Goal | English | 한국어 | Execution boundary |
+|---|---|---|---|
+| Locate up to eight apps | Find Clock and Settings | 시계랑 설정 찾아줘 | One approved Home Screen. Each label has its own result. |
+| Open once | Open Clock | 시계 열어줘 | Only the allowed Settings or Clock label, with an exact icon and a verified destination. |
+| Check a label | Check Timers | 알람 있어? | Only a fixed destination label after a verified open. No toggle or modification. |
+| Return | Go home | 홈 화면 | Requires a verified source and a separately allowed return. |
+| End | Stop | 멈춰 | Local even with a selected provider. |
+
+Use the language of the visible labels. A successful destination check verifies an expected label in consecutive frames. App identity, device model and changes to settings remain unverified. There is no general voice-driven sending, typing, authentication or arbitrary app launch.
+
+## Choose a planner
+
+The shortest path is the default **QuietPhone** grammar on the Mac. Explicitly selecting **agy**, **Claude Code**, **Codex** or **Grok CLI** uses that installed, signed-in CLI as a second interpreter. A supported phrase and fixed label names can reach the provider, including in preview. Account quotas, billing, logs and retention follow that CLI. The wrapper uses a separate temporary directory. It supplies no phone pixels, microphone audio, window metadata, personal messages, free-form shell instructions or OCR transcript. Other CLIs may load their own account configuration.
+
+Only a complete locally supported phrase in scope is eligible. The response must agree on the action and exact ordered targets. A mismatch, tool step in the agy stream, failed login, timeout or missing executable stops the session. A repeated intent can reuse its interpretation in this session. All screen, window and posting checks still run. A CLI cannot grant phone permissions. For agy, one [streaming conversation](https://antigravity.google/docs/cli/headless/) serves the session. Choose Gemini Neon, Carbon, Helium or Hydrogen Low, or the CLI default. The installed account determines availability.
+
+## Line protocol
+
+```sh
+printf '%s\n' 'Find Clock' 'Open Clock' 'Go home' 'Stop' | quietphone live
+```
+
+The default previews locally. For a trusted interactive terminal, run `quietphone live --events --execute --window-id ID --allow-open Clock --allow-home` after checking the approved window. Replace `ID` with its number. Repeat `--allow-open` for each explicitly approved label. Omit both action flags for reads. The default mode is parallel. Use `--mode strict` to yield to all Mac activity.
+
+`--events` adds an initial ready JSON line. It confirms worker setup, never phone readiness. Send one final UTF-8 phrase of up to 256 bytes followed by LF. Wait for the complete JSON result before sending another. Execution rejects a buffer containing a second request. Never pipe recordings, tentative transcripts or untrusted content to an executing worker. `voice --stream` and audio files remain preview-only.
+
+CLI users can select `--engine agy --model gemini-helium-low`, `--engine claude`, `--engine codex` or `--engine grok`. Only a chosen external planner may use a provider. Measure `data.voice_ms.plan` separately from `device`. The latter includes `window_check`. `data.window_checks` counts confirmation attempts. A reused interpretation has `plan_reused: true` and no new token rate. The app shows time after the last detected voice signal plus the command round trip. Startup, speech duration and idle time are excluded.

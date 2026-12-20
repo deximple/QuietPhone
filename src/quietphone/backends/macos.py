@@ -4,6 +4,7 @@ import math
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
+from time import perf_counter_ns
 from typing import Any, TypeVar
 
 from quietphone.app_pages import PageTurn
@@ -90,6 +91,8 @@ class MacPlatform:
     def __init__(self, services: MacServices) -> None:
         self._services = services
         self.submitted_count = 0
+        self.window_checks = 0
+        self.window_check_ns = 0
         self._last_sample: FocusSample | None = None
 
     def process_running(self) -> bool:
@@ -140,7 +143,12 @@ class MacPlatform:
             self._services.prepare_reader()
 
     def confirm_window(self, window: Window) -> str:
-        return self._services.confirm_window(window)
+        started = perf_counter_ns()
+        self.window_checks += 1
+        try:
+            return self._services.confirm_window(window)
+        finally:
+            self.window_check_ns += perf_counter_ns() - started
 
     def try_lock(self) -> bool:
         return self._services.lock.try_lock()
@@ -149,10 +157,12 @@ class MacPlatform:
         self._services.end_observation()
 
     @contextmanager
-    def observation_scope(self) -> Iterator["MacPlatform"]:
+    def observation_scope(
+        self, *, window_id: int | None = None, stopped: Callable[[], bool] | None = None
+    ) -> Iterator["MacPlatform"]:
         """Scope only the helper lifetime. Every request owns its own device lock."""
         try:
-            yield _ObservationReader(self._services)
+            yield _ObservationReader(self._services, window_id, stopped)
         finally:
             with suppress(Exception):
                 self.end_observation()
@@ -303,8 +313,11 @@ class MacPlatform:
 class _ObservationReader(MacPlatform):
     """Reuse the helper across reads. All live service queries remain dynamic."""
 
-    def __init__(self, services: MacServices) -> None:
+    def __init__(self, services: MacServices, window_id: int | None, stopped: Callable[[], bool] | None) -> None:
         super().__init__(services)
+        self._window_id = window_id
+        self.requires_live_session = window_id is not None
+        self._stopped = stopped
         self._anchor: Window | None = None
         self._confirmed = False
 
@@ -315,12 +328,21 @@ class _ObservationReader(MacPlatform):
     def list_windows(self) -> list[Window]:
         # Recheck launch time along with geometry after the helper AND after OCR.
         windows = super().list_windows()
+        # Never filter multiple windows into a seemingly unique match.
+        if self._stopped is not None and self._stopped():
+            return []
+        if self._window_id is not None:
+            chosen, _ = select_mirror(windows, process_running=True)
+            if chosen is not None and chosen.window_id != self._window_id:
+                return []
         if not windows or self._services.process_epoch is None:
             return windows
         epoch = self._services.process_epoch()
         return [replace(w, process_epoch=epoch) for w in windows]
 
     def confirm_window(self, window: Window) -> str:
+        if self._window_id is not None and window.window_id != self._window_id:
+            return "window_mismatch"
         if self._services.process_epoch is not None:
             epoch = window.process_epoch
             if epoch is None or not math.isfinite(epoch) or epoch <= 0:

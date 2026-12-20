@@ -9,7 +9,7 @@
 QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾고, 승인한 대상을 한 번 누른 뒤 결과를 확인하는 명령줄 도구입니다. 다른 앱에서 글을 쓰거나 마우스를 움직여도 계속 진행합니다. 미러링 창을 직접 쓰기 시작하면 에이전트가 양보합니다.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.12.0 알파](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
+[![0.13.0 알파](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
 ![macOS 27에서 시험](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![라이선스: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -20,12 +20,20 @@ QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾�
 
 </div>
 
+## 프로젝트 없이 음성으로 제어하기
+
+[QuietPhone Mac 앱 설치와 권한 안내](docs/live.ko.md) · [속도 측정과 한계](docs/performance-0.13.md)
+
+앱을 열고 **미리보기 → 음성 시작**을 누르세요. “시계 찾아줘”라고 말하면 해석 결과가 표시됩니다. 아이폰에서 실행하려면 직접 미러링을 연결하고 **iPhone 연결**에서 창과 허용할 앱을 선택하세요. 시계 열기와 홈 복귀를 허용했다면 “시계 열어줘”, “알람 있어?”, “홈 화면”을 한 문장씩 말하고 결과를 기다립니다. “멈춰”나 Esc로 종료합니다.
+
+바로 처리하려면 **QuietPhone**을 쓰세요. **agy**에서 Gemini 모델을 고르거나 **Claude Code**, **Codex**, **Grok CLI**를 선택할 수도 있습니다. 외부 CLI에는 지원 문장이 전달되며 계정 사용량과 비용이 발생할 수 있습니다. **전역 단축키**를 켜면 앱이 실행되는 동안 다른 프로젝트에서도 ⌃⌥Space로 음성을 시작하거나 중단합니다.
+
 ## 설치
 
 [uv](https://docs.astral.sh/uv/)와 Python 3.12를 사용합니다. iPhone Mirroring을 지원하는 Apple silicon 맥의 macOS 27에서 시험했습니다.
 
 ```sh
-git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12
@@ -58,7 +66,7 @@ quietphone benchmark --synthetic --samples 6
 
 아이폰을 연결하기 전에 첫 명령으로 짧은 한·영 예문과 800 × 1732 크기의 합성 홈 화면을 점검하세요. `data.ocr.timing_ms`의 `home_first`와 `home_repeat`를 비교하면 첫 판독에 시간이 얼마나 더 걸렸는지 알 수 있습니다. `data.ocr.slow_start`가 참이면 준비 중 실기기 제한인 8초를 넘긴 구간이 있습니다. 기기 연결 항목은 아이폰 없이 실패할 수 있습니다. 두 번째 명령은 합성 홈 화면과 목록을 번갈아 읽습니다.
 
-직접 말해 보려면 `quietphone voice --check`로 한국어 모델을 확인한 뒤 `quietphone voice --listen`을 실행하세요. 듣기 안내가 나오면 한 문장을 말합니다. 마이크는 `--listen`에서만 요청합니다. macOS 26 이상, 호환되는 Swift 컴파일러와 로컬 받아쓰기 모델이 필요합니다. [음성 사용법](docs/voice.md)
+직접 말해 보려면 `quietphone voice --check`로 한국어 모델을 확인한 뒤 `quietphone voice --listen`을 실행하세요. 듣기 안내가 나오면 한 문장을 말합니다. CLI에서는 `voice --listen`만 마이크를 요청합니다. macOS 26 이상, 호환되는 Swift 컴파일러와 로컬 받아쓰기 모델이 필요합니다. [음성 사용법](docs/voice.md)
 
 ## 시작하기
 
@@ -136,6 +144,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 |---|---|---|
 | `doctor` | 권한, 보조 프로그램, 포인터 아래 창 판별을 점검합니다 | 아니요 |
 | `doctor --ocr --home` | 합성 한·영 예문과 홈 화면의 첫 판독 및 재판독 시간을 확인합니다 | 아니요 |
+| `live` | [연속 명령](docs/live.ko.md)을 처리합니다. 기본값은 미리보기입니다 | `--execute`에서 허용한 앱 열기와 홈 복귀만 |
 | `voice --stream` | 확정 문장을 한 줄씩 받아 JSON으로 미리 봅니다. `--execute`를 거절합니다 | 아니요 |
 | `voice --stdin` · `--audio FILE` · `--listen` | 한 문장을 미리 봅니다. `--listen`만 마이크를 사용합니다 | 아니요 |
 | `voice --execute` | 승인된 홈 화면에서 여러 앱을 찾거나 지정한 설정 또는 시계 앱 한 개를 엽니다 | `--allow-open`과 일치할 때만 |
@@ -228,7 +237,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 
 ## 프라이버시와 안전
 
-- 네트워크 요청, 텔레메트리, 모델 API 키가 없습니다. 글자 인식은 맥에서 합니다.
+- 기본 경로는 맥에서 글자와 음성을 인식하며 텔레메트리가 없습니다. 외부 CLI를 선택하면 미리보기에서도 지원 문구가 해당 서비스에 전달될 수 있습니다.
 - 홈 화면 확인용 이미지는 메모리에서 처리합니다. 다른 판독에서는 임시 캡처 파일을 문자 인식 전에 지웁니다. 스크린샷을 내보내는 명령은 없습니다.
 - `find`는 맞는 라벨만 돌려줍니다. `status`는 요청하지 않으면 창 제목을 숨깁니다.
 - 폰 화면의 글은 자료입니다. 화면에 적힌 지시는 따르지 않고 민감한 화면으로 거절합니다.

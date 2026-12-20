@@ -15,7 +15,11 @@ from quietphone.backends.native_vision import image_data, recognize_words
 from quietphone.backends.vision_process import Box, VisionProcess
 from quietphone.backends.windows import window_from_record
 from quietphone.capture import process_private_capture
-from quietphone.config import BUNDLE_ID, SESSION_TTL_SECONDS, VISION_TIMEOUT_SECONDS
+from quietphone.config import (
+    BUNDLE_ID,
+    SESSION_TTL_SECONDS,
+    VISION_TIMEOUT_SECONDS,
+)
 from quietphone.errors import NotDeliveredError, ObservationExpired, VisionTimeout
 from quietphone.models import FocusSample, OcrToken, Permissions, Window
 
@@ -54,6 +58,7 @@ def _live_services() -> MacServices:
                 {
                     "pid": pid,
                     "window_id": item.get("kCGWindowNumber"),
+                    "owner": item.get("kCGWindowOwnerName"),
                     "title": item.get("kCGWindowName") or "",
                     "layer": item.get("kCGWindowLayer") or 0,
                     "bundle_id": BUNDLE_ID,
@@ -201,7 +206,9 @@ def _live_services() -> MacServices:
             observer = Observer(binary, runner, __import__("os").environ)
         if observer.binary != binary:
             return "unavailable"
-        return observer.check(window.window_id)
+        # Constrain AX enumeration to the process already selected by bundle ID.
+        # A missing name keeps the original ID-only query. Never retry a failed snapshot.
+        return observer.check(window.window_id, app=getattr(window, "helper_app", None))
 
     def doctor_readers() -> dict[str, Callable[[], Any]]:
         import platform

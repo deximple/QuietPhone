@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.13.0] - 2026-12-21
+
+- Add an optional [Mac companion](docs/live.md) for bounded Korean and English speech sessions, typed commands, explicit window scopes and an opt-in global shortcut. Diagnose Mac app permissions separately from the terminal.
+- Add `live` for final phrases. Default to local preview. Choose agy with a Gemini model, Claude Code, Codex or Grok CLI explicitly. Validate every plan against the local grammar and keep phone output out of provider prompts.
+- Narrow window checks by validated app name and window ID. Use one fresh helper check for a live open, two fresh pre-press frames and two destination readings. Report helper time and call count. [Fixture and speech results](docs/performance-0.13.md).
+
 ## [0.12.0] - 2026-12-21
 
 - Pass a Unicode line to the existing keyboard without switching languages, changing the Mac input source or using the clipboard. Preserve combining marks, right-to-left scripts and joined emoji.

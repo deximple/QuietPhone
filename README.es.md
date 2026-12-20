@@ -10,7 +10,7 @@ Una herramienta de línea de comandos que permite a un agente de IA local leer y
 mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte, se niega.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.12.0 alpha](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
+[![0.13.0 alpha](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -21,7 +21,13 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
 
 </div>
 
-**Alfa 0.12.0** · Tras la [instalación](#instalación), prueba QuietPhone sin iPhone ni micrófono. Envía una frase completa en inglés o coreano por línea. Cada respuesta JSON indica la acción propuesta y las apps detectadas en la frase.
+## Control por voz desde el Mac
+
+[Instalación y permisos](docs/live.md) · [Rendimiento y límites](docs/performance-0.13.md)
+
+Abre QuietPhone y prueba «Find Clock» en la vista previa. La interfaz está en coreano y la voz admite coreano e inglés de EE. UU. Para usar el teléfono, conecta la duplicación manualmente y confirma la ventana y las acciones permitidas. La interpretación es local por defecto. Si eliges agy (Gemini), Claude Code, Codex o Grok CLI, las instrucciones admitidas pueden llegar al proveedor y consumir cuota.
+
+**Alfa 0.13.0** · Tras la [instalación](#instalación), prueba QuietPhone sin iPhone ni micrófono. Envía una frase completa en inglés o coreano por línea. Cada respuesta JSON indica la acción propuesta y las apps detectadas en la frase.
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
@@ -83,7 +89,7 @@ La app puede volver a la última página visitada. QuietPhone envía un solo toq
 | **Te cede el paso** | Antes de enviar el toque, comprueba si la ventana duplicada está en primer plano, tiene el foco del teclado o está bajo el puntero. En cualquiera de esos casos se detiene. |
 | **Pulsa solo lo que nombraste** | `tap --text "Allow"` necesita una etiqueta que sea exactamente «Allow». No pulsará «Don't Allow». Si hay dos coincidencias, se niega en vez de adivinar. |
 | **Distingue el envío del resultado** | `submitted` indica que se ha enviado el toque. Comprueba el cambio en el iPhone con `verify`. Si no se sabe si el toque ha llegado, QuietPhone nunca lo reenvía. |
-| **Se queda en tu Mac** | OCR en el dispositivo. Sin nube, sin telemetría, sin clave de API de ningún modelo. Las capturas se borran antes de que el comando termine. |
+| **OCR local** | Las capturas se procesan en el Mac y se eliminan antes de devolver el resultado. |
 
 ## Míralo en acción
 
@@ -118,7 +124,7 @@ Primero apruebas la ventana con `session confirm`. La aprobación dura 15 minuto
 **Requisitos:** un Mac que ejecute Duplicación del iPhone, [uv](https://docs.astral.sh/uv/) y Python 3.12. Desarrollado y probado en macOS 27 con chip de Apple.
 
 ```bash
-git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
@@ -155,6 +161,7 @@ Repite `--expect` para exigir que todas las etiquetas aparezcan juntas. Si algun
 | Comando | Qué hace | Envía entrada |
 |---|---|---|
 | `doctor --ocr --home` · `benchmark --synthetic` | Prueba el reconocimiento de texto con imágenes generadas | No |
+| `live` | [Sesión con varias órdenes](docs/live.md). Vista previa por defecto | Solo acciones autorizadas con `--execute` |
 | `voice --stream` | Interpreta una frase por línea en inglés o coreano sin micrófono ni ejecución | No |
 | `voice --listen` | Escucha una frase con el micrófono y muestra una vista previa | No |
 | `observe --home` · `benchmark --home` | Verifica varios iconos o mide la lectura de una pantalla de inicio autorizada | No |
@@ -242,7 +249,7 @@ A raíz de ese fallo, QuietPhone avisa a la app de duplicación de que está act
 
 ## Privacidad y seguridad
 
-- Sin peticiones de red, sin telemetría y sin clave de API de ningún modelo. El OCR se ejecuta en el Mac.
+- El OCR y el reconocimiento de voz son locales. Un CLI externo puede enviar frases admitidas al proveedor, incluso en la vista previa.
 - Una captura vive en una carpeta temporal privada y se borra antes de que el comando termine. No existe un comando de captura de pantalla.
 - `find` devuelve solo las etiquetas que coinciden. `status` oculta el título de la ventana salvo que lo pidas.
 - QuietPhone trata el texto del teléfono como datos y rechaza las instrucciones escritas en la pantalla por considerarlas sensibles.
