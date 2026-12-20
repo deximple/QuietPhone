@@ -1,24 +1,24 @@
 # Live commands on a Mac
 
-[한국어](live.ko.md) · [Measurements and limits](performance-0.13.md) · [One-shot voice commands](voice.md)
+[한국어](live.ko.md) · [Measurements and limits](performance-0.13.1.md) · [One-shot voice commands](voice.md)
 
 Run QuietPhone from Applications. No project, terminal session, phone-side installation, cloud account or always-on service is needed for the local planner. The app has a Korean interface and understands a bounded set of Korean or US English commands. It opens in preview with its microphone off.
 
 ## Install the companion
 
-Use an Apple silicon Mac running macOS 26 or later. The app needs **the matching 0.13.0 CLI**, which remains responsible for all phone operations. Get the arm64 app ZIP and checksums from [v0.13.0](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0). Verify the download and move the app into Applications. **Settings (⌘,) → QuietPhone** checks the installed version. **앱 전용 CLI 설치** installs the bundled wheel with [uv](https://docs.astral.sh/uv/getting-started/installation/). This may download Python 3.12 and dependencies. It preserves your existing terminal tools. The companion prefers the private installation under `~/Library/Application Support/QuietPhone/CLI/0.13.0`.
+Use an Apple silicon Mac running macOS 26 or later. The app needs **the matching 0.13.1 CLI**, which remains responsible for all phone operations. Get the arm64 app ZIP and checksums from [v0.13.1](https://github.com/deximple/QuietPhone/releases/tag/v0.13.1). Verify the download and move the app into Applications. **Settings (⌘,) → QuietPhone** checks the installed version. **앱 전용 CLI 설치** installs the bundled wheel with [uv](https://docs.astral.sh/uv/getting-started/installation/). This may download Python 3.12 and dependencies. It preserves your existing terminal tools. The companion prefers the private installation under `~/Library/Application Support/QuietPhone/CLI/0.13.1`.
 
 For a CLI also available in a terminal, download the separate wheel and run the following commands.
 
 ```sh
-uv tool install --python 3.12 ./quietphone-0.13.0-py3-none-any.whl
+uv tool install --python 3.12 ./quietphone-0.13.1-py3-none-any.whl
 "$HOME/.local/bin/quietphone" --version
 ```
 
 If you already have a CLI or use a custom tool directory, check the executable before replacing anything. The app looks in `~/.local/bin`, `~/.grok/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin` in order. It does not search the current project. Check signing and notarization status in the release notes. If macOS blocks it, build locally from the tagged source with the macOS 26 SDK or later. Keep Gatekeeper enabled.
 
 ```sh
-# From the v0.13.0 checkout after the normal CLI installation
+# From the v0.13.1 checkout after the normal CLI installation
 uv run --locked python scripts/build_mac_app.py --output "$HOME/Applications/QuietPhone.app"
 "$HOME/Applications/QuietPhone.app/Contents/MacOS/QuietPhone" --self-test
 ```
@@ -46,6 +46,12 @@ A stop interrupts planning and blocks pending input at the next guard. It cannot
 | End | Stop | 멈춰 | Local even with a selected provider. |
 
 Use the language of the visible labels. A successful destination check verifies an expected label in consecutive frames. App identity, device model and changes to settings remain unverified. There is no general voice-driven sending, typing, authentication or arbitrary app launch.
+
+### When Accessibility appears to be on
+
+The connection panel refreshes missing permissions when you return from System Settings. Window inspection and permission to post input are reported separately. If inspection is enabled and posting is missing, use **입력 권한 요청**. An older locally signed build may still be listed. Check **Finder에서 QuietPhone 보기** for the installed app. If necessary, remove only its outdated Accessibility entry and add the current app. Leave other grants intact.
+
+Live Clock opens require all four bottom tabs in order, with stable positions in two consecutive frames. A page heading can repeat one name. The heading and its matching tab are excluded from the Home anchor. If the effect is uncertain, check the phone directly and do not repeat the input.
 
 ## Choose a planner
 
@@ -79,3 +85,9 @@ The default previews locally. For a trusted interactive terminal, run `quietphon
 `--events` adds an initial ready JSON line. It confirms worker setup, never phone readiness. Send one final UTF-8 phrase of up to 256 bytes followed by LF. Wait for the complete JSON result before sending another. Execution rejects a buffer containing a second request. Never pipe recordings, tentative transcripts or untrusted content to an executing worker. `voice --stream` and audio files remain preview-only.
 
 CLI users can select `--engine agy --model gemini-helium-low`, `--engine claude`, `--engine codex` or `--engine grok`. Only a chosen external planner may use a provider. Measure `data.voice_ms.plan` separately from `device`. The latter includes `window_check`. `data.window_checks` counts confirmation attempts. A reused interpretation has `plan_reused: true` and no new token rate. The app shows time after the last detected voice signal plus the command round trip. Startup, speech duration and idle time are excluded.
+
+### Reading a verified open
+
+The optional `data.voice_ms.tap_up` and `first_frame` fields are milliseconds from the worker receiving the final phrase. They mark completion of the host's up event and the first full capture in the pair that verified the destination. Neither establishes when the phone displayed its first changed pixel. Missing, out-of-order and unverified times are omitted.
+
+The Mac app starts at the last above-threshold audio buffer, or at dispatch for typed input. It includes speech finalization for voice. **탭 전송** and **첫 화면** include the unallocated app-to-worker round trip, so the app marks both upper bounds with **≤**. **확인 완료** ends when the app receives the verified result. The values are cumulative. Warm-up and speech duration are excluded.

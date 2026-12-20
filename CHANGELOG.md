@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1] - 2026-12-21
+
+- Verify a live Clock open using two complete, stable rows of bottom tabs. A repeated page heading cannot become the anchor for Home. Other duplicate targets still stop the action.
+- Capture fresh live frames in memory. Overlap up to 75 ms of sampled conflict checks with recognition in parallel mode. Keep the last wait, both pre-press checks and independent destination readings.
+- Show tap submission and the first confirmed frame separately from receipt time. Refresh the permission panel after returning from System Settings and distinguish window access from event posting.
+- Publish [generated fixtures and timings](docs/performance-0.13.1.md) with missed readings retained. The comparison covers screen reading only.
+
 ## [0.13.0] - 2026-12-21
 
 - Add an optional [Mac companion](docs/live.md) for bounded Korean and English speech sessions, typed commands, explicit window scopes and an opt-in global shortcut. Diagnose Mac app permissions separately from the terminal.

@@ -8,6 +8,7 @@ struct FinalPhrase: Sendable {
     let confidence: Double
     let began: Double
     let tail: Double
+    let signalEnded: Double
 
     var reliable: Bool { confidence >= 0.60 && !text.isEmpty }
 

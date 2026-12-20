@@ -1,23 +1,23 @@
 # Mac 앱에서 음성으로 아이폰 제어하기
 
-[English](live.md) · [성능 측정과 한계](performance-0.13.md)
+[English](live.md) · [성능 측정과 한계](performance-0.13.1.ko.md)
 
 프로젝트나 터미널을 열지 않고 QuietPhone을 실행하세요. 처음에는 **미리보기**가 선택되고 마이크는 꺼져 있습니다. 아이폰에 별도 앱을 설치할 필요가 없습니다.
 
 ## 설치
 
-Apple silicon Mac과 macOS 26 이상이 필요합니다. [0.13.0 릴리스](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)에서 Mac 앱 ZIP을 받으세요. 체크섬을 확인하고 압축을 푼 앱을 응용 프로그램 폴더에 넣습니다. **설정(⌘,) → QuietPhone**을 열고 버전을 확인하세요. 같은 버전의 CLI가 있으면 바로 사용합니다.
+Apple silicon Mac과 macOS 26 이상이 필요합니다. [0.13.1 릴리스](https://github.com/deximple/QuietPhone/releases/tag/v0.13.1)에서 Mac 앱 ZIP을 받으세요. 체크섬을 확인하고 압축을 푼 앱을 응용 프로그램 폴더에 넣습니다. **설정(⌘,) → QuietPhone**을 열고 버전을 확인하세요. 같은 버전의 CLI가 있으면 바로 사용합니다.
 
-**앱 전용 CLI 설치**를 누르면 ZIP에 포함된 휠로 별도 설치합니다. [uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요하며, Python 3.12와 필요한 패키지를 내려받을 수 있습니다. 터미널의 기존 CLI는 유지됩니다. 이 앱은 `~/Library/Application Support/QuietPhone/CLI/0.13.0`의 전용 설치를 먼저 찾습니다.
+**앱 전용 CLI 설치**를 누르면 ZIP에 포함된 휠로 별도 설치합니다. [uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요하며, Python 3.12와 필요한 패키지를 내려받을 수 있습니다. 터미널의 기존 CLI는 유지됩니다. 이 앱은 `~/Library/Application Support/QuietPhone/CLI/0.13.1`의 전용 설치를 먼저 찾습니다.
 
 터미널에서도 사용하려면 릴리스의 휠을 별도로 다운로드하고 다음 명령으로 설치할 수 있습니다.
 
 ```sh
-uv tool install --python 3.12 ./quietphone-0.13.0-py3-none-any.whl
+uv tool install --python 3.12 ./quietphone-0.13.1-py3-none-any.whl
 "$HOME/.local/bin/quietphone" --version
 ```
 
-이미 설치한 CLI가 있으면 경로와 버전을 먼저 확인하세요. 앱은 `~/.local/bin`, `~/.grok/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` 순서로 실행 파일을 찾습니다. 배포본의 서명과 Apple 공증 상태는 릴리스 노트에서 확인하세요. macOS가 실행을 차단하면 보안 설정을 유지하고 0.13.0 소스에서 직접 빌드하세요. macOS 26 이상의 SDK가 필요합니다.
+이미 설치한 CLI가 있으면 경로와 버전을 먼저 확인하세요. 앱은 `~/.local/bin`, `~/.grok/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` 순서로 실행 파일을 찾습니다. 배포본의 서명과 Apple 공증 상태는 릴리스 노트에서 확인하세요. macOS가 실행을 차단하면 보안 설정을 유지하고 0.13.1 소스에서 직접 빌드하세요. macOS 26 이상의 SDK가 필요합니다.
 
 ```sh
 # 프로젝트에서 실행합니다. 기존 앱을 덮어쓰지 않습니다.
@@ -45,6 +45,12 @@ uv run --locked python scripts/build_mac_app.py --output "$HOME/Applications/Qui
 
 **전역 단축키**를 켜면 앱이 실행되는 동안 ⌃⌥Space로 시작하거나 중단합니다. 메뉴 막대의 QP, Esc 또는 ⌘.로도 중단할 수 있습니다. 이미 전달한 동작은 취소할 수 없습니다. 처리 중 겹친 일반 명령은 예약하지 않습니다. 약 30초 동안 입력이 없거나 32건을 처리하면 세션이 끝납니다. 마이크는 한 번에 최대 3분, 한 문장은 최대 8초입니다. 불확실한 결과를 자동으로 재시도하지 않습니다.
 
+### 손쉬운 사용이 켜져 있는데도 경고가 뜰 때
+
+시스템 설정에서 **QuietPhone**으로 돌아오면 열려 있는 연결 창이 권한을 다시 확인합니다. **창 확인 허용됨 · 입력 권한 필요**가 표시되면 **입력 권한 요청**을 눌러 macOS에서 승인하세요. 이전에 임시 서명으로 빌드한 앱을 사용했다면 목록의 항목이 설치한 앱과 다를 수 있습니다. **Finder에서 QuietPhone 보기**로 현재 앱의 위치를 확인한 뒤, 필요한 경우 손쉬운 사용에서 이전 QuietPhone 항목만 제거하고 현재 앱을 추가하세요. 다른 앱이나 화면 기록 권한을 초기화할 필요는 없습니다.
+
+시계 화면은 하단 네 탭이 두 번 연속 같은 순서와 위치로 보여야 열기 성공으로 표시됩니다. 상단 제목과 중복되는 탭 이름은 홈 복귀의 기준으로 사용하지 않습니다. 확인에 실패하면 직접 아이폰을 확인하고 같은 명령을 반복하지 마세요.
+
 ## CLI 연결
 
 1. **QuietPhone → 설정…** 또는 사이드바의 톱니바퀴를 누릅니다. **agy**, **Claude Code**, **Codex**, **Grok CLI** 중 사용할 도구를 선택하세요.
@@ -69,6 +75,14 @@ uv run --locked python scripts/build_mac_app.py --output "$HOME/Applications/Qui
 agy에서 응답 단계의 출력 토큰 수와 시간을 모두 제공하면 앱에 초당 토큰 수가 표시됩니다. 추론 토큰이 포함될 수 있습니다. 응답 속도가 높아도 프로세스 시작과 첫 응답을 기다리는 시간은 길 수 있습니다.
 
 동일한 세션에서 같은 명령은 일치가 확인된 해석을 재사용합니다. 창과 아이콘은 매번 새로 확인합니다. **음성 확정**은 마지막 음성 신호 이후의 시간이고, **CLI 해석**에는 모델 대기가 포함됩니다. **기기 확인**은 창 확인과 실제 명령 처리 구간입니다. **왕복**은 음성 확정과 명령 전송부터 결과 수신까지를 합한 값입니다. 앱 시작과 말하는 시간은 제외합니다.
+
+앱 열기가 확인되면 **음성 확정 → 탭 전송 → 첫 화면 → 확인 완료**가 표시됩니다. 각 값은 마지막 음성 신호를 기준으로 한 경과 시간입니다. 합산하지 마세요. 직접 입력한 명령은 전송 시점을 기준으로 합니다.
+
+- **탭 전송**은 Mac이 누르기와 떼기 이벤트를 모두 보낸 시점입니다.
+- **첫 화면**은 같은 목적지가 연속으로 확인된 두 화면 중 첫 번째 캡처가 끝난 시점입니다. 아이폰에서 픽셀이 실제로 바뀐 시각과는 차이가 있습니다.
+- **≤** 표시에는 앱과 CLI 사이의 왕복 지연이 포함돼 실제 구간의 상한을 나타냅니다. **확인 완료**는 앱이 두 번째 확인 결과를 받은 시점입니다.
+
+CLI의 `data.voice_ms.tap_up`과 `first_frame`은 명령 해석 시작부터의 밀리초입니다. 확인된 열기에 유효한 측정값이 있을 때만 나옵니다.
 
 ## 터미널에서 미리 보기
 

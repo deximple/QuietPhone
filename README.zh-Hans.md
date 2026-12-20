@@ -10,7 +10,7 @@
 而你可以继续在别的 App 里打字。如果做不到不打扰你，它就拒绝执行。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.13.0 alpha](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
+[![0.13.1 alpha](https://img.shields.io/badge/v0.13.1-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.1)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -23,11 +23,11 @@
 
 ## 在 Mac 上连续使用语音指令
 
-[安装与权限](docs/live.md) · [性能与限制](docs/performance-0.13.md)
+[安装与权限](docs/live.md) · [性能与限制](docs/performance-0.13.1.md)
 
 打开 QuietPhone，在预览中试说 “Find Clock”。界面为韩语，语音支持韩语和美式英语。要操作真机，请手动连接镜像，确认窗口和允许的操作。默认在 Mac 本机解析。选择 agy（Gemini）、Claude Code、Codex 或 Grok CLI 后，支持的指令可能会传给对应服务并消耗账户额度。
 
-**0.13.0 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
+**0.13.1 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
@@ -124,7 +124,7 @@ App 可能恢复上次浏览的页面。QuietPhone 只轻点一次，连续两�
 **要求：** 一台能运行 iPhone 镜像的 Mac、[uv](https://docs.astral.sh/uv/) 和 Python 3.12。在 Apple 芯片的 macOS 27 上开发和测试。
 
 ```bash
-git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.1 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12

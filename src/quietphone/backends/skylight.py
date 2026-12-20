@@ -114,8 +114,8 @@ def post_tap(
     pause: Callable[[float], None] = _no_pause,
     monotonic: Callable[[], float] = time.monotonic,
     taken_over: Callable[[], bool] | None = None,
-) -> None:
-    """Prepare the app, post one down and one up, then release the app.
+) -> int:
+    """Return the host timestamp after the up record, only if the full sequence succeeds.
 
     Probe before preparation and throughout all pauses. Before a positioned
     down a veto prevents the tap. Once down is attempted, failures are unknown.
@@ -142,7 +142,9 @@ def post_tap(
             finally:
                 # Even a takeover ends the press. Never repeat a failed up.
                 poster.post_record(serial, encode_mouse_record(MOUSE_UP, window_id, gx, gy, lx, ly))
+            up_ns = time.perf_counter_ns()
             guarded_pause(TAP_SETTLE_SECONDS)
+            return up_ns
         except Exception as exc:
             raise DeliveryUnknownError("The press may have reached the mirror.") from exc
     finally:

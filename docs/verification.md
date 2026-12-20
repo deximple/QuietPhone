@@ -4,7 +4,7 @@ The automated suite uses simulated events and generated images. The [v0.1 hardwa
 
 ## Live voice and window checks
 
-See [0.13 measurements](performance-0.13.md) for synthetic speech, an actual agy preview and an offscreen AppKit fixture. The app self-test sends four local previews through its real CLI pipe. None of these certifies physical microphone recognition or phone performance.
+The [0.13.1 reader study](performance-0.13.1.md) covers generated frame pairs, warning recognition and the separate caption reference. See [0.13 measurements](performance-0.13.md) for synthetic speech, an actual agy preview and an offscreen AppKit fixture. The app self-test sends four local previews through its real CLI pipe. None of these certifies physical microphone recognition or phone performance.
 
 ## Unicode drafts
 

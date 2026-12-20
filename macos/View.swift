@@ -145,17 +145,35 @@ private struct Report: View {
                 }
             }.font(.system(size: 13, weight: .medium))
             HStack(spacing: 0) {
-                time("음성 확정", record.voice)
-                time("CLI 해석", record.plan)
-                time("기기 확인", record.phone)
-                time("왕복", record.elapsed).help("음성 확정과 명령 전송부터 결과 수신까지의 시간입니다. 세션 준비 시간은 제외합니다.")
+                if let marks = record.milestones {
+                    let origin = record.voice == nil ? "명령 전송" : "마지막 음성 신호"
+                    if let voice = record.voice {
+                        time("음성 확정", voice)
+                    } else {
+                        time("CLI 해석", record.plan)
+                    }
+                    time("탭 전송", marks.tap, upper: true)
+                        .help("\(origin)부터 Mac에서 탭 전송이 끝날 때까지의 상한입니다.")
+                    time("첫 화면", marks.frame, upper: true)
+                        .help("\(origin)부터 같은 목적지를 연속 확인한 두 화면 중 첫 화면의 캡처 완료까지의 상한입니다.")
+                    time("확인 완료", record.elapsed)
+                        .help("\(origin)부터 두 번째 화면을 확인하고 결과를 받을 때까지입니다. 세션 준비 시간은 제외합니다.")
+                } else {
+                    time("음성 확정", record.voice)
+                    time("CLI 해석", record.plan)
+                    time("기기 확인", record.phone)
+                    time("왕복", record.elapsed)
+                        .help("마지막 음성 신호 또는 명령 전송부터 결과 수신까지입니다. 세션 준비 시간은 제외합니다.")
+                }
             }
         }
     }
-    func time(_ name: String, _ value: Double?) -> some View {
+    func time(_ name: String, _ value: Double?, upper: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(name).font(.system(size: 11)).foregroundStyle(Color.secondaryQP)
-            Text(ms(value)).font(.system(size: 15, weight: .medium, design: .monospaced))
+            Text(upper ? value.map { String(format: "≤ %.0f ms", $0.rounded(.up)) } ?? "–" : ms(value))
+                .font(.system(size: 15, weight: .medium, design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.85)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

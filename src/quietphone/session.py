@@ -29,7 +29,7 @@ from quietphone.config import (
 )
 from quietphone.conflict import ConflictWatch
 from quietphone.discovery import select_mirror, title_class
-from quietphone.expectations import Verification
+from quietphone.expectations import OpenTiming, Verification
 from quietphone.focus import (
     focus_known,
     focus_report,
@@ -89,7 +89,7 @@ class Platform(Protocol):
         self, window: Window, action: str, value: str | None, probe: Callable[[], None]
     ) -> None: ...
 
-    def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None: ...
+    def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> int | None: ...
 
     def try_lock(self) -> bool: ...
 
@@ -1067,9 +1067,11 @@ def _guard_focus(
     *,
     mode: str,
     watch: ConflictWatch | None = None,
+    captured_ns: int | None = None,
 ) -> tuple[list[FocusSample], dict[str, Any] | None]:
     samples = [baseline]
-    for _ in range(FOCUS_GUARD_SAMPLES):
+    covered = watch.covered_intervals(captured_ns) if mode == "parallel" and watch else 0
+    for _ in range(FOCUS_GUARD_SAMPLES - covered):
         failed = _observe_guard(platform, baseline, window, command, samples, mode=mode, watch=watch)
         if failed is not None:
             return samples, failed
@@ -1250,6 +1252,7 @@ def _verify_after_tap(
     receipt: dict[str, Any],
     verification: Verification,
     timeout: float,
+    timing: OpenTiming | None,
 ) -> dict[str, Any]:
     """Read-only phase under the original lock. No return path can resubmit a press."""
 
@@ -1278,6 +1281,7 @@ def _verify_after_tap(
     try:
         deadline = platform.monotonic() + timeout
         poll.deadline = deadline
+        previous_capture_ns = None
         while platform.monotonic() < deadline:
             blocked = _commit_gate(platform, window, baseline, "tap", mode, watch, guarded)
             if blocked is not None:
@@ -1288,6 +1292,7 @@ def _verify_after_tap(
             if captured >= deadline:
                 break
             verification.readings += 1
+            poll.captured_ns = None
             tokens, blocked = _read_screen(platform, window, "tap", watch, baseline, guarded, poll=poll)
             if blocked is not None:
                 return finish(blocked["code"])
@@ -1297,6 +1302,10 @@ def _verify_after_tap(
             if platform.monotonic() > deadline:
                 break
             failure = verification.observe(tokens)
+            if timing is not None and verification.matched and failure is None:
+                # Only the first frame of the *successful* adjacent pair counts.
+                timing.first_frame_ns = previous_capture_ns
+            previous_capture_ns = poll.captured_ns if verification.previous else None
             if verification.previous:
                 poll.clear()  # A second positive needs independent OCR.
             if failure or verification.matched:
@@ -1337,6 +1346,7 @@ def tap_text(
     expect_any: tuple[str, ...] = (),
     timeout: float | None = None,
     home_layout: Callable[[list[OcrToken], Window], bool] | None = None,
+    timing: OpenTiming | None = None,
 ) -> dict[str, Any]:
     expected = expect or expect_any
     if (
@@ -1361,7 +1371,13 @@ def tap_text(
     rejected = _accept_mode(platform, "tap", mode)
     if rejected is not None:
         return rejected
-    watch = ConflictWatch() if mode == "parallel" else None
+    # Only a pinned, parallel live Home open samples while its first frame is
+    # recognized. No cached reads and no credit for elapsed time without ticks.
+    overlap = (
+        mode == "parallel" and home_layout is not None and timing is not None
+        and getattr(platform, "requires_live_session", False)
+    )
+    watch = ConflictWatch(track_guard=overlap) if mode == "parallel" else None
 
     def body() -> dict[str, Any]:
         start = perf_counter()
@@ -1377,7 +1393,8 @@ def tap_text(
                 retry_safe=False,
             )
         preflight = perf_counter()
-        tokens, blocked = _read_screen(platform, window, "tap", watch, baseline)
+        first = FramePoll(measure_only=True) if overlap else None
+        tokens, blocked = _read_screen(platform, window, "tap", watch, baseline, poll=first)
         if blocked is not None:
             return blocked
         present = _expectation_present(tokens, expected)
@@ -1448,7 +1465,8 @@ def tap_text(
             if restale is not None:
                 return restale
         guarded, guard_failure = _guard_focus(
-            platform, baseline, window, "tap", mode=mode, watch=watch
+            platform, baseline, window, "tap", mode=mode, watch=watch,
+            captured_ns=first.captured_ns if first is not None else None,
         )
         if guard_failure is not None:
             return guard_failure
@@ -1471,7 +1489,7 @@ def tap_text(
 
         resolved_at = perf_counter()
         try:
-            platform.submit_tap(window, point[0], point[1], probe)
+            up_ns = platform.submit_tap(window, point[0], point[1], probe)
         except (errors.DeliveryUnknownError, KeyboardInterrupt):
             return refusal(
                 "tap",
@@ -1502,6 +1520,12 @@ def tap_text(
         try:
             delivered = perf_counter()
             if expected:
+                verification = Verification(expected, bool(expect_any))
+                if home_layout is not None and query in ("Clock", "시계"):
+                    from quietphone.clock_tabs import CLOCK_TABS, ClockVerification
+
+                    if expect_any == CLOCK_TABS[query]:
+                        verification = ClockVerification(expected, window)
                 receipt = _verify_after_tap(
                     platform,
                     window,
@@ -1510,9 +1534,12 @@ def tap_text(
                     mode,
                     watch,
                     receipt,
-                    Verification(expected, bool(expect_any)),
+                    verification,
                     timeout if timeout is not None else 5.0,
+                    timing,
                 )
+                if timing is not None and receipt["ok"] and receipt["effect"] == "verified":
+                    timing.tap_up_ns = up_ns
             receipt["data"]["timing_ms"] = _timing(start, preflight, resolved_at, delivered)
             return receipt
         except Exception:

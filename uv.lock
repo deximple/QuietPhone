@@ -323,7 +323,7 @@ wheels = [
 
 [[package]]
 name = "quietphone"
-version = "0.13.0"
+version = "0.13.1"
 source = { editable = "." }
 dependencies = [
     { name = "pyobjc-framework-applicationservices", marker = "sys_platform == 'darwin'" },

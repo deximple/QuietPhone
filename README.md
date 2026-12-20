@@ -9,7 +9,7 @@
 QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and icons, tap an approved target once, then check the result. Keep typing in another app. When you take over the mirror, the agent yields.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.13.0 alpha](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
+[![0.13.1 alpha](https://img.shields.io/badge/v0.13.1-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.1)
 ![macOS 27 tested](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -24,14 +24,16 @@ QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and ic
 
 Use the [QuietPhone Mac app](docs/live.md) to choose a CLI, speak several commands and stop with **Stop** or Esc. Start in preview. To use your phone, connect iPhone Mirroring yourself, approve its window and allow only the actions you need. Try **Find Clock → Open Clock → Check Timers → Go home**. Wait for the result after each phrase. The interface is Korean. Speech supports Korean and US English.
 
-The [Mac ZIP](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0) includes a matching CLI wheel. Open **Settings (⌘,)** to set it up with uv. Local QuietPhone is the fastest path. Choose **agy**, **Claude Code**, **Codex** or **Grok CLI** in [CLI settings](docs/live.md#connect-a-cli), check the login, then select a model and reasoning effort. This may use provider quota. [Setup and app permissions](docs/live.md#first-minute) · [Measured latency and limits](docs/performance-0.13.md)
+The [Mac ZIP](https://github.com/deximple/QuietPhone/releases/tag/v0.13.1) includes a matching CLI wheel. Open **Settings (⌘,)** to set it up with uv. Local QuietPhone is the fastest path. Choose **agy**, **Claude Code**, **Codex** or **Grok CLI** in [CLI settings](docs/live.md#connect-a-cli), check the login, then select a model and reasoning effort. This may use provider quota. [Setup and app permissions](docs/live.md#first-minute) · [Measured latency and limits](docs/performance-0.13.1.md)
+
+**New in 0.13.1** · A live Clock open checks the four bottom tabs twice, even when a tab name also appears in the title. The app separates tap submission from confirmed screen changes. On [generated windows](docs/performance-0.13.1.md) the median for a correct two-icon reading fell from 199 to 160 ms. Phone Harness was faster at the separate one-caption task.
 
 ## Install
 
 Use [uv](https://docs.astral.sh/uv/) and Python 3.12 on a Mac that supports iPhone Mirroring. QuietPhone has been tested on Apple silicon running macOS 27.
 
 ```sh
-git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.1 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12

@@ -1,8 +1,15 @@
-# QuietPhone performance plan after 0.13
+# QuietPhone performance plan after 0.13.1
 
 [0.11 evidence](performance-0.11.md) · [한국어](performance-0.11.ko.md) · [Previous plan](performance-plan-0.11.md)
 
 The next milestone is a reliable first Home read and a fair device comparison. Test one idea and one focused revision per bottleneck. Retain improvements only with matching answers and the original refusals. Publish failures, including setup failures. Move uncertain results forward with the measured limit and the next experiment.
+
+## After the [0.13.1 fresh-frame study](performance-0.13.1.md)
+
+1. Use the first full capture and the second reading as separate timing bins. Measure the initial agent-desktop session start and the first interactive window check independently. Starting an empty session alone did little on the local fixture. Avoid paying for another snapshot before the command.
+2. On the generated single-caption task, first reach the reference median of 66.048 ms while retaining every warning and both icon locations. A 100× target would mean 0.660 ms. The measured capture time alone exceeds that budget. Keep changes to a single measured bottleneck and retest the independent light and dark cases.
+3. Benchmark the last audio buffer, final text, host submission, first verified capture and receipt on separately approved commands. Instrument the time of interruption independently. A stop time cannot serve as a successful latency. A background driver that requests foreground ownership is unsuitable for repeated shared-Mac trials. Use an isolated device fixture for future comparisons or keep the comparison read-only.
+4. Measure the cost of incomplete first animation frames before changing the verification cadence. Keep two fresh positive destination readings, stable geometry and no replay. Test the heading and tab layout in both languages and across clock tabs, including weak or missing labels.
 
 ## 0.14 priorities after [the 0.13 checks](performance-0.13.md)
 

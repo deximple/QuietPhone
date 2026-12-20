@@ -1,5 +1,9 @@
 # Roadmap
 
+## v0.13.1, live open timing and Clock recognition
+
+Track when a tap is submitted and when the first verified frame arrives. The [fresh-frame study](docs/performance-0.13.1.md) separates capture time from recognition, including misses and duplicate-title handling.
+
 ## v0.13.0, live Mac commands
 
 Start and stop a bounded voice session from the [Mac app](docs/live.md). The local planner, optional CLI interpreters and timed window checks share the existing input gates. [Measurements](docs/performance-0.13.md) · [Next steps toward 100×](docs/performance-next.md)

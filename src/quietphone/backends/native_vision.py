@@ -72,7 +72,7 @@ def recognize_words(
         return _detail_vision(
             image, width, height, box_local, box_zoom=1 if kind == "caption" else 6
         )
-    if kind in {"auto", "system"}:
+    if kind in {"auto", "system", "fixed"}:
         request_type, handler_type = _text_classes()
     else:
         # Chat needs the range metadata in the full wrapper.

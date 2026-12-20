@@ -99,7 +99,7 @@ private struct Endpoint {
     var silent = 0
     var count = 0
 
-    private var lastSignal: Double?
+    private(set) var lastSignal: Double?
 
     static func hasSignal(_ chunk: [Int16]) -> Bool {
         !chunk.isEmpty && chunk.reduce(0.0) { $0 + Double($1) * Double($1) }
@@ -291,10 +291,10 @@ func analyzeLive(_ language: Locale, feed: MicrophoneFeed) async throws -> Final
         throw SpeechFailure.noPhrase
     }, retainSamples: false)
     try Task.checkCancellation()
-    guard let endpoint = transcript.endpoint else { throw SpeechFailure.invalid }
+    guard let endpoint = transcript.endpoint, let ended = endpoint.lastSignal else { throw SpeechFailure.invalid }
     let timing = try endpoint.timing(at: now())
     return FinalPhrase(text: transcript.text, confidence: transcript.confidence,
-                       began: began, tail: timing["tail_ms"] ?? 0)
+                       began: began, tail: timing["tail_ms"] ?? 0, signalEnded: ended)
 }
 
 func analyzeSample(_ language: Locale) async throws -> FinalPhrase {

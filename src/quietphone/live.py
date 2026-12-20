@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from quietphone import __version__, errors, planners
 from quietphone.config import MAX_PHRASE_BYTES, OBSERVE_MAX_REQUESTS
+from quietphone.expectations import OpenTiming
 from quietphone.line_stream import lines, write_reply
 from quietphone.models_cli import selection
 from quietphone.results import make_result, refusal
@@ -137,7 +138,9 @@ class Conversation:
         if not isinstance(platform, MacPlatform):
             return _denied(errors.UNSUPPORTED_OS, "A Mac is required for device work.")
         self.reader = self.stack.enter_context(
-            platform.observation_scope(window_id=self.args.window_id, stopped=self.stop.is_set)
+            platform.observation_scope(
+                window_id=self.args.window_id, stopped=self.stop.is_set, live_frames=True
+            )
         )
         self.grid = HomeGrid()
         return None
@@ -219,7 +222,10 @@ class Conversation:
             before = perf_counter_ns()
             checks = self.reader.window_checks if self.reader is not None else 0
             window_ns = self.reader.window_check_ns if self.reader is not None else 0
-            result = self._device(intent)
+            marks = OpenTiming() if intent.action == "open" else None
+            result = self._device(intent, marks)
+            if marks and result["ok"] and result["effect"] == "verified":
+                timing.update(marks.offsets(started, perf_counter_ns()))
             timing["device"] = _ms(before)
             if self.reader is not None:
                 result["data"]["window_checks"] = self.reader.window_checks - checks
@@ -242,7 +248,7 @@ class Conversation:
             )
         return result
 
-    def _device(self, intent: Intent) -> Reply:
+    def _device(self, intent: Intent, marks: OpenTiming | None) -> Reply:
         from quietphone.checked_read import HomeGrid, home_query
         from quietphone.session import tap_text
 
@@ -288,6 +294,7 @@ class Conversation:
             target="home-icon",
             expect_any=DESTINATIONS[label],
             home_layout=self.grid.check,
+            timing=marks,
         )
         result["data"].pop("matches", None)
         result["privacy"]["ocr_text_returned"] = False

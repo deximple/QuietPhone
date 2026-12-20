@@ -14,7 +14,8 @@ from quietphone.config import (
 from quietphone.models import OcrToken, Window
 
 _DISCONNECT = re.compile(
-    r"(reconnect|connection lost|try again|iphone in use|lock your iphone|"
+    # Vision can render the leading lowercase i in the English interruption as ¡.
+    r"(reconnect|connection lost|try again|[i¡]phone in use|lock your iphone|"
     r"enter (your )?(password|passcode)|connect to your iphone|connection (paused|interrupted)|"
     r"다시\s*연결|연결(이)?\s*(끊|해제|일시\s*정지)|아이폰\s*사용\s*중|잠금\s*해제|암호\s*입력)",
     re.IGNORECASE,
