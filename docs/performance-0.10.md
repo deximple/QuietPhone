@@ -45,7 +45,7 @@ Twenty-four batches of eight fixed Korean and English phrases rotated across thr
 | 0.10, separate commands | 260.84 / 325.89 ms | 28.61 / 33.43 ms |
 | 0.10, `voice --stream` | 33.79 / 48.34 ms | 28.79 / 37.32 ms |
 
-The **12.3×** batch improvement over 0.9 applies to finalized text on a local pipe. It includes avoiding repeated startup. A stream previews only. The [voice guide](voice.md) explains the new microphone timing fields.
+The **12.3×** batch improvement over 0.9 applies to finalized text on a local pipe. It includes avoiding repeated startup. A stream previews only. After timing, the reader was updated to handle a split CRLF terminator at the byte limit and close a broken output pipe once. The [voice guide](voice.md) explains the new microphone timing fields.
 
 The same 34 generated audio examples used in 0.9 yielded 32 exact plans or intended refusals. File preview took 230.43 / 400.66 ms p50 / p95 including launch, with the Swift helper already compiled. The Notes request was missed. A two-app phrase returned only Calculator with low confidence. Both cases remained previews. No unexpected open plan occurred. Reusing the earlier examples limits generalization. We have no comparable Skydive or live microphone result.
 

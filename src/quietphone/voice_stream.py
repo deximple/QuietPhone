@@ -2,24 +2,17 @@
 
 import sys
 from collections.abc import Iterable
-from typing import Any, TextIO
+from typing import TextIO
 
 from quietphone import errors
 from quietphone.config import MAX_PHRASE_BYTES, OBSERVE_MAX_REQUESTS
-from quietphone.line_stream import lines
-from quietphone.reporting import emit, exit_code
+from quietphone.line_stream import lines, write_reply
 from quietphone.results import refusal
 from quietphone.voice import plan_phrase
 
 
-def _write(result: dict[str, Any], out: TextIO) -> int:
-    emit(result, json_mode=True, stream=out)
-    out.flush()
-    return exit_code(result)
-
-
 def _invalid(out: TextIO) -> int:
-    return _write(
+    return write_reply(
         refusal(
             "voice",
             errors.USAGE,
@@ -37,7 +30,7 @@ def serve(requests: Iterable[bytes], out: TextIO) -> int:
             if len(raw) > MAX_PHRASE_BYTES:
                 return _invalid(out)
             result = plan_phrase(raw.decode("utf-8"))
-            code = _write(result, out)
+            code = write_reply(result, out)
             if code or count >= OBSERVE_MAX_REQUESTS or result["data"]["intent"] == "cancel":
                 return code
             del raw, result

@@ -121,3 +121,41 @@ def test_stream_interrupt_and_broken_output_are_terminal(monkeypatch):
     assert voice_stream.serve_stdio() == 130
     monkeypatch.setattr(voice_stream, "serve", broken)
     assert voice_stream.serve_stdio() == 1
+
+
+@pytest.mark.parametrize("ending", [b"\n", b"\r\n"])
+def test_exact_byte_limit_excludes_a_complete_terminator(monkeypatch, capsys, ending):
+    line = "시계 찾아 줘".encode().ljust(256)
+    code, rows = run(monkeypatch, capsys, line + ending + line + b" " + ending)
+    assert code == 2 and len(rows) == 2
+    assert rows[0]["data"]["labels"] == ["시계"] and rows[1]["code"] == "USAGE"
+
+
+@pytest.mark.parametrize("ending,valid", [(b"\n", True), (b"", False), (b"x\n", False)])
+def test_cr_at_byte_limit_requires_a_following_lf(monkeypatch, ending, valid):
+    from quietphone import line_stream
+
+    phrase = b"Find Clock".ljust(256)
+    chunks = iter([phrase + b"\r", ending, b""])
+    monkeypatch.setattr(line_stream.select, "select", lambda fds, *_: (fds, [], []))
+    monkeypatch.setattr(line_stream.os, "read", lambda *a: next(chunks))
+    if valid:
+        assert list(line_stream.lines(1, limit=256)) == [phrase]
+    else:
+        with pytest.raises(ValueError):
+            list(line_stream.lines(1, limit=256))
+
+
+def test_broken_output_exits_once_without_shutdown_trace():
+    with subprocess.Popen(
+        [sys.executable, "-m", "quietphone", "voice", "--stream"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as child:
+        assert child.stdout and child.stdin and child.stderr
+        child.stdout.close()
+        child.stdin.write(b"Find Clock\n")
+        child.stdin.close()
+        assert child.wait(timeout=6) == 1
+        assert child.stderr.read() == b""

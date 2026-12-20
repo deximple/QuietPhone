@@ -38,7 +38,7 @@ printf '%s\n' '설정이랑 시계 찾아 줘' 'Open Clock' 'Cancel' | quietphon
 
 Send plain text, one complete UTF-8 phrase per line. Read one flushed JSON object after each line. Look at `data.intent`, `data.labels` and `data.preview`. A proposed open never touches the phone. This protocol accepts neither audio nor JSON requests. It refuses `--execute` and `--allow-open` before reading any input.
 
-The limit is 256 bytes per phrase excluding the newline. The stream exits after the 32nd preview, cancellation, the first refusal, EOF or a 30-second idle period. A partial line at idle is an error. EOF can finish the last line. Discard pending lines after a stop. Use only final, trusted transcripts. No response authorizes another command.
+The limit is 256 bytes per phrase, excluding a complete LF or CRLF line ending. A disconnected output pipe ends the process with exit code 1. The stream exits after the 32nd preview, cancellation, the first refusal, EOF or a 30-second idle period. A partial line at idle is an error. EOF can finish the last line. Discard pending lines after a stop. Use only final, trusted transcripts. No response authorizes another command.
 
 ## Supported phrases
 
