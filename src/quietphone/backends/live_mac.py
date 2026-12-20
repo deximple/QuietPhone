@@ -158,7 +158,12 @@ def _live_services() -> MacServices:
 
         started = time.monotonic()
         # Delete the only file before Vision begins, even if native work stalls.
-        frame = process_private_capture(writer, Path.read_bytes)
+        if command == "home":
+            from quietphone.backends.window_image import encode_window
+
+            frame = encode_window(window)
+        else:
+            frame = process_private_capture(writer, Path.read_bytes)
         captured = time.monotonic()
         import objc
 
@@ -390,21 +395,51 @@ def _read_capture(
             min(native_limit, observation_limit) if observation_limit is not None else native_limit
         )
 
-        def words(kind: str, box: Box | None = None) -> list[OcrToken]:
+        def recognize(
+            data: bytes, cols: float, rows: float, kind: str, box: Box | None = None
+        ) -> list[OcrToken]:
             if reader is not None:
                 if deadline == observation_limit and time.monotonic() >= deadline:
                     raise ObservationExpired
                 try:
-                    return reader.read(frame, width, height, kind, box, deadline=deadline)
+                    return reader.read(data, cols, rows, kind, box, deadline=deadline)
                 except VisionTimeout:
                     # Cleanup can cross the later limit. Use the deadline we sent.
                     if deadline == observation_limit:
                         raise ObservationExpired from None
                     raise
             # Offline fixture and benchmark entry point only.
-            return recognize_words(frame, width, height, kind, box)
+            return recognize_words(data, cols, rows, kind, box)
 
-        return _interpret_frame(frame, width, height, command, words)
+        def words(kind: str, box: Box | None = None) -> list[OcrToken]:
+            return recognize(frame, width, height, kind, box)
+
+        if command != "home":
+            return _interpret_frame(frame, width, height, command, words)
+
+        from quietphone.backends.home_poll import HomePoll
+
+        if not isinstance(poll, HomePoll):
+            return _interpret_frame(frame, width, height, "find", words)
+        home = poll
+
+        def localized(kind: str, box: Box | None = None) -> list[OcrToken]:
+            if kind != "auto" or box is not None:
+                return words(kind, box)
+            return home.recognize(
+                frame,
+                window,
+                lambda: words(kind),
+                lambda data, cols, rows: recognize(data, cols, rows, kind),
+            )
+
+        result = _interpret_frame(frame, width, height, "find", localized)
+        if home.needs_full_layout(result, window):
+            # Clear the tile index. Interpret this same frame under its original
+            # deadline. No recapture, and no promotion of partial words.
+            home.clear()
+            result = _interpret_frame(frame, width, height, "find", localized)
+        return result
 
     return poll.read(path, window, command, read) if poll is not None else read()
 
@@ -458,7 +493,7 @@ def _interpret_frame(
 
 
 def _icon_pixels(data: Any, rows: int) -> bytearray:
-    """Downsample the same private PNG as Vision. There is no second window capture."""
+    """Downsample the same private image as Vision. There is no second window capture."""
     from quietphone.home_icons import FRAME_WIDTH
 
     if not FRAME_WIDTH <= rows <= 3 * FRAME_WIDTH:

@@ -85,3 +85,9 @@ QUIETPHONE_HARDWARE=1 QUIETPHONE_HARDWARE_ALLOW=1 \
 Every run writes its own `tests/fixtures/runs/hardware-<mode>-<run id>-<time>.json`. Those files are gitignored. Each stores the commit, macOS version, mode, verdict, submission count, refusal code, effect, conflict flags, and the OCR and total times. The iOS version and phone model are `UNKNOWN` until a person fills them in. It does not store screen text, the window title, or coordinates.
 
 Without the hardware variables the test skips and does not import the live backend. Do not set those variables in CI. Do not run either command until the person has already confirmed the window, `quietphone session status --json` reports `data.valid: true`, and the synthetic page is on screen.
+
+## Home Screen timing
+
+This read-only protocol is separate from the synthetic action trial. Use it only when the person expressly authorizes a plain, non-sensitive Home Screen on an identified window. Close private widgets, avoid notifications and ensure no other agent needs the device. Follow the readiness, approval, foreground and pointer checks above. The screen can be read before a wrong layout is detected. Stop on a warning, a refusal, disconnection or another person's need for the device.
+
+Run `quietphone benchmark --home --samples 3 --json` for a bounded layout test. In an independently authorized comparison, `--fresh` disables recognition reuse. The limit is 30 samples per command. Record `data.first_ms` and the remaining samples separately. Check `data.completed`, `data.requested`, `data.samples_ms`, `data.warm_ms`, the code and any timeout stage. No command posts an event. To check specific icons rather than timing the layout, use the [Home Screen observation protocol](observe.md#home-screen). Clear a stale approval.

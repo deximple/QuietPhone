@@ -4,7 +4,7 @@
 
 On a three-picture search, QuietPhone needed **137.01 ms** at the median and the [stock Phone Harness reader](https://github.com/phone-harness/phone-harness/blob/8f1e0ffb6adbceab5c869fb0e8922cbfbf7319a0/src/phone_harness/ocr.py) needed **189.95 ms**. This 27.9% reduction depends on the workload. Stock was faster on the first picture. A locally modified comparison reader was close to QuietPhone at the median and faster at p95.
 
-All tests used generated pictures or a deterministic clock on one arm64 Mac running macOS 27.2.1, Python 3.12.13 and PyObjC Vision 13.1. No test here measured iPhone Mirroring, an app launch, control delivery or actual iOS latency. The device tests in the [0.9 plan](performance-next.md) remain open. Times below are milliseconds. The p95 is the nearest rank.
+All tests used generated pictures or a deterministic clock on one arm64 Mac running macOS 27.2.1, Python 3.12.13 and PyObjC Vision 13.1. No test here measured iPhone Mirroring, an app launch, control delivery or actual iOS latency. The device tests in the [0.9 plan](https://github.com/deximple/QuietPhone/blob/v0.8.0/docs/performance-next.md) remain open. Times below are milliseconds. The p95 is the nearest rank.
 
 The timed code came from the first 0.8 candidate. Review subsequently limited the direct Vision binding to arm64 and preserved partial results when a benchmark is interrupted. The timed Mac used the arm64 path and no test was interrupted. Separate cancellation checks used the revised code.
 
@@ -83,4 +83,4 @@ The final schedule used 397 reads, took 50–175 ms less in each of 105 scenario
 
 ## Reproduce
 
-The [benchmark archive](https://github.com/deximple/QuietPhone/releases/download/v0.8.0/quietphone-0.8.0-benchmarks.zip) includes raw rows, a pinned reader hash, generated-scene scripts, the paired resampling program and exact commands. The [first-answer](../scripts/benchmark_first.py), [stream](../scripts/benchmark_observe.py) and [verification model](../scripts/benchmark_effect.py) scripts use a simulated host. Review the [0.9 plan](performance-next.md) for the remaining gap to 100× and the device release criteria.
+The [benchmark archive](https://github.com/deximple/QuietPhone/releases/download/v0.8.0/quietphone-0.8.0-benchmarks.zip) includes raw rows, a pinned reader hash, generated-scene scripts, the paired resampling program and exact commands. The [first-answer](../scripts/benchmark_first.py), [stream](../scripts/benchmark_observe.py) and [verification model](../scripts/benchmark_effect.py) scripts use a simulated host. Review the [0.9 plan](https://github.com/deximple/QuietPhone/blob/v0.8.0/docs/performance-next.md) for the remaining gap to 100× and the device release criteria.

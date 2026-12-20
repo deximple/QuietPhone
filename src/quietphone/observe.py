@@ -11,6 +11,7 @@ from typing import Any, TextIO
 
 from quietphone import errors
 from quietphone.backends.macos import MacPlatform
+from quietphone.checked_read import HomeGrid, home_query
 from quietphone.config import (
     DEFAULT_MODE,
     MAX_WAIT_LABELS,
@@ -125,10 +126,16 @@ def _stop(out: TextIO, code: str, message: str) -> int:
 
 
 def serve(
-    platform: Platform, lines: Iterable[bytes], out: TextIO, *, mode: str = DEFAULT_MODE
+    platform: Platform,
+    lines: Iterable[bytes],
+    out: TextIO,
+    *,
+    mode: str = DEFAULT_MODE,
+    home: bool = False,
 ) -> int:
     if not isinstance(platform, MacPlatform):
         return _stop(out, errors.UNSUPPORTED_OS, "Use a Mac for live observations.")
+    grid = HomeGrid() if home else None
     with platform.observation_scope() as reader:
         try:
             for count, line in enumerate(lines, start=1):
@@ -136,7 +143,12 @@ def serve(
                     raise ValueError
                 kind, labels, timeout = _parse(line)
                 started = time.perf_counter_ns()
-                result = _request(reader, kind, labels, timeout, mode)
+                if grid is not None:
+                    if kind != "find":
+                        raise ValueError
+                    result = home_query(reader, grid, labels, mode)
+                else:
+                    result = _request(reader, kind, labels, timeout, mode)
                 result["data"]["observation"] = {
                     "index": count,
                     "elapsed_ms": round((time.perf_counter_ns() - started) / 1_000_000),
@@ -150,9 +162,9 @@ def serve(
     return 0
 
 
-def serve_stdio(platform: Platform, mode: str) -> int:
+def serve_stdio(platform: Platform, mode: str, *, home: bool = False) -> int:
     try:
-        return serve(platform, _lines(sys.stdin.fileno()), sys.stdout, mode=mode)
+        return serve(platform, _lines(sys.stdin.fileno()), sys.stdout, mode=mode, home=home)
     except BrokenPipeError:
         return 1
     except KeyboardInterrupt:

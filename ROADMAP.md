@@ -1,8 +1,12 @@
 # Roadmap
 
+## v0.9.0, Home Screen checks and voice previews
+
+Check several app labels on a single approved Home Screen and preview one Korean or English command locally. The [paired study](docs/performance-0.9.md) includes a real Home Screen, comparison with both one and eight upstream OCR calls, incomplete runs and synthetic speech. [0.10 priorities](docs/performance-next.md) start with the measured cost of validating the approved window.
+
 ## v0.8.0, first reads and verification
 
-Time alternating pictures offline with `quietphone benchmark --synthetic`. On an explicitly approved mirror, the [fixture command](docs/hardware-verification.md#read-only-timing) times fresh observations without tapping. The local worker loads only the necessary Vision classes for ordinary text. Verification counts the cost of a positive read toward the next check. See [0.8 results](docs/performance-0.8.md) and the [0.9 plan](docs/performance-next.md).
+Time alternating pictures offline with `quietphone benchmark --synthetic`. On an explicitly approved mirror, the [fixture command](docs/hardware-verification.md#read-only-timing) times fresh observations without tapping. The local worker loads only the necessary Vision classes for ordinary text. Verification counts the cost of a positive read toward the next check. See [0.8 results](docs/performance-0.8.md) and the [0.9 plan](https://github.com/deximple/QuietPhone/blob/v0.8.0/docs/performance-next.md).
 
 ## v0.7.0, bounded local OCR
 

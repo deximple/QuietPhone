@@ -127,6 +127,8 @@ def _host_failure(command: str, exc: Exception, *, posted: bool = False) -> dict
             data=data,
         )
     if isinstance(exc, errors.VisionTimeout):
+        if exc.stage in ("transfer", "response", "decode"):
+            data["stage"] = exc.stage
         return refusal(
             command, errors.HOST_FAILURE,
             "Local OCR exceeded its time limit. Nothing was sent.",
@@ -1672,6 +1674,7 @@ def capabilities() -> dict[str, Any]:
                 "verify",
                 "wait",
                 "observe",
+                "voice",
                 "session",
                 "tap",
                 "search",
@@ -1696,6 +1699,7 @@ def capabilities() -> dict[str, Any]:
                 "read_only": True,
                 "synthetic": True,
                 "fixture_requires_session": True,
+                "home_requires_session": True,
                 "max_samples": MAX_BENCHMARK_SAMPLES,
             },
             "ocr": {
@@ -1703,9 +1707,17 @@ def capabilities() -> dict[str, Any]:
                 "isolated": True,
                 "frame_timeout_seconds": VISION_TIMEOUT_SECONDS,
             },
+            "voice": {
+                "preview_default": True,
+                "languages": ["ko", "en"],
+                "open_requires_pin": True,
+                "open_labels": ["Settings", "Clock", "설정", "시계"],
+                "requires_session_to_execute": True,
+            },
             "observe": {
                 "read_only": True,
                 "protocol": "jsonl",
+                "home_requests": ["find"],
                 "requests": ["find", "verify", "wait", "any", "all"],
                 "max_labels": MAX_WAIT_LABELS,
                 "max_bytes": OBSERVE_MAX_BYTES,

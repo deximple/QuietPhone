@@ -1,4 +1,4 @@
-"""Native text and box measurements for a supplied PNG. No window or input APIs."""
+"""Native text and box measurements for a supplied image. No window or input APIs."""
 
 import os
 from functools import cache

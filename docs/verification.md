@@ -2,6 +2,10 @@
 
 The automated suite uses simulated events and generated images. The [v0.1 hardware records](evidence/2026-12-18/) and the v0.3 development trials below are separate evidence.
 
+## Home Screen reads and voice
+
+For v0.9, four approved read-only series on one real Home Screen produced 56 completed pairs. The last stopped after 12 pairs at a connection refusal. The comparison used the upstream OCR function on the same checked pictures. See [scope, failures and timings](performance-0.9.md). No iPhone input or microphone recording was part of this trial. The packaged voice commands were checked against synthetic files and a test input stream, with simulated device calls.
+
 ## Home Screen trial
 
 On 2026-12-19, on macOS 27.2.1, a person authorized one background tap on a labeled Home Screen icon. The development build found one Korean Settings label, measured the icon above it, and submitted one tap to that icon. The focus report recorded Mac activity, 1,050 samples, no observed mirror interaction, and no unknown ownership. Sampling has gaps.
@@ -60,6 +64,8 @@ Run `uv run pytest` for the current suite. The default coverage threshold is 80%
 - Importing the CLI does not import `live_mac`.
 - `pytest` addopts exclude the `hardware` and `live` markers. The hardware module imports the live platform only after `QUIETPHONE_HARDWARE=1` and `QUIETPHONE_HARDWARE_ALLOW=1`.
 - CI also runs `uv run ruff check src tests scripts`.
+
+The v0.9.0 build passed 1,112 automated tests with 90.36% local coverage and 56 additional generated Vision checks. Tests cover changed pixels, duplicate labels near crop boundaries, untrusted voice phrases, file validation, one-shot authorization, interruptions and the separation between previews, reads and taps. The live Mac adapter is excluded from the coverage count. The Swift helper was type-checked separately. A generated three-icon grid with a moving clock mark reproduced a lost layout. Rechecking the same image once under the original deadline recovered the grid. A warning or duplicate still stopped the read. The [0.9 study](performance-0.9.md) describes the remaining hardware checks.
 
 The v0.8.0 build passed 955 automated tests with 89.84% local coverage, plus 56 generated-screen checks in `tests/live/test_native_guided.py`. Only synthetic images were used for native recognition. No real host metadata, iPhone capture or event posting was tested. The new fixture checks cover lost approval, restarted mirrors, content changes, conflict, revoked permission and partial reports. Interrupting the synthetic process or its isolated process group preserved completed measurements and exited with status 130. The Intel wrapper selection has simulated coverage only. See the [0.8 study](performance-0.8.md) for simulated startup and verification times, the direct reader comparison, failed experiments and remaining device checks.
 

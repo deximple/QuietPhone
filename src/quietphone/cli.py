@@ -94,7 +94,37 @@ def parser() -> QuietParser:
     add("inspect", "Show window geometry without screen text")
     add("permissions", "Report permission preflights")
     add("capabilities", "List supported and refused actions")
+    voice = add("voice", "Preview one Korean or English Home Screen command")
+    source = voice.add_mutually_exclusive_group(required=True)
+    source.add_argument("--stdin", action="store_true", help="One final UTF-8 phrase to EOF")
+    source.add_argument(
+        "--audio", action=SingleOption, metavar="FILE", help="One short mono PCM WAV"
+    )
+    source.add_argument(
+        "--listen", action="store_true", help="Explicitly listen for one phrase on this Mac"
+    )
+    source.add_argument(
+        "--check", action="store_true", help="Check the local speech model without recording"
+    )
+    voice.add_argument("--language", choices=("ko", "en"), default="ko", action=SingleOption)
+    voice.add_argument("--mode", choices=MODES, default=DEFAULT_MODE, action=SingleOption)
+    voice.add_argument(
+        "--execute",
+        action="store_true",
+        help="Allow a checked read or pinned open on the approved Home Screen",
+    )
+    voice.add_argument(
+        "--allow-open",
+        choices=("Settings", "Clock", "설정", "시계"),
+        action=SingleOption,
+        help="Allow a single open only if the phrase names exactly this icon",
+    )
     observe = add("observe", "Read exact labels from JSON lines on stdin without posting input")
+    observe.add_argument(
+        "--home",
+        action="store_true",
+        help="Check only approved Home Screen icons using find requests",
+    )
     observe.add_argument("--mode", choices=MODES, default=DEFAULT_MODE, action=SingleOption)
     find = add("find", "List labels that match text")
     find.add_argument(
@@ -279,9 +309,22 @@ def parser() -> QuietParser:
     bench = add("benchmark", "Time generated images or an approved read-only fixture")
     pages = bench.add_mutually_exclusive_group(required=True)
     pages.add_argument("--synthetic", action="store_true", help="Offline, with generated pictures")
-    pages.add_argument("--fixture-run", action=SingleOption, metavar="RUN_ID", help="Read a prepared test page on an approved mirror")
+    pages.add_argument(
+        "--home",
+        action="store_true",
+        help="Read an approved Home Screen without returning its labels",
+    )
+    pages.add_argument(
+        "--fixture-run",
+        action=SingleOption,
+        metavar="RUN_ID",
+        help="Read a prepared test page on an approved mirror",
+    )
+    bench.add_argument(
+        "--fresh", action="store_true", help="Force full recognition on each Home Screen read"
+    )
     bench.add_argument("--samples", type=int, action=SingleOption, default=3, help="1 to 30 reads")
-    bench.add_argument("--mode", choices=MODES, action=SingleOption, help="Fixture reads only")
+    bench.add_argument("--mode", choices=MODES, action=SingleOption, help="Connected reads only")
     focus = add("focus-test", "Sample focus and the pointer without sending input")
     focus.add_argument("--samples", type=int, default=FOCUS_TEST_SAMPLES)
     for name in REFUSED:
@@ -307,6 +350,10 @@ def default_platform() -> Platform:
 
 def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, object]:
     command = args.command
+    if command == "voice":
+        from quietphone.voice import run
+
+        return run(args, lambda: platform if platform is not None else default_platform())
     if command == "capabilities":
         return capabilities()
     if command == "skill":
@@ -333,21 +380,38 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
         return uninstall_skill(dest, apply=args.apply)
     if command in REFUSED:
         return unsupported(command)
+    if command == "benchmark" and args.fresh and not args.home:
+        return refusal(
+            "benchmark",
+            USAGE,
+            "--fresh requires --home.",
+            "Run quietphone benchmark --help.",
+            retry_safe=False,
+        )
     if command == "benchmark" and args.synthetic:
         from quietphone.benchmark import synthetic
 
         if args.mode is not None:
             return refusal(
-                "benchmark", USAGE, "--mode only applies to a connected fixture.",
-                "Omit --mode for generated pictures.", retry_safe=False,
+                "benchmark",
+                USAGE,
+                "--mode only applies to a connected fixture.",
+                "Omit --mode for generated pictures.",
+                retry_safe=False,
             )
         return synthetic(args.samples)
     if platform is None:
         platform = default_platform()
     if command == "benchmark":
         from quietphone.benchmark import benchmark
+        from quietphone.checked_read import HomeGrid
 
-        return benchmark(platform, args.fixture_run, args.samples, args.mode or DEFAULT_MODE)
+        return benchmark(
+            platform,
+            HomeGrid(fresh=args.fresh) if args.home else args.fixture_run,
+            args.samples,
+            args.mode or DEFAULT_MODE,
+        )
     if command == "doctor":
         report = doctor(platform.doctor_readers(), strict=args.strict)
         if args.ocr:
@@ -507,7 +571,9 @@ def main(argv: list[str] | None = None, platform: Platform | None = None) -> int
     if args.command == "observe":
         from quietphone.observe import serve_stdio
 
-        return serve_stdio(platform if platform is not None else default_platform(), args.mode)
+        return serve_stdio(
+            platform if platform is not None else default_platform(), args.mode, home=args.home
+        )
     result = dispatch(args, platform)
     emit(result, json_mode=json_mode or getattr(args, "json", False))
     return exit_code(result)
