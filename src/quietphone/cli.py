@@ -508,9 +508,12 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
     if command == "chat":
         from quietphone.chat import chat
 
+        action = "locate" if args.locate else "inspect"
+        if args.send_stdin or args.draft_stdin:
+            action = "send" if args.send_stdin else "draft"
         return chat(
             platform,
-            "send" if args.send_stdin else "draft" if args.draft_stdin else "locate" if args.locate else "inspect",
+            action,
             name=args.to,
             source=sys.stdin if args.send_stdin or args.draft_stdin else None,
             mode=args.mode,

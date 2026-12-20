@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable
 
 from quietphone.config import MIN_CONFIDENCE
@@ -56,7 +57,7 @@ _MARKS = (
 
 
 def valid_name(value: str) -> bool:
-    return valid_query(value) and value not in _MARKS and written(value, letters=True)
+    return valid_query(value, letters_only=True) and value not in _MARKS
 
 
 def valid_message(value: str) -> bool:
@@ -246,7 +247,7 @@ def classify_chat(
         "search-field": any(t.text in _FIELDS for t in top),
         "cancel": any(t.text == "취소" for t in top),
         "contact-section": any(t.text == "친구" for t in good if 0.18 * h < t.y < 0.84 * h),
-        "exact-name": any(t.text == name for t in good),
+        "exact-name": any(unicodedata.normalize("NFC", t.text) == name for t in good),
         "one-to-one-control": any(t.text == "1:1 채팅" for t in good),
         "back": bool(tokens.back),
         "composer": bool(tokens.composer),
@@ -263,7 +264,7 @@ def classify_chat(
         return SearchView("contacts", cues, tokens.search)
     cancels = [t for t in top if t.text == "취소" and t.x > 0.76 * w]
     field = [t for t in top if t.text in _FIELDS and t.x < 0.7 * w]
-    echo = [t for t in top if t.text in {name, "Q " + name, "Q. " + name} and t.x < 0.7 * w]
+    echo = [t for t in top if unicodedata.normalize("NFC", t.text) in {name, "Q " + name, "Q. " + name} and t.x < 0.7 * w]
     specific = origin_verified or any(
         t.text in {"채팅방", "오픈채팅", "친구, 채팅방, 채널 검색", "친구, 채팅방, 채널"}
         for t in good
@@ -294,7 +295,7 @@ def classify_chat(
                     (t.y for t in good if t.text in _SECTIONS and t.x < 0.45 * w and t.y > start),
                     default=h * 0.91,
                 )
-                people = [t for t in tokens if t.text == name and start < t.y < end]
+                people = [t for t in tokens if unicodedata.normalize("NFC", t.text) == name and start < t.y < end]
                 if len(people) > 1:
                     return SearchView("ambiguous", cues)
                 if len(people) == 1:
@@ -341,7 +342,7 @@ def _direct(
         for t in tokens
     ):
         return unknown
-    people = [t for t in tokens if t.text == name]
+    people = [t for t in tokens if unicodedata.normalize("NFC", t.text) == name]
     if len(people) != 1 or not people[0].confidence >= MIN_CONFIDENCE:
         return unknown
     person = people[0]
@@ -389,7 +390,7 @@ def _direct(
     if others:
         return unknown
     field = [t for t in tokens if 0.09 * w < t.x < 0.9 * w and abs(t.y - cy) < 0.045 * w]
-    identical = [t for t in tokens if t.text == body and t not in field]
+    identical = [t for t in tokens if unicodedata.normalize("NFC", t.text) == body and t not in field]
     if not field and tokens.send is None:
         if identical:
             if len(identical) == 1 and identical[0] in tokens.outgoing:
@@ -415,7 +416,7 @@ def _direct(
         if (
             0.855 * w < x < 0.98 * w
             and abs(y - cy) < 0.026 * w
-            and draft.text == body
+            and unicodedata.normalize("NFC", draft.text) == body
             and draft.confidence >= MIN_CONFIDENCE
             and draft.x < x - 0.08 * w
         ):

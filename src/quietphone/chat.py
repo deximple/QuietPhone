@@ -17,7 +17,7 @@ from quietphone.results import make_result, refusal
 from quietphone.search import _require, _Run, _Stop
 from quietphone.search_screen import SearchView
 from quietphone.session import Platform, _accept_mode, _preface, _run_action
-from quietphone.text_input import private_fields
+from quietphone.text_input import private_fields, valid_draft
 
 
 @dataclass
@@ -43,7 +43,7 @@ class _Chat(_Run):
     def text_for(self, action: str, before: SearchView) -> str | None:
         if action == "recipient":
             return self.name
-        if action == "draft":
+        if action in {"draft", "field-text"}:
             return self.body
         raise _Stop(errors.UNSUPPORTED_ACTION)
 
@@ -94,11 +94,17 @@ class _Chat(_Run):
         if action == "draft":
             started = perf_counter()
             self.guard(view)
-            self.post("draft", None, view)
+            self.post("field-text", None, view)
             checked = self.read()
             _require(checked.screen == "draft-ready", errors.TARGET_CHANGED)
             self.observed = checked
-            self.steps.append({"action": "draft", "effect": "verified", "elapsed_ms": round(1000 * (perf_counter() - started))})
+            self.steps.append(
+                {
+                    "action": "draft",
+                    "effect": "verified",
+                    "elapsed_ms": round(1000 * (perf_counter() - started)),
+                }
+            )
             self.pending = None
             return
         _require(action == "send")
@@ -133,7 +139,7 @@ class _Chat(_Run):
                 control_measured=self.observed.point is not None,
             )
         if self.pending:
-            data["unverified_action"] = self.pending
+            data["unverified_action"] = "draft" if self.pending == "field-text" else self.pending
         focus = focus_report([self.baseline, *self.samples], self.window.pid)
         if reason:
             data["reason"] = reason
@@ -182,7 +188,8 @@ def chat(
                 raise ValueError
             values = private_fields(source, ("to", "text"))
             name, body = values["to"], values["text"]
-            if not valid_message(body):
+            validator = valid_draft if action == "draft" else valid_message
+            if not validator(body):
                 raise ValueError
         elif source is not None or return_to_list or action not in {"inspect", "locate"}:
             raise ValueError

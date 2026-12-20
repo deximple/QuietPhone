@@ -6,6 +6,7 @@ Defaults:
 - No model API key.
 - No retained screenshot directory.
 - No full-screen OCR dump.
+- `text --check-stdin` validates locally without a device. For a draft, supply private standard input once. QuietPhone does not echo the field labels, recipient or content. The destination app may retain a draft or sync it before submission. Never type in a field that sends on change.
 
 - `benchmark --synthetic` generates images in memory without opening the device session. `benchmark --fixture-run` captures the approved window to check a test page. A different page can be recognized before a mismatch is detected. Results include counts, timing, mode, conflict information and generic errors. The fixture ID, OCR text and coordinates are omitted. The ID can be visible in command history.
 - `observe` uses private standard input and output. It retains a helper session for one invocation. Ordinary observation repeats OCR for every request. In the opt-in `--home` stream, the last accepted words and pixel fingerprints stay in process memory. A new approved capture may reuse unchanged evidence within that one process. The caller receives only requested verification flags and operational metadata. Capture and window-check subprocesses get an empty standard input. The caller controls the lifetime and logging of its pipes.

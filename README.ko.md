@@ -9,7 +9,7 @@
 QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾고, 승인한 대상을 한 번 누른 뒤 결과를 확인하는 명령줄 도구입니다. 다른 앱에서 글을 쓰거나 마우스를 움직여도 계속 진행합니다. 미러링 창을 직접 쓰기 시작하면 에이전트가 양보합니다.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.11.0 알파](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
+[![0.12.0 알파](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
 ![macOS 27에서 시험](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![라이선스: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -25,13 +25,23 @@ QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾�
 [uv](https://docs.astral.sh/uv/)와 Python 3.12를 사용합니다. iPhone Mirroring을 지원하는 Apple silicon 맥의 macOS 27에서 시험했습니다.
 
 ```sh
-git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12
 source .venv/bin/activate
 quietphone --version
 ```
+
+### 아이폰 자판을 그대로 두고 초안 입력하기
+
+완성된 문장을 한 번에 전달합니다. 아이폰의 언어 설정과 활성 자판을 바꾸지 않습니다. 아래 예문은 아이폰 연결 없이 맥에서만 확인합니다.
+
+```sh
+printf '%s\n' '안녕 · Bonjour · こんにちは · مرحبا' | quietphone text --check-stdin --json
+```
+
+[입력할 칸](docs/guided-actions.md#draft-text)에 커서가 있으면 `text --draft-stdin`으로 한 줄을 입력할 수 있습니다. 전후로 한 번씩 읽고, 자동 수정이나 문자 인식 오류로 내용이 다르면 멈춥니다. `chat --draft-stdin`은 카카오톡에서 발신 직전에 멈춥니다.
 
 ### 아이폰 없이 먼저 해보기
 
@@ -83,7 +93,7 @@ printf '%s\n' '{"find":["설정","시계"]}' | quietphone observe --home --json
 | 아이폰에서 앱 찾기, 메시지 검색, 결과 스크롤 | `search --inspect --json`으로 화면을 먼저 확인합니다. [지원하는 단계와 한계](docs/guided-actions.md)를 따르세요. |
 | 어디에서 기다렸는지 확인하기 | 승인한 고정 홈 화면에서 `benchmark --home --samples 3 --json`을 실행합니다. `data.samples_ms`의 `preflight_parts_ms.window_check`와 `capture`, `recognition`을 비교하세요. |
 
-**0.11에서 달라진 점** · 같은 홈 화면이 이전 테마로 돌아오면 바뀐 부분만 다시 읽을 수 있습니다. 합성 화면에서 시계가 움직이거나 두 테마를 오갈 때는 QuietPhone의 중앙값이 더 짧았습니다. 위아래가 동시에 바뀌어 전체 판독이 필요할 때는 Phone Harness가 빨랐습니다. [0.11 측정 결과](docs/performance-0.11.ko.md) · [변경 이력](CHANGELOG.md) · [다음 실험](docs/performance-next.md)
+**0.11 홈 화면 측정** · 같은 홈 화면이 이전 테마로 돌아오면 바뀐 부분만 다시 읽을 수 있습니다. 합성 화면에서 시계가 움직이거나 두 테마를 오갈 때는 QuietPhone의 중앙값이 더 짧았습니다. 위아래가 동시에 바뀌어 전체 판독이 필요할 때는 Phone Harness가 빨랐습니다. [0.11 측정 결과](docs/performance-0.11.ko.md) · [변경 이력](CHANGELOG.md) · [다음 실험](docs/performance-next.md)
 
 `parallel`이 기본입니다. 일반 맥 작업을 멈출 필요가 없습니다. 맥에서 입력이 있을 때마다 양보하려면 `--mode strict`를 사용합니다. [두 모드 비교](#두-모드) · [한계](#한계)
 
@@ -140,6 +150,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 | `observe --json` | [프로세스를 유지하며 같은 미러링 창을 매번 새로 읽습니다](docs/observe.md) | 아니요 |
 | `tap --text 글` | 정확히 일치하는 라벨이나 그 위에서 확인된 홈 화면 아이콘을 한 번 누릅니다 | **예, 한 번** |
 | `search` | 화면 확인, 앱 검색, 메시지 검색과 결과 스크롤 | 요청한 단계만 실행 |
+| `text` | 예문 확인 또는 초점이 있는 빈칸에 초안 입력 | `--draft-stdin`만 입력하며 제출하지 않음 |
 | `chat` | 카카오톡 화면 확인, 친구 검색, 승인된 1인 발신 | 발신은 `--send-stdin`에서만 가능 |
 | `focus-test` | 포커스와 포인터를 표본으로 봅니다 | 아니요 |
 | `skill install` | 에이전트 스킬을 복사합니다. `--apply --dest`가 없으면 미리 보기입니다 | 아니요 |
@@ -239,7 +250,7 @@ quietphone skill install --apply --dest ./somewhere/quietphone
 - 확인된 화면에서 정해진 동작만 지원합니다. 메시지 검색에는 잘린 미리보기가 있을 수 있습니다. 결과 목록만으로는 수신 여부나 전체 검색 완료를 판정할 수 없습니다.
 - 기본값 `auto`는 4열 아이콘 배열이 확인되면 아이콘 중앙을, 일반 버튼은 글자 중앙을 누릅니다. 홈 화면 앱을 열 때는 `--target home-icon`으로 대상을 한정하세요. 아이콘이 적거나 배지가 겹치거나 명암 차이가 작으면 인식이 어려울 수 있습니다.
 - 확인된 라벨은 화면에 보인 글자만 증명합니다. 글자와 배치만으로 앱의 신원을 보장할 수 없습니다.
-- 화면 글자는 영어와 한국어로 읽습니다. 다른 언어의 라벨은 시험하지 않았고 찾지 못할 수 있습니다.
+- 일반 초안은 맥의 Vision이 언어를 자동으로 판별합니다. 기존 화면 인식은 주로 한국어와 영어에 맞춰져 있습니다. 아이폰에 입력할 수 있는 문자도 맥이 인식하지 못할 수 있습니다.
 - 포커스는 계속 지켜보는 것이 아니라 표본으로 봅니다. 표본 간격보다 짧은 변화는 놓칠 수 있습니다.
 - 같은 창에서 다른 폰으로 다시 연결된 것은 알아채지 못합니다. 폰을 바꿨다면 `session clear`를 실행하세요.
 - 알아볼 만한 말이 없는 민감한 화면은 글자 인식으로 걸러지지 않을 수 있습니다.

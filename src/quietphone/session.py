@@ -1778,6 +1778,7 @@ def capabilities() -> dict[str, Any]:
             },
             "chat": {
                 "draft_only": "--draft-stdin",
+                "draft_max_utf16_units": 64,
                 "scope": "Korean KakaoTalk private chats",
                 "experimental": True,
                 "recipient_limit": 1,

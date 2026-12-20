@@ -79,16 +79,12 @@ _CUES = {
 _RESERVED = set().union(*_CUES.values())
 
 
-def valid_query(value: str) -> bool:
-    return (
-        len(value) >= 2
-        and written(value)
-        and normalized_label(value) not in _RESERVED
-    )
+def valid_query(value: str, *, letters_only: bool = False) -> bool:
+    return len(value) >= 2 and written(value, letters=letters_only) and normalized_label(value) not in _RESERVED
 
 
 def valid_app(value: str) -> bool:
-    return value in {"메시지", "Messages"} or (valid_query(value) and written(value, letters=True))
+    return value in {"메시지", "Messages"} or valid_query(value, letters_only=True)
 
 
 def _name(token: OcrToken) -> str:

@@ -10,7 +10,7 @@ Una herramienta de línea de comandos que permite a un agente de IA local leer y
 mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte, se niega.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.11.0 alpha](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
+[![0.12.0 alpha](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -21,7 +21,7 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
 
 </div>
 
-**Alfa 0.11.0** · Tras la [instalación](#instalación), prueba QuietPhone sin iPhone ni micrófono. Envía una frase completa en inglés o coreano por línea. Cada respuesta JSON indica la acción propuesta y las apps detectadas en la frase.
+**Alfa 0.12.0** · Tras la [instalación](#instalación), prueba QuietPhone sin iPhone ni micrófono. Envía una frase completa en inglés o coreano por línea. Cada respuesta JSON indica la acción propuesta y las apps detectadas en la frase.
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
@@ -52,6 +52,16 @@ La primera respuesta incluye `Settings` y `Clock` en `labels`. `--stream` admite
 [Limitaciones](#limitaciones) ·
 [Desinstalar](#desinstalar) ·
 [Créditos](#créditos)
+
+### Escribe un borrador sin cambiar de teclado
+
+QuietPhone entrega el texto completo una sola vez y conserva el idioma y el teclado activos del iPhone. Este ejemplo solo comprueba el texto en el Mac.
+
+```sh
+printf '%s\n' '안녕 · Bonjour · こんにちは · مرحبا' | quietphone text --check-stdin --json
+```
+
+Usa `text --draft-stdin` con [un campo vacío y el cursor visible](docs/guided-actions.md#draft-text). Si el texto leído difiere, la operación se detiene. `chat --draft-stdin` tampoco envía el mensaje.
 
 ## Qué hace
 
@@ -108,7 +118,7 @@ Primero apruebas la ventana con `session confirm`. La aprobación dura 15 minuto
 **Requisitos:** un Mac que ejecute Duplicación del iPhone, [uv](https://docs.astral.sh/uv/) y Python 3.12. Desarrollado y probado en macOS 27 con chip de Apple.
 
 ```bash
-git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
@@ -158,6 +168,7 @@ Repite `--expect` para exigir que todas las etiquetas aparezcan juntas. Si algun
 | `observe --json` | [Envía consultas de lectura sucesivas por una sola entrada estándar](docs/observe.md) | No |
 | `tap --text TEXT` | Toca una etiqueta exacta o el icono identificado sobre ella en la pantalla de inicio | **Sí, una vez** |
 | `search` | Comprueba controles, busca una app o recorre resultados en Mensajes | Solo los pasos solicitados |
+| `text` | Comprobar texto o escribir un borrador | Solo escribe con `--draft-stdin`. Sin envío. |
 | `chat` | Comprueba KakaoTalk en coreano, busca un contacto o envía un mensaje autorizado | Envío solo con `--send-stdin` |
 | `focus-test` | Muestrea el foco y el puntero | No |
 | `skill install` | Copia la skill para agentes. Es un simulacro salvo que pases `--apply --dest` | No |

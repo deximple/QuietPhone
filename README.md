@@ -9,7 +9,7 @@
 QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and icons, tap an approved target once, then check the result. Keep typing in another app. When you take over the mirror, the agent yields.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.11.0 alpha](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
+[![0.12.0 alpha](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
 ![macOS 27 tested](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -25,13 +25,23 @@ QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and ic
 Use [uv](https://docs.astral.sh/uv/) and Python 3.12 on a Mac that supports iPhone Mirroring. QuietPhone has been tested on Apple silicon running macOS 27.
 
 ```sh
-git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12
 source .venv/bin/activate
 quietphone --version
 ```
+
+### Short drafts in your writing system
+
+QuietPhone passes the completed text to the current iPhone input field once. It leaves the active keyboard and language settings alone. The example below checks the text locally without connecting a phone.
+
+```sh
+printf '%s\n' '안녕 · Bonjour · こんにちは · مرحبا' | quietphone text --check-stdin --json
+```
+
+A [focused field](docs/guided-actions.md#draft-text) can receive a single line with `text --draft-stdin`. An exact readback confirms the draft. If Vision misses a word or autocorrection changes it, stop and inspect the phone. `chat --draft-stdin` stops before sending.
 
 ### Try it without an iPhone
 
@@ -83,7 +93,7 @@ Approval lasts up to 15 minutes. A moved window or restarted mirror invalidates 
 | Find an app, search Messages, or scroll results | Inspect with `search --inspect --json` first. Follow the [guided actions and limits](docs/guided-actions.md). |
 | Locate a slow step | On an approved, stable Home Screen, run `benchmark --home --samples 3 --json`. Compare `preflight_parts_ms.window_check`, `capture` and `recognition` in `data.samples_ms`. |
 
-**New in 0.11** · The Home reader recognizes a return to a recent layout. On generated images it beat Phone Harness at the median for a moving clock and two alternating themes. Phone Harness led when changes at both ends forced a full read. [Measurements](docs/performance-0.11.md) · [Changelog](CHANGELOG.md) · [Next experiments](docs/performance-next.md)
+**Home reading in 0.11** · The Home reader recognizes a return to a recent layout. On generated images it beat Phone Harness at the median for a moving clock and two alternating themes. Phone Harness led when changes at both ends forced a full read. [Measurements](docs/performance-0.11.md) · [Changelog](CHANGELOG.md) · [Next experiments](docs/performance-next.md)
 
 `parallel` is the default. Keep using other Mac apps during a read or tap. Choose `--mode strict` to yield on recent Mac input anywhere. [Mode comparison](#two-modes) · [Limitations](#limitations)
 
@@ -140,6 +150,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 | `observe --json` | [Ask successive exact-label questions over one private pipe](docs/observe.md) | No |
 | `tap --text TEXT` | Taps one exact label or its measured Home Screen icon | **Yes, once** |
 | `search` | Inspect controls, look up an app or search Messages | Only requested steps |
+| `text` | Check a line locally or fill a verified empty field | Only `--draft-stdin` can type. No submit. |
 | `chat` | Inspect Korean KakaoTalk, locate a friend or send one authorized message | Sending requires `--send-stdin` |
 | `focus-test` | Samples focus and the pointer | No |
 | `skill install` | Copies the agent skill. A dry run unless you pass `--apply --dest` | No |
@@ -239,7 +250,7 @@ quietphone skill install --apply --dest ./somewhere/quietphone
 - Input is limited to verified controls. Message previews can be truncated. A visible result alone cannot establish whether a message was received, or that the entire history was searched.
 - `auto` uses the measured center on a recognized four-column icon grid and a text center on ordinary controls. Use `--target home-icon` for a known Home Screen app. Sparse layouts, badges, and low contrast can prevent detection.
 - A visible label verifies only what was read. OCR and visual layout cannot authenticate an app.
-- Screen text is read as English and Korean. Labels in other languages have not been tried and may not be found.
+- The new draft field uses automatic language detection in Vision. Other controls are tuned for English and Korean. Some scripts can be entered but cannot be read back accurately.
 - QuietPhone samples focus at intervals. A change shorter than the gap between samples can be missed.
 - A different phone that reconnects in the same window is not detected. Run `session clear` after changing phones.
 - OCR can miss a sensitive screen that has no telling word on it.

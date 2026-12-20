@@ -72,7 +72,7 @@ def recognize_words(
         return _detail_vision(
             image, width, height, box_local, box_zoom=1 if kind == "caption" else 6
         )
-    if kind == "auto":
+    if kind in {"auto", "system"}:
         request_type, handler_type = _text_classes()
     else:
         # Chat needs the range metadata in the full wrapper.
@@ -80,9 +80,10 @@ def recognize_words(
         request_type = vision.VNRecognizeTextRequest
         handler_type = vision.VNImageRequestHandler
     request = request_type.alloc().init()
-    request.setRecognitionLanguages_(["ko-KR", "en-US"])
+    if kind != "system":
+        request.setRecognitionLanguages_(["ko-KR", "en-US"])
     request.setRecognitionLevel_(_ACCURATE)
-    if kind == "auto" and hasattr(request, "setAutomaticallyDetectsLanguage_"):
+    if kind in {"auto", "system"} and hasattr(request, "setAutomaticallyDetectsLanguage_"):
         request.setAutomaticallyDetectsLanguage_(True)
     handler = handler_type.alloc().initWithData_options_(image, None)
     if not _succeeded(handler.performRequests_error_([request], None)):

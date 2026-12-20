@@ -42,7 +42,7 @@ def test_check_is_local_and_never_prints_text(phone, monkeypatch):
 
 
 def test_named_draft_never_selects_the_send_button(phone, monkeypatch):
-    text = "नमस्ते दुनिया!"
+    text = "नमस्ते दुनिया! 안녕하세요"
     kakao.prepared(phone)
     phone.events.on_keys = lambda w: setattr(w, "screen", kakao.room(text=text))
     monkeypatch.setattr(sys, "stdin", kakao.chat_args(text=text))
@@ -60,7 +60,7 @@ def field(value="Memo", *, caret=True, extra=()):
     pixels = bytearray([255, 255, 255, 255]) * (w * h)
     if caret:
         for y in range(289, 312):
-            start = 4 * (y * w + 70)
+            start = 4 * (y * w + 77)
             pixels[start : start + 8] = bytes([0, 122, 255, 255]) * 2
     words = [OcrToken("Journal", 1, 195, 94, 90, 18), OcrToken(value, 1, 105, 293, 65, 18), *extra]
     return read_field(words, pixels, 391, 862)

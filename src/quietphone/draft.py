@@ -1,5 +1,6 @@
 """One visible, focused draft field. Never focus, clear, submit or retry it."""
 
+import re
 import unicodedata
 from dataclasses import dataclass
 from time import perf_counter
@@ -18,40 +19,10 @@ from quietphone.text_input import private_fields, units, valid_draft
 
 # A content search must use the corresponding guided command. Do not interpret
 # search bars, sign-in, payment or action prompts as draft fields.
-_NOT_DRAFT = (
-    "search",
-    "검색",
-    "spotlight",
-    "find",
-    "password",
-    "passcode",
-    "pin",
-    "email",
-    "e-mail",
-    "login",
-    "log in",
-    "sign in",
-    "verification",
-    "인증",
-    "로그인",
-    "암호",
-    "비밀번호",
-    "이메일",
-    "card number",
-    "카드번호",
-    "otp",
-    "cvv",
-    "密码",
-    "密碼",
-    "パスワード",
-    "contraseña",
-    "mot de passe",
-    "passwort",
-    "пароль",
-    "كلمة المرور",
-    "पासवर्ड",
-    "验证码",
-    "認証コード",
+_NOT_DRAFT = re.compile(
+    r"\b(?:search|spotlight|find|pin|otp|cvv|login|log in|sign in|e-?mail|verification)\b|"
+    r"검색|인증|로그인|이메일|密码|密碼|パスワード|contraseña|mot de passe|passwort|"
+    r"пароль|كلمة المرور|पासवर्ड|验证码|認証コード"
 )
 
 
@@ -82,7 +53,22 @@ def _caret(pixels: bytearray, token: OcrToken, scale: float) -> bool:
     ]
     if not 1 <= len(ink) <= 3 or ink[-1] - ink[0] != len(ink) - 1:
         return False
-    if not (left - 12 <= ink[-1] <= left + 2 or right - 2 <= ink[0] <= right + 12):
+    # A trailing caret can indicate existing text equal to the placeholder.
+    direction = next(
+        (
+            unicodedata.bidirectional(c)
+            for c in token.text
+            if unicodedata.bidirectional(c) in {"L", "AL", "R"}
+        ),
+        None,
+    )
+    if direction is None:
+        return False
+    # Vision sometimes includes the caret itself in the leading edge of the box.
+    start_ok = (
+        left - 12 <= ink[-1] <= left + 6 if direction == "L" else right - 6 <= ink[0] <= right + 12
+    )
+    if not start_ok:
         return False
     return all(not blue(x, y - 19) and not blue(x, y + 19) for x in ink)
 
@@ -101,7 +87,7 @@ def read_field(words: list[OcrToken], pixels: bytearray, width: float, height: f
 
 def _blocked(value: str) -> bool:
     label = unicodedata.normalize("NFKC", value).casefold()
-    return any(term in label for term in _NOT_DRAFT)
+    return _NOT_DRAFT.search(label) is not None
 
 
 def _unique(words: list[OcrToken], label: str) -> int:
@@ -123,22 +109,24 @@ class _Draft(_Run):
         return self.query
 
     def screen_for(self, tokens: list[OcrToken], anchor: str | None) -> SearchView:
-        _require(isinstance(tokens, FieldFrame))
-        assert isinstance(tokens, FieldFrame) and self.query is not None
+        if not isinstance(tokens, FieldFrame) or self.query is None:
+            raise _Stop(errors.TARGET_UNVERIFIED)
         width, height = self.window.width, self.window.height
-        sending = self.pending is not None
+        readback = self.pending is not None
         _require(not any(_blocked(t.text) for t in tokens), errors.SENSITIVE_SCREEN)
         header = tokens[_unique(tokens, self.title)]
         _require(0.06 < header.y / height < 0.21 and 0.12 < header.x / width < 0.88)
-        index = _unique(tokens, self.query if sending else self.placeholder)
+        index = _unique(tokens, self.query if readback else self.placeholder)
         field = tokens[index]
         _require(0.23 < field.y / height < 0.84 and 0 < field.width < width * 0.93)
         _require(
             not any(i != index and abs(t.y - field.y) < 0.06 * width for i, t in enumerate(tokens))
         )
-        if not sending:
+        if not readback:
+            _require(not any(unicodedata.normalize("NFC", t.text) == self.query for t in tokens))
             _require(tokens.focused == (index,))
             return SearchView("empty-field", (), lines=(header, field))
+        _require(not any(unicodedata.normalize("NFC", t.text) == self.placeholder for t in tokens))
         assert self.observed is not None
         previous, old = self.observed.lines
         _require(abs(header.x - previous.x) <= 4 and abs(header.y - previous.y) <= 4)
