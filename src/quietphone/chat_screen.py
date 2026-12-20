@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import unicodedata
 from collections.abc import Callable
 
@@ -11,6 +10,7 @@ from quietphone.matching import safe_local_point, screen_blocks_input
 from quietphone.models import OcrToken, Window
 from quietphone.search_screen import SearchView, valid_query
 from quietphone.symbols import bounds, regions
+from quietphone.text_input import written
 
 Point = tuple[int, int]
 _TABS = {"친구", "채팅", "더보기", "오픈채팅", "쇼핑", "지금", "숏폼", "소식"}
@@ -57,24 +57,11 @@ _MARKS = (
 
 
 def valid_name(value: str) -> bool:
-    return (
-        valid_query(value)
-        and value not in _MARKS
-        and value.isalpha()
-        and all(c.isascii() or "가" <= c <= "힣" for c in value)
-    )
+    return valid_query(value, letters_only=True) and value not in _MARKS
 
 
 def valid_message(value: str) -> bool:
-    return (
-        2 <= len(value) <= 16
-        and value == " ".join(value.split())
-        and unicodedata.normalize("NFC", value) == value
-        and any(c.isalpha() for c in value)
-        and all("가" <= c <= "힣" or (c.isascii() and (c.isalnum() or c in " .!?,")) for c in value)
-        and not re.search(r"(?:[0-9] *){5}", value)
-        and not screen_blocks_input([OcrToken(value, 1, 0, 0)])
-    )
+    return len(value) >= 2 and written(value, prose=True)
 
 
 class ChatPanel(list[OcrToken]):
@@ -243,6 +230,7 @@ def classify_chat(
     body: str | None = None,
     *,
     origin_verified: bool = False,
+    draft_only: bool = False,
 ) -> SearchView:
     w, h = window.width, window.height
     if not isinstance(tokens, ChatPanel) or screen_blocks_input(tokens):
@@ -260,7 +248,7 @@ def classify_chat(
         "search-field": any(t.text in _FIELDS for t in top),
         "cancel": any(t.text == "취소" for t in top),
         "contact-section": any(t.text == "친구" for t in good if 0.18 * h < t.y < 0.84 * h),
-        "exact-name": any(t.text == name for t in good),
+        "exact-name": any(unicodedata.normalize("NFC", t.text) == name for t in good),
         "one-to-one-control": any(t.text == "1:1 채팅" for t in good),
         "back": bool(tokens.back),
         "composer": bool(tokens.composer),
@@ -277,7 +265,12 @@ def classify_chat(
         return SearchView("contacts", cues, tokens.search)
     cancels = [t for t in top if t.text == "취소" and t.x > 0.76 * w]
     field = [t for t in top if t.text in _FIELDS and t.x < 0.7 * w]
-    echo = [t for t in top if t.text in {name, "Q " + name, "Q. " + name} and t.x < 0.7 * w]
+    echo = [
+        t
+        for t in top
+        if unicodedata.normalize("NFC", t.text) in {name, "Q " + name, "Q. " + name}
+        and t.x < 0.7 * w
+    ]
     specific = origin_verified or any(
         t.text in {"채팅방", "오픈채팅", "친구, 채팅방, 채널 검색", "친구, 채팅방, 채널"}
         for t in good
@@ -308,7 +301,11 @@ def classify_chat(
                     (t.y for t in good if t.text in _SECTIONS and t.x < 0.45 * w and t.y > start),
                     default=h * 0.91,
                 )
-                people = [t for t in tokens if t.text == name and start < t.y < end]
+                people = [
+                    t
+                    for t in tokens
+                    if unicodedata.normalize("NFC", t.text) == name and start < t.y < end
+                ]
                 if len(people) > 1:
                     return SearchView("ambiguous", cues)
                 if len(people) == 1:
@@ -327,12 +324,18 @@ def classify_chat(
                         )
             return SearchView("contact-results", cues)
     if not tabs and not cancels:
-        return _direct(tokens, window, name, body, cues)
+        return _direct(tokens, window, name, body, cues, draft_only=draft_only)
     return SearchView("unverified", cues)
 
 
 def _direct(
-    tokens: ChatPanel, window: Window, name: str, body: str | None, cues: tuple[str, ...]
+    tokens: ChatPanel,
+    window: Window,
+    name: str,
+    body: str | None,
+    cues: tuple[str, ...],
+    *,
+    draft_only: bool,
 ) -> SearchView:
     """A named profile with its private chat control, or a measured 1:1 room."""
     w, h = window.width, window.height
@@ -355,7 +358,7 @@ def _direct(
         for t in tokens
     ):
         return unknown
-    people = [t for t in tokens if t.text == name]
+    people = [t for t in tokens if unicodedata.normalize("NFC", t.text) == name]
     if len(people) != 1 or not people[0].confidence >= MIN_CONFIDENCE:
         return unknown
     person = people[0]
@@ -403,7 +406,12 @@ def _direct(
     if others:
         return unknown
     field = [t for t in tokens if 0.09 * w < t.x < 0.9 * w and abs(t.y - cy) < 0.045 * w]
-    identical = [t for t in tokens if t.text == body and t not in field]
+    # Only a send needs to distinguish a new outgoing bubble from prior messages.
+    identical = (
+        []
+        if draft_only
+        else [t for t in tokens if t not in field and unicodedata.normalize("NFC", t.text) == body]
+    )
     if not field and tokens.send is None:
         if identical:
             if len(identical) == 1 and identical[0] in tokens.outgoing:
@@ -429,7 +437,7 @@ def _direct(
         if (
             0.855 * w < x < 0.98 * w
             and abs(y - cy) < 0.026 * w
-            and draft.text == body
+            and unicodedata.normalize("NFC", draft.text) == body
             and draft.confidence >= MIN_CONFIDENCE
             and draft.x < x - 0.08 * w
         ):

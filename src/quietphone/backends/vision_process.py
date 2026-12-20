@@ -17,7 +17,7 @@ Box = tuple[float, float, float, float]
 MAX_FRAME = 64 * 1024 * 1024
 MAX_REPLY = 1024 * 1024
 MAX_HEADER = 1024
-KINDS = frozenset({"auto", "fixed", "chat", "detail", "caption"})
+KINDS = frozenset({"auto", "system", "fixed", "chat", "detail", "caption"})
 
 
 def _remaining(deadline: float) -> float:

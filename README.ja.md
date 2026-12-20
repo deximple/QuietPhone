@@ -10,7 +10,7 @@
 あなたは別のアプリで入力を続けられます。邪魔をせずにできないときは、実行を断ります。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.11.0 alpha](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
+[![0.12.0 alpha](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -21,7 +21,7 @@
 
 </div>
 
-**0.11.0 アルファ** · [インストール](#インストール)後、iPhone やマイクなしで試せます。英語または韓国語の確定した文を 1 行ずつ送り、意図とアプリ名を JSON で確認します。
+**0.12.0 アルファ** · [インストール](#インストール)後、iPhone やマイクなしで試せます。英語または韓国語の確定した文を 1 行ずつ送り、意図とアプリ名を JSON で確認します。
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
@@ -52,6 +52,16 @@ uv run --locked quietphone benchmark --synthetic --samples 6
 [制限](#制限) ·
 [アンインストール](#アンインストール) ·
 [クレジット](#クレジット)
+
+### キーボードを切り替えずに下書きする
+
+iPhone の言語やキーボードを変更せず、確定した文字列を一度だけ渡します。以下は Mac 内の確認だけです。
+
+```sh
+printf '%s\n' '안녕 · Bonjour · こんにちは · مرحبا' | quietphone text --check-stdin --json
+```
+
+[空の入力欄](docs/guided-actions.md#draft-text)にカーソルがある場合は `text --draft-stdin` で下書きできます。読み取った結果が異なれば停止します。`chat --draft-stdin` も送信しません。
 
 ## できること
 
@@ -108,7 +118,7 @@ uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetoo
 **必要なもの:** iPhone ミラーリングが動く Mac、[uv](https://docs.astral.sh/uv/)、Python 3.12。Apple シリコンの macOS 27 で開発・テストしています。
 
 ```bash
-git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
@@ -158,6 +168,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `observe --json` | [同じプロセスに標準入力で質問を送り、毎回画面を読み直す](docs/observe.md) | いいえ |
 | `tap --text TEXT` | 完全に一致するラベルか、その上にあるホーム画面のアイコンを押す | **はい、1 回** |
 | `search` | 画面の確認、アプリの検索、メッセージの検索とスクロール | 指定した操作のみ |
+| `text` | 文字列の確認と下書き | 入力は `--draft-stdin` のみ。送信なし |
 | `chat` | 韓国語版カカオトークの画面確認、友だち検索、許可された個別送信 | 送信には `--send-stdin` が必要 |
 | `focus-test` | フォーカスとポインタをサンプリング | いいえ |
 | `skill install` | エージェント用スキルをコピー。`--apply --dest` を付けなければ試行のみ | いいえ |

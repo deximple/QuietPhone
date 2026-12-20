@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.0] - 2026-12-21
+
+- Pass a Unicode line to the existing keyboard without switching languages, changing the Mac input source or using the clipboard. Preserve combining marks, right-to-left scripts and joined emoji.
+- Add `text --check-stdin` for a local check and [`text --draft-stdin`](docs/guided-actions.md#draft-text) for one already focused empty field. Read once before input and once afterward. Never submit, clear or retry.
+- Add `chat --draft-stdin`. The separate, explicitly requested `--send-stdin` path keeps the recipient and final draft checks. Search terms and display names now accept script-specific marks.
+
 ## [0.11.0] - 2026-12-20
 
 - Check a returning Home appearance against at most two recent full readings. Inspect every pixel and resolve geometry on the current screen. `data.timing.alternate_ocr` identifies a crop against the older reading. No input uses this path.

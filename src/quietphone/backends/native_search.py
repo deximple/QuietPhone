@@ -6,6 +6,7 @@ from typing import Any
 
 from quietphone.config import EVENT_RECORD_LENGTH
 from quietphone.errors import DeliveryUnknownError
+from quietphone.text_input import DRAFT_UNITS, units
 
 
 class NativeSearchEvents:
@@ -20,9 +21,11 @@ class NativeSearchEvents:
             raise ValueError("Missing keyboard event")
         self.q.CGEventSetFlags(event, self.q.kCGEventFlagMaskCommand if command else 0)
         if text is not None:
-            units = len(text.encode("utf-16-le")) // 2
-            self.q.CGEventKeyboardSetUnicodeString(event, units, text)
-            if self.q.CGEventKeyboardGetUnicodeString(event, 16, None, None) != (units, text):
+            length = units(text)
+            if not 0 < length <= DRAFT_UNITS:
+                raise ValueError("Invalid Unicode event length")
+            self.q.CGEventKeyboardSetUnicodeString(event, length, text)
+            if self.q.CGEventKeyboardGetUnicodeString(event, length, None, None) != (length, text):
                 raise ValueError("Unicode event did not round-trip")
         return event
 

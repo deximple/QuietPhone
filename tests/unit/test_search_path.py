@@ -1,6 +1,7 @@
 """Drive the real CLI and guarded posting path with invented phone screens and a fake OS."""
 
 import json
+import unicodedata
 from dataclasses import replace
 
 import pytest
@@ -657,13 +658,14 @@ def test_panel_requires_two_unique_anchors_and_session(phone):
 
 
 def test_changing_apps_only_clears_the_named_query_then_waits_for_a_blank_field(phone):
-    phone.screen = app_results()
+    phone.screen = [replace(t, text=t.text.replace("Example", "계산기")) for t in app_results()]
     phone.screen[-1] = replace(phone.screen[-1], clear_icon=IconBox(316, 801, 14, 14))
     phone.on_tap = lambda w: setattr(w, "screen", spotlight())
     phone.events.on_keys = lambda w: setattr(
         w, "screen", [tok("메시지", 85, 145), tok("Q 메시지", 96, 800)]
     )
-    result, code = phone.run("search", "--app", "메시지", "--replace-app", "Example")
+    old = unicodedata.normalize("NFD", "계산기")
+    result, code = phone.run("search", "--app", "메시지", "--replace-app", old)
     assert code == 0 and result["effect"] == "verified", result
     assert phone.records[0][-1] == (316, 801)
     assert len(phone.events.keys) == 2 and phone.events.keys[0][-1] == "메시지"

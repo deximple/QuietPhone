@@ -109,7 +109,13 @@ class _Run:
         _require(self.platform.permissions().capture_ready, errors.PERMISSION_REQUIRED)
         self.reads += 1
         tokens, failed = _read_screen(
-            self.platform, self.window, self.command, self.watch, self.baseline, self.samples, poll=poll
+            self.platform,
+            self.window,
+            self.command,
+            self.watch,
+            self.baseline,
+            self.samples,
+            poll=poll,
         )
         if failed:
             if authentication_keypad(tokens):
@@ -551,6 +557,8 @@ def search(
 ) -> dict[str, Any]:
     if query is not None:
         query = unicodedata.normalize("NFC", query)
+    if replace_app is not None:
+        replace_app = unicodedata.normalize("NFC", replace_app)
     app_command = action in {"app", "app-result", "open-app"}
     needs_query = action in {"query", "results", "expand"}
     if (

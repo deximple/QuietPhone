@@ -1,4 +1,4 @@
-# QuietPhone 0.12 performance plan
+# QuietPhone performance plan after 0.12
 
 [0.11 evidence](performance-0.11.md) · [한국어](performance-0.11.ko.md) · [Previous plan](performance-plan-0.11.md)
 

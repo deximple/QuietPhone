@@ -10,7 +10,7 @@
 而你可以继续在别的 App 里打字。如果做不到不打扰你，它就拒绝执行。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.11.0 alpha](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
+[![0.12.0 alpha](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -21,7 +21,7 @@
 
 </div>
 
-**0.11.0 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
+**0.12.0 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
@@ -52,6 +52,16 @@ uv run --locked quietphone benchmark --synthetic --samples 6
 [限制](#限制) ·
 [卸载](#卸载) ·
 [致谢](#致谢)
+
+### 使用当前键盘输入草稿
+
+QuietPhone 一次写入已确定的文字，保留 iPhone 的语言和键盘设置。下例仅在 Mac 上检查文字。
+
+```sh
+printf '%s\n' '안녕 · Bonjour · こんにちは · مرحبا' | quietphone text --check-stdin --json
+```
+
+在[已有光标的空白输入框](docs/guided-actions.md#draft-text)中使用 `text --draft-stdin`。如果回读结果不同，操作就会停止。`chat --draft-stdin` 也不会发送消息。
 
 ## 它做什么
 
@@ -108,7 +118,7 @@ App 可能恢复上次浏览的页面。QuietPhone 只轻点一次，连续两�
 **要求：** 一台能运行 iPhone 镜像的 Mac、[uv](https://docs.astral.sh/uv/) 和 Python 3.12。在 Apple 芯片的 macOS 27 上开发和测试。
 
 ```bash
-git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
@@ -158,6 +168,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | `observe --json` | [通过同一进程的标准输入连续查询，每次都重新读取屏幕](docs/observe.md) | 否 |
 | `tap --text TEXT` | 轻点完全匹配的文字标签或已识别的主屏幕图标 | **是，一次** |
 | `search` | 检查控件、查找应用或搜索信息并滚动结果 | 仅执行请求的步骤 |
+| `text` | 检查文字或填写草稿 | 仅 `--draft-stdin` 会输入，不提交 |
 | `chat` | 检查韩语 KakaoTalk、查找好友或发送已获授权的单条私信 | 仅 `--send-stdin` 可发送 |
 | `focus-test` | 对焦点和指针采样 | 否 |
 | `skill install` | 复制智能体技能。不加 `--apply --dest` 时只是演练 | 否 |

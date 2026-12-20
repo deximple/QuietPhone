@@ -2,6 +2,12 @@
 
 The automated suite uses simulated events and generated images. The [v0.1 hardware records](evidence/2026-12-18/) and the v0.3 development trials below are separate evidence.
 
+## Unicode drafts
+
+The 0.12.0 work used focused tests of multilingual text, search and chat. The simulated draft path takes two readings in total, with one Unicode key pair in between. It stops without sending on a mismatch. Local Core Graphics event construction checked combined emoji, Indic, Thai, Arabic, Tibetan and supplementary-plane text without posting a key.
+
+A generated editor check on this Mac hit the normal eight-second deadline during the first Vision request. A separate offline initialization took 26.9 seconds. A prepared run located the insertion caret next to “Memo” and read “Bonjour” in a second generated image. No device received a draft. This does not measure iOS keyboard delivery or prove recognition for every writing system.
+
 ## Home Screen reads and voice
 
 The 0.11.0 release candidate passed 1,246 default tests with 90.63% coverage and 61 additional opt-in macOS tests on this host. The latter use host checks, generated images and simulated audio blocks. The separate hardware test was excluded.
