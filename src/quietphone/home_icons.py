@@ -59,7 +59,7 @@ def _edge(frame: bytearray, lo: int, hi: int, center: int, *, vertical: bool) ->
     for pos in range(lo, hi + 1):
         start = pos * step + (center - 16) * along
         contrasts = []
-        red = green = blue = strength = 0
+        red = green = blue = strength = weak = 0
         for offset in range(start, start + 34 * along, 2 * along):
             a, b = offset - step, offset
             contrast = max(
@@ -76,8 +76,15 @@ def _edge(frame: bytearray, lo: int, hi: int, center: int, *, vertical: bool) ->
             blue += db
             outer = max(abs(dr), abs(dg), abs(db))
             strength += outer
-            contrasts.append(outer + contrast)
-        if strength < 17 * 10 or 2 * max(abs(red), abs(green), abs(blue)) < strength:
+            total = outer + contrast
+            if total < 30:
+                weak += 1
+                # The fifth-smallest contrast can no longer reach 30.
+                # Only reject a candidate early. Winners still need all 17.
+                if weak == 5:
+                    break
+            contrasts.append(total)
+        if weak == 5 or strength < 17 * 10 or 2 * max(abs(red), abs(green), abs(blue)) < strength:
             continue
         contrasts.sort()
         score = contrasts[4] + contrasts[8]

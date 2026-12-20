@@ -158,6 +158,12 @@ def _decode(payload: bytes, check: bool) -> Transcript:
         return phrase
 
     timing = {key: number(key + "_ms", 60000) for key in ("prepare", "finish", "repair")}
+    if fields.keys() & {"audio_ms", "silence_ms", "tail_ms"}:
+        timing["audio"] = number("audio_ms", 8000)
+        timing["silence"] = number("silence_ms", timing["audio"])
+        timing["tail"] = number("tail_ms", 60000)
+        if timing["silence"] < 400 or timing["audio"] - timing["silence"] < 125:
+            raise ValueError
     return Transcript(text("phrase"), text("alternative"), number("confidence", 1), timing)
 
 

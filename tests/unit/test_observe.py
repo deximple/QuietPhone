@@ -8,7 +8,7 @@ from dataclasses import replace
 import pytest
 from tests.unit.test_operating_path import MIRROR_WID, World, tok
 
-from quietphone import cli, observe
+from quietphone import cli, line_stream, observe
 from quietphone.backends.locking import FileLock
 from quietphone.models import Permissions
 
@@ -291,9 +291,9 @@ def test_incomplete_or_oversized_lines_cannot_hold_the_reader_open(monkeypatch, 
         calls.append(True)
         return (fds if len(calls) == 1 and packet else [], [], [])
 
-    monkeypatch.setattr(observe.select, "select", ready)
-    monkeypatch.setattr(observe.os, "read", lambda *a: packet)
-    rows, code = run(w, observe._lines(100))
+    monkeypatch.setattr(line_stream.select, "select", ready)
+    monkeypatch.setattr(line_stream.os, "read", lambda *a: packet)
+    rows, code = run(w, line_stream.lines(100))
     if packet:
         assert code == 2 and len(rows) == 1
     else:
@@ -304,9 +304,9 @@ def test_incomplete_or_oversized_lines_cannot_hold_the_reader_open(monkeypatch, 
 def test_fragmented_utf8_and_multiple_lines_in_one_packet(monkeypatch):
     raw = '{"find":["설정"]}'.encode()
     packets = iter([raw[:11], raw[11:] + b"\n" + VERIFY + b"\n" + FIND, b""])
-    monkeypatch.setattr(observe.select, "select", lambda fds, *_: (fds, [], []))
-    monkeypatch.setattr(observe.os, "read", lambda *a: next(packets))
-    assert list(observe._lines(100)) == [raw, VERIFY, FIND]
+    monkeypatch.setattr(line_stream.select, "select", lambda fds, *_: (fds, [], []))
+    monkeypatch.setattr(line_stream.os, "read", lambda *a: next(packets))
+    assert list(line_stream.lines(100)) == [raw, VERIFY, FIND]
 
 
 def test_same_window_restarted_during_ocr_discards_private_result(tmp_path):

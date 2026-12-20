@@ -15,6 +15,7 @@ from quietphone.config import (
     FOCUS_GUARD_SAMPLES,
     IDLE_SECONDS,
     MAX_BENCHMARK_SAMPLES,
+    MAX_PHRASE_BYTES,
     MAX_WAIT_LABELS,
     MAX_WAIT_SECONDS,
     MIN_CONFIDENCE,
@@ -22,6 +23,7 @@ from quietphone.config import (
     OBSERVE_IDLE_SECONDS,
     OBSERVE_MAX_BYTES,
     OBSERVE_MAX_REQUESTS,
+    TARGETS,
     VISION_TIMEOUT_SECONDS,
     WAIT_POLL_SECONDS,
 )
@@ -49,7 +51,7 @@ from quietphone.matching import (
 from quietphone.models import FocusSample, OcrToken, Window
 from quietphone.results import make_result, refusal
 from quietphone.room_map import RoomPanel, room_target
-from quietphone.targets import TARGETS, TapTarget, resolve_target
+from quietphone.targets import TapTarget, resolve_target
 
 T = TypeVar("T")
 
@@ -408,6 +410,7 @@ def _preface(
     mode: str,
     anchor: Window | None = None,
     watch: ConflictWatch | None = None,
+    checkpoint: Callable[[str], None] | None = None,
 ) -> tuple[Window | None, FocusSample | None, dict[str, Any] | None]:
     if not platform.supported:
         return None, None, refusal(
@@ -485,15 +488,29 @@ def _preface(
         if resting is not None:
             return None, None, resting
 
+    # Only these reads require approval. The guards on both sides of the
+    # capture still check it again, even if the helper confirmed this window.
+    if command in {"home", "benchmark"} and not _session_matches(platform, window):
+        return None, None, _approval_expired(command)
+
     def confirm() -> str:
+        if checkpoint is not None:
+            checkpoint("initial")
         # Preparation accepts no window or query. Only the subsequent checked read
         # can capture a frame. A readiness probe never starts the reader.
         prepare = getattr(platform, "prepare_reader", None)
         if command != "status" and prepare is not None:
             prepare()
-        return platform.confirm_window(window)
+        if checkpoint is not None:
+            checkpoint("prepare")
+        result = platform.confirm_window(window)
+        if checkpoint is not None:
+            checkpoint("window_check")
+        return result
 
-    confirmation = _watched(platform, window, watch, confirm)
+    confirmation = _watched(
+        platform, window, watch, confirm, interrupt=getattr(platform, "interrupt_confirmation", None)
+    )
     blocked = _after_read(platform, command, watch, window, sample)
     if blocked is not None:
         return None, None, blocked
@@ -530,6 +547,16 @@ def _preface(
 
 def _target_key(window: Window) -> tuple[int, int, float, float, float, float]:
     return (window.pid, window.window_id, window.x, window.y, window.width, window.height)
+
+
+def _approval_expired(command: str) -> dict[str, Any]:
+    return refusal(
+        command,
+        errors.DEVICE_IDENTITY_UNVERIFIED,
+        "The approved target expired or no longer matches.",
+        "Run quietphone session status. Nothing was tapped.",
+        retry_safe=False,
+    )
 
 
 def _session_matches(platform: Platform, window: Window) -> bool:
@@ -1139,13 +1166,7 @@ def _commit_gate(
     if code is not None or current != window:
         return _changed_window(command)
     if not approved:
-        return refusal(
-            command,
-            errors.DEVICE_IDENTITY_UNVERIFIED,
-            "The approved target expired or no longer matches.",
-            "Run quietphone session status. Nothing was tapped.",
-            retry_safe=False,
-        )
+        return _approval_expired(command)
     return _observe_guard(
         platform, baseline, window, command, samples if samples is not None else [baseline],
         mode=mode, watch=watch, sample=sample,
@@ -1709,6 +1730,14 @@ def capabilities() -> dict[str, Any]:
             },
             "voice": {
                 "preview_default": True,
+                "stream": {
+                    "input": "utf8_lines",
+                    "output": "jsonl",
+                    "preview_only": True,
+                    "max_bytes": MAX_PHRASE_BYTES,
+                    "max_requests": OBSERVE_MAX_REQUESTS,
+                    "idle_seconds": OBSERVE_IDLE_SECONDS,
+                },
                 "languages": ["ko", "en"],
                 "open_requires_pin": True,
                 "open_labels": ["Settings", "Clock", "설정", "시계"],

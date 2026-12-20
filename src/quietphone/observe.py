@@ -1,12 +1,10 @@
 """Bounded exact-label observations on a private stdin/stdout pair."""
 
 import json
-import os
-import select
 import sys
 import time
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from typing import Any, TextIO
 
 from quietphone import errors
@@ -16,37 +14,13 @@ from quietphone.config import (
     DEFAULT_MODE,
     MAX_WAIT_LABELS,
     MAX_WAIT_SECONDS,
-    OBSERVE_IDLE_SECONDS,
     OBSERVE_MAX_BYTES,
     OBSERVE_MAX_REQUESTS,
 )
+from quietphone.line_stream import lines, write_reply
 from quietphone.matching import distinct_labels
-from quietphone.reporting import emit, exit_code
 from quietphone.results import refusal
 from quietphone.session import Platform, find_text, verify_text, wait_for_text
-
-
-def _lines(fd: int) -> Iterator[bytes]:
-    """Bound even an unfinished line. Never block in readline after a partial write."""
-    pending = b""
-    while True:
-        deadline = time.monotonic() + OBSERVE_IDLE_SECONDS
-        while b"\n" not in pending:
-            if len(pending) > OBSERVE_MAX_BYTES:
-                raise ValueError
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([fd], [], [], remaining)[0]:
-                if pending:
-                    raise ValueError
-                return
-            chunk = os.read(fd, OBSERVE_MAX_BYTES + 1)
-            if not chunk:
-                if pending:
-                    yield pending
-                return
-            pending += chunk
-        line, _, pending = pending.partition(b"\n")
-        yield line
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -108,12 +82,6 @@ def _request(
     )
 
 
-def _write(result: dict[str, Any], out: TextIO) -> int:
-    emit(result, json_mode=True, stream=out)
-    out.flush()
-    return exit_code(result)
-
-
 def _stop(out: TextIO, code: str, message: str) -> int:
     result = refusal(
         "observe",
@@ -122,7 +90,7 @@ def _stop(out: TextIO, code: str, message: str) -> int:
         "Inspect the current state. Use a fresh read-only command if needed.",
         retry_safe=False,
     )
-    return _write(result, out)
+    return write_reply(result, out)
 
 
 def serve(
@@ -153,7 +121,7 @@ def serve(
                     "index": count,
                     "elapsed_ms": round((time.perf_counter_ns() - started) / 1_000_000),
                 }
-                code = _write(result, out)
+                code = write_reply(result, out)
                 if code:
                     return code
                 del result, labels, line
@@ -164,7 +132,7 @@ def serve(
 
 def serve_stdio(platform: Platform, mode: str, *, home: bool = False) -> int:
     try:
-        return serve(platform, _lines(sys.stdin.fileno()), sys.stdout, mode=mode, home=home)
+        return serve(platform, lines(sys.stdin.fileno()), sys.stdout, mode=mode, home=home)
     except BrokenPipeError:
         return 1
     except KeyboardInterrupt:

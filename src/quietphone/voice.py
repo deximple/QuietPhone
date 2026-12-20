@@ -1,19 +1,20 @@
 """One final phrase maps to a bounded Home Screen operation. No arbitrary dispatch."""
 
+from __future__ import annotations
+
 import re
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass
 from time import perf_counter_ns
-from typing import Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from quietphone import errors
-from quietphone.backends.macos import MacPlatform
-from quietphone.checked_read import HomeGrid, home_query
+from quietphone.config import MAX_PHRASE_BYTES
 from quietphone.results import make_result, refusal
-from quietphone.session import Platform, tap_text
 
-MAX_PHRASE_BYTES = 256
+if TYPE_CHECKING:
+    from quietphone.session import Platform
+
 MIN_SPEECH_CONFIDENCE = 0.6
 _KO = {
     "설정": "설정",
@@ -61,8 +62,7 @@ _KO_COMMAND = re.compile(
 )
 
 
-@dataclass(frozen=True)
-class Intent:
+class Intent(NamedTuple):
     action: str
     labels: tuple[str, ...] = ()
 
@@ -103,6 +103,40 @@ def _denied(code: str, message: str) -> dict[str, Any]:
     )
 
 
+def _plan(raw: str, timing: dict[str, float]) -> Intent | None:
+    start = perf_counter_ns()
+    intent = parse_phrase(raw)
+    timing["plan"] = round((perf_counter_ns() - start) / 1e6, 4)
+    return intent
+
+
+def _fields(intent: Intent, timing: dict[str, float], *, preview: bool) -> dict[str, Any]:
+    return {
+        "intent": intent.action,
+        "labels": list(intent.labels),
+        "preview": preview,
+        "voice_ms": timing,
+    }
+
+
+def _preview(intent: Intent | None, timing: dict[str, float], *, execute: bool) -> dict[str, Any]:
+    if intent is None:
+        return _denied(errors.UNSUPPORTED_ACTION, "Unsupported or ambiguous voice command.")
+    return make_result(
+        "voice",
+        ok=True,
+        message="Cancelled."
+        if intent.action == "cancel"
+        else "Preview only. No device was accessed.",
+        data=_fields(intent, timing, preview=not execute),
+    )
+
+
+def plan_phrase(raw: str) -> dict[str, Any]:
+    timing: dict[str, float] = {}
+    return _preview(_plan(raw, timing), timing, execute=False)
+
+
 def dispatch_phrase(
     raw: str,
     *,
@@ -112,33 +146,20 @@ def dispatch_phrase(
     get_platform: Callable[[], Platform],
     timing: dict[str, float],
 ) -> dict[str, Any]:
-    start = perf_counter_ns()
-    intent = parse_phrase(raw)
-    if intent is None:
-        return _denied(errors.UNSUPPORTED_ACTION, "Unsupported or ambiguous voice command.")
-    timing["plan"] = round((perf_counter_ns() - start) / 1e6, 4)
+    intent = _plan(raw, timing)
+    if not execute or intent is None or intent.action == "cancel":
+        return _preview(intent, timing, execute=execute)
     labels = intent.labels
-    fields = {
-        "intent": intent.action,
-        "labels": list(labels),
-        "preview": not execute,
-        "voice_ms": timing,
-    }
-    if not execute or intent.action == "cancel":
-        return make_result(
-            "voice",
-            ok=True,
-            message="Cancelled."
-            if intent.action == "cancel"
-            else "Preview only. No device was accessed.",
-            data=fields,
-        )
     if (intent.action == "open" or pin is not None) and not (
         intent.action == "open" and pin == labels[0]
     ):
         return _denied(
             errors.UNSUPPORTED_ACTION, "An open command must match one explicitly allowed icon."
         )
+    from quietphone.backends.macos import MacPlatform
+    from quietphone.checked_read import HomeGrid, home_query
+    from quietphone.session import tap_text
+
     started = perf_counter_ns()
     platform = get_platform()
     if intent.action == "open":
@@ -152,7 +173,7 @@ def dispatch_phrase(
         return _denied(errors.UNSUPPORTED_OS, "Use a Mac for a live Home Screen check.")
     timing["device"] = round((perf_counter_ns() - started) / 1e6, 3)
     result["command"] = "voice"
-    result["data"].update(fields)
+    result["data"].update(_fields(intent, timing, preview=False))
     result["retry_safe"] = False
     return result
 
@@ -160,6 +181,8 @@ def dispatch_phrase(
 def run(args: Any, get_platform: Callable[[], Platform]) -> dict[str, Any]:
     import sys
 
+    if getattr(args, "stream", False):
+        return _denied(errors.USAGE, "Text streams require the preview-only stream reader.")
     if args.execute and (args.audio is not None or args.check):
         return _denied(errors.USAGE, "Recorded files and model checks never execute a command.")
     if args.allow_open is not None and not args.execute:

@@ -316,3 +316,11 @@ def test_synthetic_interrupt_returns_partial_json_without_reader_details(
     assert data["mode"] == "synthetic"
     assert data["first_ms"] == (None if stop_at == 1 else 124)
     assert closed == [True] and not bench.reads
+
+
+def test_expired_fixture_does_not_start_helper(bench):
+    bench.now += 901
+    result, code = bench.run(*ARGS)
+    assert code and result["code"] == "DEVICE_IDENTITY_UNVERIFIED"
+    assert "confirm" not in bench.reads and "ocr_start" not in bench.reads
+    assert not bench.sent

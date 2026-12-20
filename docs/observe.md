@@ -81,6 +81,7 @@ Each request checks the window and session again, captures fresh pixels and look
 
 - `data.ocr_reused` marks an identical complete image. `data.timing.partial_ocr` marks a localized observation. Both can be false.
 - The stream compares every pixel with the last full reading in 16 columns and 64 bands. A change spanning at most eight adjacent bands can be checked with a padded crop. Changed words are discarded and new crop words can block a result. They can never establish an icon. A touched target, an unexpected copy in the padding, a wider change or eight partial updates forces full recognition. If a crop leaves too few original icons to verify the layout, the reader can check the same image in full once. A warning or duplicate still ends the check. Full and partial recognition share a single frame deadline.
+- `data.timing.preflight_parts_ms` breaks the Home preflight into initial host and session checks, reader preparation, window confirmation and the return to the last pre-capture guard. [Stage definitions](performance-0.10.md#returning-control) also apply to the Home benchmark.
 - Timing fields include preflight, capture and recognition in milliseconds. `data.observation.elapsed_ms` includes additional checks. Measuring this command differs from `benchmark --home`, which checks the layout without a target list and requires agreement of the affected words before reusing them.
 
 A stream does not authorize a tap. Closing it discards the in-memory comparison state. All input paths and verification readings use their own evidence.

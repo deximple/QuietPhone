@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+import struct
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
@@ -21,18 +22,22 @@ COLUMNS = 16
 def tiles(raw: memoryview, width: int, height: int, row: int) -> tuple[bytes, ...]:
     """Include every pixel and the format. Keep only fixed-size fingerprints."""
     layout = f"{width}x{height}/{row}/".encode()
-    boundaries = [
-        (width * i // COLUMNS * 4, width * (i + 1) // COLUMNS * 4) for i in range(COLUMNS)
-    ]
+    # Unpack one horizontal band at a time. Each field is one column of
+    # pixels in a scanline. Preserve the original byte order and skip padding.
+    edges = [width * i // COLUMNS * 4 for i in range(COLUMNS + 1)]
+    scanline = "".join(f"{edges[i + 1] - edges[i]}s" for i in range(COLUMNS))
+    scanline += f"{row - width * 4}x"
+    # A nonintegral height needs just two layouts, one scanline apart.
+    sizes = {height // STRIPS, (height + STRIPS - 1) // STRIPS}
+    unpackers = {size: struct.Struct(scanline * size) for size in sizes}
     strips = []
     for i in range(STRIPS):
-        start, end = row * (i * height // STRIPS), row * ((i + 1) * height // STRIPS)
-        parts = []
-        for left, right in boundaries:
-            digest = hashlib.sha256(layout)
-            for pos in range(start, end, row):
-                digest.update(raw[pos + left : pos + right])
-            parts.append(digest.digest())
+        start, end = i * height // STRIPS, (i + 1) * height // STRIPS
+        fields = unpackers[end - start].unpack_from(raw, start * row)
+        parts = [
+            hashlib.sha256(b"".join((layout, *fields[c::COLUMNS]))).digest()
+            for c in range(COLUMNS)
+        ]
         strips.append(b"".join(parts))
     return tuple(strips)
 

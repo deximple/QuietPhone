@@ -141,6 +141,13 @@ def test_window_helper_cannot_inherit_stream_requests(monkeypatch):
             body = "{}"
         return SimpleNamespace(returncode=0, stdout=body)
 
+    def popen(argv, **kwargs):
+        result = run(argv, **kwargs)
+        return SimpleNamespace(
+            returncode=result.returncode, stdout=None, communicate=lambda timeout: (result.stdout.encode(), None)
+        )
+
+    monkeypatch.setattr(live_mac.subprocess, "Popen", popen)
     monkeypatch.setattr(live_mac.shutil, "which", lambda _: "/fake/helper")
     monkeypatch.setattr(live_mac.subprocess, "run", run)
     services = live_mac._live_services()

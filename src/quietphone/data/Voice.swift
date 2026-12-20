@@ -32,10 +32,15 @@ private func wavInput() throws -> [Int16] {
     return result
 }
 
+private struct ReceivedBlock: Sendable {
+    let samples: [Float]
+    let received: Double
+}
+
 // AVAudioEngine owns its tap buffers. Enqueue a copy and never wait for analysis on the tap.
 private func chunks(_ node: AVAudioInputNode, _ native: AVAudioFormat)
-    throws -> AsyncThrowingStream<[Float], Error> {
-    let (frames, stream) = AsyncThrowingStream<[Float], Error>.makeStream(
+    throws -> AsyncThrowingStream<ReceivedBlock, Error> {
+    let (frames, stream) = AsyncThrowingStream<ReceivedBlock, Error>.makeStream(
         bufferingPolicy: .bufferingOldest(32))
     @Sendable func accept(_ block: AVAudioPCMBuffer) {
         guard let ch = block.floatChannelData?[0], block.frameLength > 0,
@@ -43,8 +48,9 @@ private func chunks(_ node: AVAudioInputNode, _ native: AVAudioFormat)
             stream.finish(throwing: SpeechFailure.invalid)
             return
         }
+        let received = now()
         let copy = Array(UnsafeBufferPointer(start: ch, count: Int(block.frameLength)))
-        if case .dropped = stream.yield(copy) {
+        if case .dropped = stream.yield(ReceivedBlock(samples: copy, received: received)) {
             stream.finish(throwing: SpeechFailure.invalid)
         }
     }
@@ -93,12 +99,15 @@ private struct Endpoint {
     var silent = 0
     var count = 0
 
-    mutating func complete(_ chunk: [Int16]) throws -> Bool {
+    private var lastSignal: Double?
+
+    mutating func complete(_ chunk: [Int16], received: Double) throws -> Bool {
         guard !chunk.isEmpty else { return false }
         count += chunk.count
         guard count <= limit else { throw SpeechFailure.noPhrase }
         let power = chunk.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(chunk.count)
         if power > 240 * 240 {
+            lastSignal = received
             heard += chunk.count
             silent = 0
         } else {
@@ -106,9 +115,18 @@ private struct Endpoint {
         }
         return heard >= rate / 8 && silent >= rate * 2 / 5
     }
+
+    // The last above-threshold buffer is a proxy for the end of speech.
+    // Audio lengths are sample counts. Tail time includes queued work and finalization.
+    func timing(at end: Double) throws -> [String: Double] {
+        guard let lastSignal, end >= lastSignal else { throw SpeechFailure.invalid }
+        return ["audio_ms": 1000 * Double(count) / Double(rate),
+                "silence_ms": 1000 * Double(silent) / Double(rate),
+                "tail_ms": end - lastSignal]
+    }
 }
 
-private func listen(_ format: AVAudioFormat, feed: ([Int16]) throws -> Void) async throws {
+private func listen(_ format: AVAudioFormat, feed: ([Int16]) throws -> Void) async throws -> Endpoint {
     let engine = AVAudioEngine()
     let node = engine.inputNode
     let native = node.outputFormat(forBus: 0)
@@ -125,11 +143,11 @@ private func listen(_ format: AVAudioFormat, feed: ([Int16]) throws -> Void) asy
     FileHandle.standardError.write(Data("Listening for one phrase (8 s max).\n".utf8))
     try feed([Int16](repeating: 0, count: rate / 6))
     for try await block in audio {
-        let pcm = try convert(block, from: mono, to: format, using: converter)
+        let pcm = try convert(block.samples, from: mono, to: format, using: converter)
         if pcm.isEmpty { continue }
-        let done = try endpoint.complete(pcm)
+        let done = try endpoint.complete(pcm, received: block.received)
         try feed(pcm)
-        if done { return }
+        if done { return endpoint }
     }
     throw SpeechFailure.noPhrase
 }
@@ -141,6 +159,7 @@ private struct Passage {
     let prepare: Double
     let finish: Double
     let pcm: [Int16]
+    let endpoint: Endpoint?
 }
 
 // No partial dispatch. Wait for end-of-input finalization AND the complete result sequence.
@@ -169,6 +188,7 @@ private func read(_ language: Locale, samples: [Int16]?) async throws -> Passage
         return (text, confidence.min() ?? 0)
     }
     let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
+    var endpoint: Endpoint?
     var recorded: [Int16] = []
     do {
         try await analyzer.start(inputSequence: stream)
@@ -176,7 +196,7 @@ private func read(_ language: Locale, samples: [Int16]?) async throws -> Passage
         if let samples {
             input.yield(AnalyzerInput(buffer: try buffer(samples, format)))
         } else {
-            try await listen(format) { chunk in
+            endpoint = try await listen(format) { chunk in
                 recorded.append(contentsOf: chunk)
                 input.yield(AnalyzerInput(buffer: try buffer(chunk, format)))
             }
@@ -186,7 +206,7 @@ private func read(_ language: Locale, samples: [Int16]?) async throws -> Passage
         try await analyzer.finalizeAndFinishThroughEndOfInput()
         let (text, confidence) = try await response.value
         return Passage(text: text, confidence: confidence, prepare: ready-start,
-                       finish: now()-sent, pcm: samples ?? recorded)
+                       finish: now()-sent, pcm: samples ?? recorded, endpoint: endpoint)
     } catch {
         input.finish()
         response.cancel()
@@ -264,8 +284,14 @@ struct Voice {
             alternative = try await read(locale, samples: slower(result.pcm)).text
             repair = now() - before
         }
-        try emit(["phrase": result.text, "alternative": alternative, "confidence": result.confidence,
-                  "finish_ms": result.finish, "prepare_ms": result.prepare, "repair_ms": repair])
+        var fields: [String: Any] = [
+            "phrase": result.text, "alternative": alternative, "confidence": result.confidence,
+            "finish_ms": result.finish, "prepare_ms": result.prepare, "repair_ms": repair
+        ]
+        if let endpoint = result.endpoint {
+            for (key, value) in try endpoint.timing(at: now()) { fields[key] = value }
+        }
+        try emit(fields)
     }
 
     static func main() async {

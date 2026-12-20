@@ -86,7 +86,24 @@ def checked_sample(
             )
         return _commit_gate(reader, window, baseline, command, mode, watch)
 
-    window, baseline, failed = _preface(reader, command, needs_input=False, mode=mode, watch=watch)
+    previous = start
+    parts: dict[str, float] = {}
+
+    def checkpoint(stage: str) -> None:
+        # Calls in the confirmation worker finish before the next guard runs.
+        nonlocal previous
+        now = perf_counter()
+        parts[stage] = round(1000 * (now - previous), 3)
+        previous = now
+
+    window, baseline, failed = _preface(
+        reader,
+        command,
+        needs_input=False,
+        mode=mode,
+        watch=watch,
+        checkpoint=checkpoint if isinstance(run_id, HomeGrid) else None,
+    )
     if failed is not None:
         return failed
     if window is None or baseline is None:
@@ -128,6 +145,8 @@ def checked_sample(
                 "Check the approved Home Screen.",
                 retry_safe=False,
             )
+        parts["before_capture"] = round(1000 * (prepared - previous), 3)
+        timing["preflight_parts_ms"] = parts
         timing["ocr_reused"] = bool(timer.reused)
         timing["partial_ocr"] = run_id.poll.partial
         if labels:

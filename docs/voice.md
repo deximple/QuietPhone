@@ -1,6 +1,6 @@
 # Voice commands on your Mac
 
-Ask for one plan. QuietPhone can check which apps are visible together on the approved Home Screen, or open one explicitly allowed Settings or Clock icon. A preview never connects to the phone.
+Ask for one plan. QuietPhone can check which apps are visible together on the approved Home Screen, or open one explicitly allowed Settings or Clock icon. A preview never connects to the phone. Multiple finalized text phrases can share a [preview stream](#preview-several-final-phrases).
 
 ## Start with a preview
 
@@ -30,6 +30,16 @@ quietphone voice --audio example.wav --language en --json
 
 The file must be a local regular WAV, mono 16-bit PCM at 16 kHz, at most eight seconds and 1 MiB. A recording can only produce a preview. No audio is uploaded or retained by QuietPhone. The caller still owns the input file. Read [privacy](privacy.md) before logging output.
 
+## Preview several final phrases
+
+```sh
+printf '%s\n' '설정이랑 시계 찾아 줘' 'Open Clock' 'Cancel' | quietphone voice --stream
+```
+
+Send plain text, one complete UTF-8 phrase per line. Read one flushed JSON object after each line. Look at `data.intent`, `data.labels` and `data.preview`. A proposed open never touches the phone. This protocol accepts neither audio nor JSON requests. It refuses `--execute` and `--allow-open` before reading any input.
+
+The limit is 256 bytes per phrase, excluding a complete LF or CRLF line ending. A disconnected output pipe ends the process with exit code 1. The stream exits after the 32nd preview, cancellation, the first refusal, EOF or a 30-second idle period. A partial line at idle is an error. EOF can finish the last line. Discard pending lines after a stop. Use only final, trusted transcripts. No response authorizes another command.
+
 ## Supported phrases
 
 | Try saying | Meaning |
@@ -53,5 +63,7 @@ For a separately authorized single open, name the exact icon in advance. For exa
 QuietPhone waits for end-of-input finalization and the complete result stream before parsing. Speech recognition can omit words. Execution declines low-confidence speech below 0.60 except for cancellation. A slower second decoding of a clipped Korean phrase can suggest a find only during preview. Check `data.uncertain` and `data.repaired`. No secondary reading can authorize an action.
 
 ## Time it
+
+For a successful microphone plan, `data.voice_ms.audio` is the duration of converted input samples including quiet. `silence` counts trailing quiet samples in milliseconds. `tail` measures elapsed time from receipt of the last above-threshold audio block to final transcription and any preview repair, before serialization. It includes queueing and finalization. This is an estimate of the spoken endpoint. Noise and buffer boundaries affect it. File and text previews have no microphone timer. The microphone times overlap each other and `helper`. Do not add them together.
 
 `data.voice_ms` on accepted plans may include model preparation, finalization (`finish`), optional secondary decoding (`repair`), total helper wall time (`helper`), phrase parsing (`plan`) and the approved operation (`device`). The helper time includes its subprocess and any speaking time. Compilation and the parent CLI startup are outside it. These intervals overlap. The [measurements](performance-0.9.md) cover generated audio. To reproduce previews in a checkout with the Yuna and Samantha voices and ffmpeg installed, run `uv run --locked python scripts/benchmark_voice.py`. It generates temporary synthetic files and uses only `voice --audio`.

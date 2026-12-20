@@ -1,34 +1,20 @@
 """QuietPhone command line. The default platform is built only when a command needs it."""
 
+from __future__ import annotations
+
 import argparse
 import sys
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 from quietphone import __version__
-from quietphone.config import DEFAULT_MODE, FOCUS_TEST_SAMPLES, MAX_WAIT_LABELS, MODES
+from quietphone.config import DEFAULT_MODE, FOCUS_TEST_SAMPLES, MAX_WAIT_LABELS, MODES, TARGETS
 from quietphone.errors import USAGE
 from quietphone.hostfacts import doctor
 from quietphone.reporting import emit, exit_code
 from quietphone.results import make_result, refusal
-from quietphone.session import (
-    Platform,
-    capabilities,
-    check_status,
-    clear_session,
-    confirm_session,
-    find_text,
-    focus_test,
-    inspect,
-    permissions,
-    session_status,
-    status,
-    tap_text,
-    unsupported,
-    verify_text,
-    wait_for_text,
-)
-from quietphone.skill_install import install_skill, skill_source, uninstall_skill
-from quietphone.targets import TARGETS
+
+if TYPE_CHECKING:
+    from quietphone.session import Platform
 
 REFUSED = ("type", "scroll", "swipe", "drag", "key", "screenshot", "launch", "unlock", "clipboard")
 
@@ -79,7 +65,8 @@ def parser() -> QuietParser:
     diagnostic = add("doctor", "Inspect the host without changing it")
     diagnostic.add_argument("--strict", action="store_true")
     diagnostic.add_argument(
-        "--ocr", action="store_true",
+        "--ocr",
+        action="store_true",
         help="Time isolated Korean and English OCR on a generated image without reading the phone",
     )
     status = add("status", "Show whether one mirror window is selected")
@@ -94,8 +81,13 @@ def parser() -> QuietParser:
     add("inspect", "Show window geometry without screen text")
     add("permissions", "Report permission preflights")
     add("capabilities", "List supported and refused actions")
-    voice = add("voice", "Preview one Korean or English Home Screen command")
+    voice = add("voice", "Preview Korean or English Home Screen commands")
     source = voice.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "--stream",
+        action="store_true",
+        help="Preview final UTF-8 phrases as JSON lines, never execute",
+    )
     source.add_argument("--stdin", action="store_true", help="One final UTF-8 phrase to EOF")
     source.add_argument(
         "--audio", action=SingleOption, metavar="FILE", help="One short mono PCM WAV"
@@ -170,11 +162,19 @@ def parser() -> QuietParser:
     goal = wait.add_mutually_exclusive_group(required=True)
     goal.add_argument("--text", action=SingleOption)
     goal.add_argument(
-        "--any", dest="wait_any", nargs="+", metavar="LABEL", action=SingleOption,
+        "--any",
+        dest="wait_any",
+        nargs="+",
+        metavar="LABEL",
+        action=SingleOption,
         help=f"Wait for any of 2 to {MAX_WAIT_LABELS} whole labels",
     )
     goal.add_argument(
-        "--all", dest="wait_all", nargs="+", metavar="LABEL", action=SingleOption,
+        "--all",
+        dest="wait_all",
+        nargs="+",
+        metavar="LABEL",
+        action=SingleOption,
         help=f"Wait for all 2 to {MAX_WAIT_LABELS} whole labels together",
     )
     wait.add_argument("--timeout", type=float, default=10, action=SingleOption)
@@ -354,6 +354,24 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
         from quietphone.voice import run
 
         return run(args, lambda: platform if platform is not None else default_platform())
+    from quietphone.session import (
+        capabilities,
+        check_status,
+        clear_session,
+        confirm_session,
+        find_text,
+        focus_test,
+        inspect,
+        permissions,
+        session_status,
+        status,
+        tap_text,
+        unsupported,
+        verify_text,
+        wait_for_text,
+    )
+    from quietphone.skill_install import install_skill, skill_source, uninstall_skill
+
     if command == "capabilities":
         return capabilities()
     if command == "skill":
@@ -527,7 +545,11 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
     if command == "wait":
         labels = args.wait_any or args.wait_all or [args.text]
         return wait_for_text(
-            platform, labels[0], args.timeout, mode=args.mode, exact=args.exact,
+            platform,
+            labels[0],
+            args.timeout,
+            mode=args.mode,
+            exact=args.exact,
             additional=tuple(labels[1:]),
             policy="any" if args.wait_any else "all" if args.wait_all else "text",
         )
@@ -568,6 +590,20 @@ def main(argv: list[str] | None = None, platform: Platform | None = None) -> int
     if args.command is None:
         parser().print_help()
         return 2
+    if args.command == "voice" and args.stream:
+        if args.execute or args.allow_open is not None:
+            result = refusal(
+                "voice",
+                USAGE,
+                "Text streams only support previews.",
+                "Omit --execute and --allow-open.",
+                retry_safe=False,
+            )
+            emit(result, json_mode=True)
+            return exit_code(result)
+        from quietphone.voice_stream import serve_stdio as serve_previews
+
+        return serve_previews()
     if args.command == "observe":
         from quietphone.observe import serve_stdio
 

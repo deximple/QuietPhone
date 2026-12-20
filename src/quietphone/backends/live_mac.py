@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -175,12 +175,16 @@ def _live_services() -> MacServices:
                 poll.record_io(captured - started, time.monotonic() - captured)
 
     from quietphone.backends.agent_desktop import Observer
+    from quietphone.backends.snapshot_runner import SnapshotRunner
+
+    runner = SnapshotRunner()
 
     observer: Observer | None = None
 
     def end_observation() -> None:
-        nonlocal observer
+        nonlocal observer, runner
         current, observer = observer, None
+        runner = SnapshotRunner()
         try:
             vision.close()
         finally:
@@ -193,15 +197,8 @@ def _live_services() -> MacServices:
         if not binary:
             return "unavailable"
 
-        def run(args: Sequence[str], env: Mapping[str, str]) -> tuple[int, str]:
-            completed = subprocess.run(
-                list(args), stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=8, env=dict(env), check=False,
-            )
-            return completed.returncode, completed.stdout
-
         if observer is None:
-            observer = Observer(binary, run, __import__("os").environ)
+            observer = Observer(binary, runner, __import__("os").environ)
         if observer.binary != binary:
             return "unavailable"
         return observer.check(window.window_id)
@@ -274,6 +271,7 @@ def _live_services() -> MacServices:
         preload_reader=preload_reader,
         prepare_reader=prepare_reader,
         interrupt_reader=vision.interrupt,
+        interrupt_confirmation=lambda: runner.cancel(),
         end_observation=end_observation,
         open_poster=load_poster,
         open_search=NativeSearchEvents,
