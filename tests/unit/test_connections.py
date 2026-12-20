@@ -232,9 +232,9 @@ def test_reject_mismatched_app_wheel(tmp_path):
     from scripts.build_mac_app import embed_wheel
 
     with pytest.raises(SystemExit):
-        embed_wheel(tmp_path / "older.whl", tmp_path, "0.13.0")
-    stale = tmp_path / "quietphone-0.13.0-py3-none-any.whl"
+        embed_wheel(tmp_path / "older.whl", tmp_path, "0.13.1")
+    stale = tmp_path / "quietphone-0.13.1-py3-none-any.whl"
     with ZipFile(stale, "w") as wheel:
         wheel.writestr("quietphone/__init__.py", b"older")
     with pytest.raises(SystemExit):
-        embed_wheel(stale, tmp_path, "0.13.0")
+        embed_wheel(stale, tmp_path, "0.13.1")

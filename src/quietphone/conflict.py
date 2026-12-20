@@ -1,5 +1,9 @@
 """Remember mirror conflicts for one command. Other apps are not conflicts."""
 
+from collections import deque
+from time import perf_counter_ns
+
+from quietphone.config import FOCUS_GUARD_INTERVAL_SECONDS, FOCUS_GUARD_SAMPLES
 from quietphone.focus import focus_known, focus_report, mirror_has_focus, same_owner, same_pointer
 from quietphone.hit_test import interpret_window_number
 from quietphone.models import FocusSample, Window
@@ -8,7 +12,11 @@ from quietphone.models import FocusSample, Window
 class ConflictWatch:
     """Sticky vetoes. A conflict seen once is not forgotten when it goes away."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, track_guard: bool = False) -> None:
+        # Only a live open can use these intervals. Keep just the recent ticks.
+        self._ticks: deque[int] | None = (
+            deque(maxlen=2 * FOCUS_GUARD_SAMPLES) if track_guard else None
+        )
         self.samples: list[FocusSample] = []
         self.mirror_pid: int | None = None
         self.mirror_focus = False
@@ -17,6 +25,8 @@ class ConflictWatch:
         self.recent_input = False
 
     def note(self, sample: FocusSample, hit: int | None, window: Window) -> None:
+        if self._ticks is not None:
+            self._ticks.append(perf_counter_ns())
         self.samples.append(sample)
         self.mirror_pid = window.pid
         if not focus_known(sample):
@@ -27,6 +37,28 @@ class ConflictWatch:
             self.unknown = True
         elif hit == window.window_id:
             self.pointer_on_mirror = True
+
+    def covered_intervals(self, captured_ns: int | None) -> int:
+        """Count complete observed intervals since capture, always leaving a fresh wait."""
+        if captured_ns is None or self.blocked() or not self._ticks:
+            return 0
+        period = round(FOCUS_GUARD_INTERVAL_SECONDS * 1e9)
+        now = perf_counter_ns()
+        previous = None
+        count = 0
+        for tick in self._ticks:
+            if tick < captured_ns:
+                continue
+            if previous is None or tick - previous > 2 * period:
+                previous, count = tick, 0
+            elif tick < previous:
+                return 0
+            elif tick - previous >= period:
+                previous = tick
+                count += 1
+        if previous is None or not 0 <= now - self._ticks[-1] <= 2 * period:
+            return 0
+        return min(count, FOCUS_GUARD_SAMPLES - 1)
 
     def blocked(self) -> str | None:
         if self.unknown:

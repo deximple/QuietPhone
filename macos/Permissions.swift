@@ -6,7 +6,24 @@ struct HostChecks {
     let checks: [String: Bool]
     func has(_ name: String) -> Bool { checks[name] == true }
     var screen: Bool { has("screen_capture") }
-    var assist: Bool { has("accessibility") && has("post_event") }
+    var accessible: Bool { has("accessibility") }
+    var canPost: Bool { has("post_event") }
+    var assist: Bool { accessible && canPost }
+    var needsPostRequest: Bool { accessible && !canPost }
+    var assistPurpose: String {
+        if needsPostRequest { return "창 확인 허용됨 · 입력 권한 필요" }
+        if !accessible && canPost { return "입력 허용됨 · 창 확인 권한 필요" }
+        return helper ? "창 확인 · 앱 열기 · 홈 복귀" : "앱 열기 · 홈 복귀"
+    }
+    func guidance(askedAccess: Bool) -> String {
+        if needsPostRequest {
+            return "창 확인은 허용되어 있습니다. 입력 권한을 요청하고 시스템 설정에서 QuietPhone을 확인하세요."
+        }
+        if !assist && askedAccess {
+            return "이미 켜져 있나요? 이전 버전의 권한이 남아 있을 수 있습니다. 손쉬운 사용 목록에서 QuietPhone만 −로 제거한 뒤, 아래 Finder에 표시된 앱을 +로 다시 추가하세요."
+        }
+        return "시스템 설정에서 QuietPhone을 켜세요. 목록에 없으면 + 로 앱을 추가하세요. 이 창으로 돌아오면 권한을 다시 확인합니다."
+    }
     var helper: Bool { has("agent_desktop_on_path") }
     var windowCheckReady: Bool { !helper || has("accessibility") }
     var missing: String {
@@ -78,10 +95,10 @@ struct ConnectionSheet: View {
                         }
                     }
                     Divider()
-                    check("손쉬운 사용", host.helper ? "창 확인 · 앱 열기 · 홈 복귀" : "앱 열기 · 홈 복귀", host.assist) {
+                    check("손쉬운 사용", host.assistPurpose, host.assist) {
                         if !host.assist {
-                            Button(askedAccess ? "설정 열기" : "권한 요청") {
-                                if askedAccess { Grant.accessibility.showSettings() } else {
+                            Button(host.needsPostRequest ? "입력 권한 요청" : (askedAccess ? "설정 열기" : "권한 요청")) {
+                                if askedAccess && !host.needsPostRequest { Grant.accessibility.showSettings() } else {
                                     askedAccess = true
                                     Grant.accessibility.request()
                                 }
@@ -94,7 +111,7 @@ struct ConnectionSheet: View {
                     }
                 }.padding(15).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
                 if !host.screen || !host.assist {
-                    Text("시스템 설정에서 QuietPhone을 켜세요. 목록에 없으면 + 로 앱을 추가하세요. Mac이 요청하면 앱을 종료한 뒤 다시 여세요.")
+                    Text(host.guidance(askedAccess: askedAccess))
                         .font(.callout).fixedSize(horizontal: false, vertical: true).lineSpacing(3)
                     Button("Finder에서 QuietPhone 보기") {
                         NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
@@ -126,6 +143,13 @@ struct ConnectionSheet: View {
                 }
             }
         }.padding(24).frame(width: 455)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                // Returning from System Settings only refreshes host checks and the candidate.
+                // It cannot approve a window, start listening or dispatch a command.
+                guard c.connectionVisible, c.idleNow, let host = c.host,
+                      !host.screen || !host.assist else { return }
+                c.inspectMirror()
+            }
             .onChange(of: c.inputReady) { _, ready in if !ready { scope = Scope() } }
             .onChange(of: c.candidate) { old, new in
                 if let old, old != new { scope = Scope() }

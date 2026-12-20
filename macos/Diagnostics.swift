@@ -104,6 +104,13 @@ enum Diagnostics {
         try await wait { state.idleNow }
         guard !state.warning, state.scope.preview else { throw LinkFailure.protocolError }
         try checkConnectionSettings()
+        let timing = Receipt.Payload.Metrics(plan: 2, device: 950, total: 955, tap_up: 530, first_frame: 775)
+        let mic = timing.milestones(elapsed: 1460, voice: 500)
+        let text = timing.milestones(elapsed: 960, voice: nil)
+        guard mic?.tap == 1035, mic?.frame == 1280, text?.frame == 780,
+              timing.milestones(elapsed: 1450, voice: 500) == nil,
+              Receipt.Payload.Metrics(plan: nil, device: nil, total: 200, tap_up: 110, first_frame: 95)
+                .milestones(elapsed: 220, voice: nil) == nil else { throw LinkFailure.protocolError }
         try await checkShutdown(exe)
         print("QuietPhone \(requiredVersion) · 4 local previews · no microphone, provider or phone")
     }
@@ -140,12 +147,20 @@ enum Diagnostics {
     }
 
     static func checkShutdown(_ exe: URL?) async throws {
-        let uncertain = FinalPhrase(text: "홈으로", confidence: 0.1, began: 0, tail: 0)
+        let uncertain = FinalPhrase(text: "홈으로", confidence: 0.1, began: 0, tail: 0, signalEnded: 0)
         guard !uncertain.reliable, !uncertain.isStop else { throw LinkFailure.protocolError }
         let unavailable = HostChecks(checks: ["agent_desktop_on_path": true, "screen_capture": true,
             "mirror_process_running": true, "pointer_hit_test": true, "pyobjc_importable": true])
         guard !unavailable.windowCheckReady, unavailable.missing.contains("손쉬운 사용"),
               HostChecks(checks: [:]).windowCheckReady else { throw LinkFailure.protocolError }
+        let partial = HostChecks(checks: ["accessibility": true, "post_event": false])
+        guard partial.windowCheckReady, !partial.assist, partial.needsPostRequest,
+              partial.guidance(askedAccess: true).contains("입력 권한"),
+              partial.assistPurpose.contains("입력 권한 필요"),
+              unavailable.guidance(askedAccess: true).contains("QuietPhone만"),
+              !unavailable.guidance(askedAccess: false).contains("제거") else {
+            throw LinkFailure.protocolError
+        }
         // Suspend the simulated feed in cleanup until the indicator has been checked.
         let (gate, latch) = AsyncStream<Void>.makeStream()
         let state = Console(executable: exe) { _, emit in

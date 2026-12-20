@@ -1,0 +1,1110 @@
+{
+  "synthetic": true,
+  "summary": {
+    "pairs": 48,
+    "both_correct": 40,
+    "wins_memory": 40,
+    "file": {
+      "median_ms": 199.043,
+      "p95_ms": 256.545,
+      "capture_median_ms": 135.5,
+      "recognition_median_ms": 65.5,
+      "correct": 40
+    },
+    "memory": {
+      "median_ms": 159.633,
+      "p95_ms": 186.037,
+      "capture_median_ms": 29.5,
+      "recognition_median_ms": 126.5,
+      "correct": 48
+    }
+  },
+  "cases": [
+    {
+      "dark": true,
+      "source_scale": 1,
+      "warmup": {
+        "file": {
+          "ms": 618.543,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 141,
+            "recognition": 477
+          }
+        },
+        "memory": {
+          "ms": 221.119,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 51,
+            "recognition": 170
+          }
+        }
+      },
+      "stats": {
+        "file": {
+          "median_ms": 162.976,
+          "p95_ms": 256.545,
+          "correct": 8
+        },
+        "memory": {
+          "median_ms": 144.028,
+          "p95_ms": 180.719,
+          "correct": 8
+        },
+        "mismatches": 0
+      },
+      "pairs": [
+        {
+          "file": {
+            "ms": 173.171,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 111,
+              "recognition": 62
+            }
+          },
+          "memory": {
+            "ms": 145.542,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 27,
+              "recognition": 119
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 142.513,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 28,
+              "recognition": 114
+            }
+          },
+          "file": {
+            "ms": 159.853,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 101,
+              "recognition": 59
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 155.814,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 100,
+              "recognition": 56
+            }
+          },
+          "memory": {
+            "ms": 129.968,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 23,
+              "recognition": 106
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 132.32,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 25,
+              "recognition": 107
+            }
+          },
+          "file": {
+            "ms": 161.719,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 106,
+              "recognition": 55
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 148.632,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 94,
+              "recognition": 54
+            }
+          },
+          "memory": {
+            "ms": 141.712,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 27,
+              "recognition": 115
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 146.516,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 27,
+              "recognition": 120
+            }
+          },
+          "file": {
+            "ms": 164.233,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 97,
+              "recognition": 67
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 176.508,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 106,
+              "recognition": 71
+            }
+          },
+          "memory": {
+            "ms": 167.206,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 34,
+              "recognition": 133
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 180.719,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 34,
+              "recognition": 146
+            }
+          },
+          "file": {
+            "ms": 256.545,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 158,
+              "recognition": 98
+            }
+          }
+        }
+      ]
+    },
+    {
+      "dark": false,
+      "source_scale": 1,
+      "warmup": {
+        "file": {
+          "ms": 457.554,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 123,
+            "recognition": 335
+          }
+        },
+        "memory": {
+          "ms": 186.679,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 27,
+            "recognition": 160
+          }
+        }
+      },
+      "stats": {
+        "file": {
+          "median_ms": 162.388,
+          "p95_ms": 194.119,
+          "correct": 8
+        },
+        "memory": {
+          "median_ms": 149.839,
+          "p95_ms": 166.792,
+          "correct": 8
+        },
+        "mismatches": 0
+      },
+      "pairs": [
+        {
+          "file": {
+            "ms": 150.883,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 94,
+              "recognition": 57
+            }
+          },
+          "memory": {
+            "ms": 129.142,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 25,
+              "recognition": 104
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 148.986,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 23,
+              "recognition": 126
+            }
+          },
+          "file": {
+            "ms": 154.631,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 99,
+              "recognition": 56
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 160.71,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 102,
+              "recognition": 59
+            }
+          },
+          "memory": {
+            "ms": 131.121,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 26,
+              "recognition": 105
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 153.992,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 27,
+              "recognition": 127
+            }
+          },
+          "file": {
+            "ms": 164.066,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 103,
+              "recognition": 61
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 143.088,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 91,
+              "recognition": 52
+            }
+          },
+          "memory": {
+            "ms": 138.365,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 24,
+              "recognition": 114
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 150.693,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 29,
+              "recognition": 122
+            }
+          },
+          "file": {
+            "ms": 194.119,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 121,
+              "recognition": 73
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 194.053,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 131,
+              "recognition": 63
+            }
+          },
+          "memory": {
+            "ms": 162.176,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 30,
+              "recognition": 132
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 166.792,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 29,
+              "recognition": 138
+            }
+          },
+          "file": {
+            "ms": 173.163,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 105,
+              "recognition": 68
+            }
+          }
+        }
+      ]
+    },
+    {
+      "dark": true,
+      "source_scale": 2,
+      "warmup": {
+        "file": {
+          "ms": 570.403,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 115,
+            "recognition": 455
+          }
+        },
+        "memory": {
+          "ms": 207.888,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 53,
+            "recognition": 155
+          }
+        }
+      },
+      "stats": {
+        "file": {
+          "median_ms": 206.53,
+          "p95_ms": 303.851,
+          "correct": 8
+        },
+        "memory": {
+          "median_ms": 153.726,
+          "p95_ms": 175.973,
+          "correct": 8
+        },
+        "mismatches": 0
+      },
+      "pairs": [
+        {
+          "file": {
+            "ms": 176.073,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 109,
+              "recognition": 67
+            }
+          },
+          "memory": {
+            "ms": 144.379,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 26,
+              "recognition": 118
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 142.93,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 29,
+              "recognition": 114
+            }
+          },
+          "file": {
+            "ms": 176.329,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 109,
+              "recognition": 67
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 186.939,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 118,
+              "recognition": 69
+            }
+          },
+          "memory": {
+            "ms": 139.884,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 26,
+              "recognition": 114
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 171.728,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 38,
+              "recognition": 133
+            }
+          },
+          "file": {
+            "ms": 219.794,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 145,
+              "recognition": 75
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 260.169,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 178,
+              "recognition": 82
+            }
+          },
+          "memory": {
+            "ms": 175.973,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 34,
+              "recognition": 142
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 159.672,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 27,
+              "recognition": 133
+            }
+          },
+          "file": {
+            "ms": 209.55,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 137,
+              "recognition": 72
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 203.51,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 139,
+              "recognition": 65
+            }
+          },
+          "memory": {
+            "ms": 162.807,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 31,
+              "recognition": 132
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 147.781,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 28,
+              "recognition": 120
+            }
+          },
+          "file": {
+            "ms": 303.851,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 239,
+              "recognition": 65
+            }
+          }
+        }
+      ]
+    },
+    {
+      "dark": false,
+      "source_scale": 2,
+      "warmup": {
+        "file": {
+          "ms": 444.349,
+          "verdict": "unresolved",
+          "io_ms": {
+            "capture": 133,
+            "recognition": 311
+          }
+        },
+        "memory": {
+          "ms": 181.672,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 27,
+            "recognition": 155
+          }
+        }
+      },
+      "stats": {
+        "file": {
+          "median_ms": 197.377,
+          "p95_ms": 216.378,
+          "correct": 0
+        },
+        "memory": {
+          "median_ms": 152.442,
+          "p95_ms": 176.257,
+          "correct": 8
+        },
+        "mismatches": 8
+      },
+      "pairs": [
+        {
+          "file": {
+            "ms": 199.765,
+            "verdict": "unresolved",
+            "io_ms": {
+              "capture": 140,
+              "recognition": 59
+            }
+          },
+          "memory": {
+            "ms": 147.742,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 28,
+              "recognition": 120
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 157.591,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 27,
+              "recognition": 131
+            }
+          },
+          "file": {
+            "ms": 184.682,
+            "verdict": "unresolved",
+            "io_ms": {
+              "capture": 132,
+              "recognition": 52
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 187.955,
+            "verdict": "unresolved",
+            "io_ms": {
+              "capture": 133,
+              "recognition": 55
+            }
+          },
+          "memory": {
+            "ms": 172.546,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 34,
+              "recognition": 139
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 147.009,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 29,
+              "recognition": 118
+            }
+          },
+          "file": {
+            "ms": 207.235,
+            "verdict": "unresolved",
+            "io_ms": {
+              "capture": 138,
+              "recognition": 69
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 195.472,
+            "verdict": "unresolved",
+            "io_ms": {
+              "capture": 138,
+              "recognition": 57
+            }
+          },
+          "memory": {
+            "ms": 156.452,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 29,
+              "recognition": 128
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 148.433,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 25,
+              "recognition": 123
+            }
+          },
+          "file": {
+            "ms": 193.667,
+            "verdict": "unresolved",
+            "io_ms": {
+              "capture": 135,
+              "recognition": 59
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 199.281,
+            "verdict": "unresolved",
+            "io_ms": {
+              "capture": 137,
+              "recognition": 63
+            }
+          },
+          "memory": {
+            "ms": 147.308,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 29,
+              "recognition": 118
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 176.257,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 33,
+              "recognition": 144
+            }
+          },
+          "file": {
+            "ms": 216.378,
+            "verdict": "unresolved",
+            "io_ms": {
+              "capture": 154,
+              "recognition": 62
+            }
+          }
+        }
+      ]
+    },
+    {
+      "dark": true,
+      "source_scale": 3,
+      "warmup": {
+        "file": {
+          "ms": 469.318,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 133,
+            "recognition": 336
+          }
+        },
+        "memory": {
+          "ms": 198.978,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 52,
+            "recognition": 147
+          }
+        }
+      },
+      "stats": {
+        "file": {
+          "median_ms": 203.902,
+          "p95_ms": 212.956,
+          "correct": 8
+        },
+        "memory": {
+          "median_ms": 159.83,
+          "p95_ms": 198.598,
+          "correct": 8
+        },
+        "mismatches": 0
+      },
+      "pairs": [
+        {
+          "file": {
+            "ms": 185.311,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 131,
+              "recognition": 54
+            }
+          },
+          "memory": {
+            "ms": 147.028,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 21,
+              "recognition": 126
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 159.774,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 36,
+              "recognition": 124
+            }
+          },
+          "file": {
+            "ms": 210.778,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 147,
+              "recognition": 64
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 212.956,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 148,
+              "recognition": 65
+            }
+          },
+          "memory": {
+            "ms": 178.423,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 39,
+              "recognition": 140
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 159.595,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 32,
+              "recognition": 128
+            }
+          },
+          "file": {
+            "ms": 199.979,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 136,
+              "recognition": 64
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 210.452,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 152,
+              "recognition": 59
+            }
+          },
+          "memory": {
+            "ms": 171.021,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 31,
+              "recognition": 140
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 198.598,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 75,
+              "recognition": 123
+            }
+          },
+          "file": {
+            "ms": 203.443,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 141,
+              "recognition": 62
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 204.361,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 138,
+              "recognition": 66
+            }
+          },
+          "memory": {
+            "ms": 159.886,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 39,
+              "recognition": 121
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 157.514,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 29,
+              "recognition": 128
+            }
+          },
+          "file": {
+            "ms": 198.106,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 135,
+              "recognition": 63
+            }
+          }
+        }
+      ]
+    },
+    {
+      "dark": false,
+      "source_scale": 3,
+      "warmup": {
+        "file": {
+          "ms": 548.943,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 159,
+            "recognition": 390
+          }
+        },
+        "memory": {
+          "ms": 230.709,
+          "verdict": "correct",
+          "io_ms": {
+            "capture": 35,
+            "recognition": 196
+          }
+        }
+      },
+      "stats": {
+        "file": {
+          "median_ms": 223.399,
+          "p95_ms": 251.888,
+          "correct": 8
+        },
+        "memory": {
+          "median_ms": 174.382,
+          "p95_ms": 213.6,
+          "correct": 8
+        },
+        "mismatches": 0
+      },
+      "pairs": [
+        {
+          "file": {
+            "ms": 218.148,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 140,
+              "recognition": 78
+            }
+          },
+          "memory": {
+            "ms": 173.789,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 38,
+              "recognition": 135
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 155.631,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 35,
+              "recognition": 121
+            }
+          },
+          "file": {
+            "ms": 213.279,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 143,
+              "recognition": 71
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 225.037,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 153,
+              "recognition": 72
+            }
+          },
+          "memory": {
+            "ms": 213.6,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 61,
+              "recognition": 152
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 186.037,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 33,
+              "recognition": 153
+            }
+          },
+          "file": {
+            "ms": 251.888,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 181,
+              "recognition": 70
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 221.761,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 146,
+              "recognition": 76
+            }
+          },
+          "memory": {
+            "ms": 166.947,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 32,
+              "recognition": 135
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 180.196,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 34,
+              "recognition": 147
+            }
+          },
+          "file": {
+            "ms": 244.602,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 165,
+              "recognition": 80
+            }
+          }
+        },
+        {
+          "file": {
+            "ms": 235.845,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 165,
+              "recognition": 71
+            }
+          },
+          "memory": {
+            "ms": 172.0,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 32,
+              "recognition": 140
+            }
+          }
+        },
+        {
+          "memory": {
+            "ms": 174.975,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 32,
+              "recognition": 143
+            }
+          },
+          "file": {
+            "ms": 215.382,
+            "verdict": "correct",
+            "io_ms": {
+              "capture": 149,
+              "recognition": 66
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

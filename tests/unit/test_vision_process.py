@@ -346,7 +346,8 @@ def test_live_adapter_unlinks_file_before_ocr_and_releases_after_error(monkeypat
         path.write_bytes(b"synthetic")
         files.append(path)
 
-    def recognize(frame, window, command, state, *, reader):
+    def recognize(frame, window, command, state, *, reader, doubled):
+        assert doubled is False
         assert not files[0].parent.exists()
         assert frame == b"synthetic"
         raise vp.VisionTimeout

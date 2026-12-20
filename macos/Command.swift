@@ -1,7 +1,7 @@
 // Each GUI session owns a single line-oriented QuietPhone worker. No shell or clipboard.
 import Foundation
 
-let requiredVersion = "0.13.0"
+let requiredVersion = "0.13.1"
 let homeDirectory = FileManager.default.homeDirectoryForCurrentUser
 let toolRoots = [
     homeDirectory.appendingPathComponent(".local/bin"),
@@ -66,8 +66,20 @@ struct Receipt: Decodable, Sendable {
             let plan: Double?
             let device: Double?
             let total: Double?
+            let tap_up, first_frame: Double?
+
+            // Worker offsets use the same monotonic clock within the child. Add the
+            // unmeasured pipe interval to give upper bounds in the app's clock domain.
+            func milestones(elapsed: Double, voice: Double?) -> (tap: Double, frame: Double)? {
+                guard let tap = tap_up, let frame = first_frame, let total,
+                      elapsed.isFinite, (voice ?? 0) >= 0,
+                      elapsed >= total + (voice ?? 0) - 0.001,
+                      0 <= tap, tap <= frame, frame <= total else { return nil }
+                let base = elapsed - total
+                return (max(0, base + tap), max(0, base + frame))
+            }
         }
-        let event, version, engine, intent, window_identity, device_identity, reason: String?
+        let event, version, engine, intent, window_identity, device_identity, reason, window_check: String?
         let model, effort, connection, cli_version: String?
         let choices: [ModelChoice]?
         let labels: [String]?
@@ -87,6 +99,9 @@ struct Receipt: Decodable, Sendable {
     var issue: String {
         if delivery == "unknown" || delivery == "submitted" && effect != "verified" {
             return "전송 결과를 확인하지 못했어요. 아이폰을 직접 확인하세요. 자동으로 반복하지 않습니다."
+        }
+        if data.window_check == "interactive_controls" {
+            return "미러링에 연결 안내가 떠 있어요. 직접 연결한 뒤 QuietPhone으로 돌아오세요."
         }
         switch code {
         case "HUMAN_ACTIVE", "FOCUS_CHANGED", "POINTER_CHANGED", "ACTIVITY_UNKNOWN":

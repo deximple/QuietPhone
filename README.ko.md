@@ -9,7 +9,7 @@
 QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾고, 승인한 대상을 한 번 누른 뒤 결과를 확인하는 명령줄 도구입니다. 다른 앱에서 글을 쓰거나 마우스를 움직여도 계속 진행합니다. 미러링 창을 직접 쓰기 시작하면 에이전트가 양보합니다.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.13.0 알파](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
+[![0.13.1 알파](https://img.shields.io/badge/v0.13.1-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.1)
 ![macOS 27에서 시험](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![라이선스: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -22,18 +22,20 @@ QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾�
 
 ## 프로젝트 없이 음성으로 제어하기
 
-[QuietPhone Mac 앱 설치와 권한 안내](docs/live.ko.md) · [속도 측정과 한계](docs/performance-0.13.md)
+[QuietPhone Mac 앱 설치와 권한 안내](docs/live.ko.md) · [속도 측정과 한계](docs/performance-0.13.1.ko.md)
 
 앱을 열고 **미리보기 → 음성 시작**을 누르세요. “시계 찾아줘”라고 말하면 해석 결과가 표시됩니다. 아이폰에서 실행하려면 직접 미러링을 연결하고 **iPhone 연결**에서 창과 허용할 앱을 선택하세요. 시계 열기와 홈 복귀를 허용했다면 “시계 열어줘”, “알람 있어?”, “홈 화면”을 한 문장씩 말하고 결과를 기다립니다. “멈춰”나 Esc로 종료합니다.
 
-[Mac 앱 ZIP](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)에는 같은 버전의 CLI 설치 파일이 들어 있습니다. **설정(⌘,) → QuietPhone**에서 uv로 준비하세요. 빠른 실행은 로컬 **QuietPhone**을 사용하세요. [CLI 연결](docs/live.ko.md#cli-연결)에서 **agy**, **Claude Code**, **Codex**, **Grok CLI** 중 하나를 선택하고 로그인 확인 후 **모델**과 **추론 강도**를 고를 수 있습니다. 외부 CLI에는 지원 문장이 전달되며 계정 사용량과 비용이 발생할 수 있습니다. **전역 단축키**를 켜면 앱이 실행되는 동안 다른 프로젝트에서도 ⌃⌥Space로 음성을 시작하거나 중단합니다.
+[Mac 앱 ZIP](https://github.com/deximple/QuietPhone/releases/tag/v0.13.1)에는 같은 버전의 CLI 설치 파일이 들어 있습니다. **설정(⌘,) → QuietPhone**에서 uv로 준비하세요. 빠른 실행은 로컬 **QuietPhone**을 사용하세요. [CLI 연결](docs/live.ko.md#cli-연결)에서 **agy**, **Claude Code**, **Codex**, **Grok CLI** 중 하나를 선택하고 로그인 확인 후 **모델**과 **추론 강도**를 고를 수 있습니다. 외부 CLI에는 지원 문장이 전달되며 계정 사용량과 비용이 발생할 수 있습니다. **전역 단축키**를 켜면 앱이 실행되는 동안 다른 프로젝트에서도 ⌃⌥Space로 음성을 시작하거나 중단합니다.
+
+**0.13.1 변경점** · 시계 앱 제목과 하단 탭 이름이 같아도 네 탭의 위치와 순서를 두 번 확인합니다. 앱에서 탭 전송과 화면 확인 시간을 구분해 볼 수 있습니다. [합성 창 시험](docs/performance-0.13.1.ko.md)에서 아이콘 두 개를 찾는 중앙값은 199ms에서 160ms로 줄었습니다. 별도의 글자 하나 찾기 시험은 Phone Harness가 빨랐습니다.
 
 ## 설치
 
 [uv](https://docs.astral.sh/uv/)와 Python 3.12를 사용합니다. iPhone Mirroring을 지원하는 Apple silicon 맥의 macOS 27에서 시험했습니다.
 
 ```sh
-git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.1 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12

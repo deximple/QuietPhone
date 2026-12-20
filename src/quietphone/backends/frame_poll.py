@@ -22,6 +22,7 @@ class FramePoll:
         self.reset_timing()
 
     def reset_timing(self) -> None:
+        self.captured_ns: int | None = None
         self.reused = 0
         self._capture = 0.0
         self._recognition = 0.0

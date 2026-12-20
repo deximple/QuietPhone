@@ -76,6 +76,7 @@ class MacServices:
     hit_at: HitAt | None = None
     while_busy: Callable[[Callable[[], Any], Callable[[], None]], Any] = _without_sampling
     recognize_frame: Callable[[Window, str, FramePoll | None], list[OcrToken]] | None = None
+    recognize_live_frame: Callable[[Window, str, FramePoll | None], list[OcrToken]] | None = None
     process_epoch: Callable[[], float] | None = None
     preload_reader: Callable[[], None] | None = None
     prepare_reader: Callable[[], None] | None = None
@@ -158,11 +159,16 @@ class MacPlatform:
 
     @contextmanager
     def observation_scope(
-        self, *, window_id: int | None = None, stopped: Callable[[], bool] | None = None
+        self, *, window_id: int | None = None, stopped: Callable[[], bool] | None = None,
+        live_frames: bool = False,
     ) -> Iterator["MacPlatform"]:
         """Scope only the helper lifetime. Every request owns its own device lock."""
         try:
-            yield _ObservationReader(self._services, window_id, stopped)
+            services = self._services
+            if live_frames and window_id is not None and services.recognize_live_frame is not None:
+                # Scope the private in-memory reader to this conversation only.
+                services = replace(services, recognize_frame=services.recognize_live_frame)
+            yield _ObservationReader(services, window_id, stopped)
         finally:
             with suppress(Exception):
                 self.end_observation()
@@ -276,7 +282,7 @@ class MacPlatform:
             raise
         self.submitted_count += 1
 
-    def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> None:
+    def submit_tap(self, window: Window, local_x: int, local_y: int, probe: object = None) -> int:
         try:
             current, _code = select_mirror(self.list_windows(), process_running=self.process_running())
             if current != window:
@@ -288,7 +294,7 @@ class MacPlatform:
             raise NotDeliveredError(HOST_FAILURE, "A macOS call failed before posting") from exc
 
         try:
-            post_tap(
+            up_ns = post_tap(
                 poster,
                 window.pid,
                 window.window_id,
@@ -308,6 +314,7 @@ class MacPlatform:
             raise
         else:
             self.submitted_count += 1
+            return up_ns
 
 
 class _ObservationReader(MacPlatform):

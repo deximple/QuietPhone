@@ -110,7 +110,8 @@ def test_native_capture_timer_splits_private_write_and_reader(monkeypatch, tmp_p
     monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(autorelease_pool=nullcontext))
     monkeypatch.setattr(live_mac, "process_private_capture", lambda writer, read: read(path))
 
-    def read(source, window, command, state, *, reader):
+    def read(source, window, command, state, *, reader, doubled):
+        assert doubled is False
         assert reader is not None
         assert (source, window, command, state) == (b"generated", W, "wait", poll)
         return []

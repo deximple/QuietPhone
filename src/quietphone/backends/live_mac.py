@@ -150,7 +150,7 @@ def _live_services() -> MacServices:
         vision.start(warm=bool(shutil.which("agent-desktop")))
 
     def recognize(
-        window: Window, command: str = "find", poll: FramePoll | None = None
+        window: Window, command: str = "find", poll: FramePoll | None = None, *, live: bool = False
     ) -> list[OcrToken]:
         def writer(path: Path) -> None:
             subprocess.run(
@@ -162,19 +162,27 @@ def _live_services() -> MacServices:
             )
 
         started = time.monotonic()
-        # Delete the only file before Vision begins, even if native work stalls.
+        doubled = False
+        # Live always reads a new, complete frame for the exact selected window.
+        # A failed native capture stops the request. Never try a second capture path.
         if command == "home":
             from quietphone.backends.window_image import encode_window
 
             frame = encode_window(window)
+        elif live:
+            from quietphone.backends.window_image import encode_live_window
+
+            frame, doubled = encode_live_window(window)
         else:
             frame = process_private_capture(writer, Path.read_bytes)
         captured = time.monotonic()
+        if live and poll is not None:
+            poll.captured_ns = time.perf_counter_ns()
         import objc
 
         try:
             with objc.autorelease_pool():
-                return _read_capture(frame, window, command, poll, reader=vision)
+                return _read_capture(frame, window, command, poll, reader=vision, doubled=doubled)
         finally:
             if poll is not None:
                 poll.record_io(captured - started, time.monotonic() - captured)
@@ -274,6 +282,7 @@ def _live_services() -> MacServices:
         recognize=recognize,
         recognize_chat=lambda w: recognize(w, "chat"),
         recognize_frame=recognize,
+        recognize_live_frame=lambda w, cmd, poll: recognize(w, cmd, poll, live=True),
         confirm_window=confirm_window,
         preload_reader=preload_reader,
         prepare_reader=prepare_reader,
@@ -389,7 +398,7 @@ def _skylight_present() -> bool:
 
 def _read_capture(
     path: Path | bytes, window: Window, command: str, poll: FramePoll | None = None,
-    *, reader: VisionProcess | None = None,
+    *, reader: VisionProcess | None = None, doubled: bool = False,
 ) -> list[OcrToken]:
     def read() -> list[OcrToken]:
         frame = path if isinstance(path, bytes) else path.read_bytes()
@@ -422,6 +431,10 @@ def _read_capture(
             return recognize_words(data, cols, rows, kind, box)
 
         def words(kind: str, box: Box | None = None) -> list[OcrToken]:
+            # Whole-frame magnification can make short Korean warnings look like
+            # another script to automatic detection. Match the two live languages.
+            if doubled and kind == "auto":
+                kind = "fixed"
             return recognize(frame, width, height, kind, box)
 
         if command != "home":

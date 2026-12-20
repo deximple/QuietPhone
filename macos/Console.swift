@@ -12,6 +12,7 @@ struct Record: Identifiable {
     let tps: Double?
     let reused: Bool
     let elapsed: Double
+    let milestones: (tap: Double, frame: Double)?
 }
 
 @MainActor
@@ -184,7 +185,7 @@ final class Console: ObservableObject {
         guard !phrase.isEmpty, !connectionVisible, !settingsVisible, allowsText else { return }
         field = ""
         if idleNow { begin(voice: false, first: phrase) }
-        else { dispatch(phrase, tail: nil) }
+        else { dispatch(phrase, signalEnded: nil) }
     }
 
     private func begin(voice: Bool, first: String? = nil) {
@@ -237,17 +238,20 @@ final class Console: ObservableObject {
             if voice { startMic() }
             if let first = queuedStart {
                 queuedStart = nil
-                dispatch(first, tail: nil)
+                dispatch(first, signalEnded: nil)
             }
             return
         }
         if let current = pending {
             let total = uptimeMS() - current.start + (current.voice ?? 0)
             let kind = receipt.ok ? (scope.preview ? "미리보기" : "iPhone") : "중단"
+            let verified = receipt.ok && !scope.preview && data.intent == "open"
+                && receipt.delivery == "submitted" && receipt.effect == "verified"
+            let marks = verified ? data.voice_ms?.milestones(elapsed: total, voice: current.voice) : nil
             let record = Record(title: receipt.summary, kind: kind, ok: receipt.ok,
                                 voice: current.voice, plan: data.voice_ms?.plan,
                                 phone: data.voice_ms?.device, tps: data.output_tokens_per_second,
-                                reused: data.plan_reused == true, elapsed: total)
+                                reused: data.plan_reused == true, elapsed: total, milestones: marks)
             history = [record] + history.prefix(5)
             pending = nil
         } else if receipt.ok { throw LinkFailure.protocolError }
@@ -275,12 +279,13 @@ final class Console: ObservableObject {
         }
     }
 
-    private func dispatch(_ text: String, tail: Double?) {
+    private func dispatch(_ text: String, signalEnded: Double?) {
         guard let worker, phase == .ready, pending == nil else { return }
         do {
+            let sent = uptimeMS()
             try worker.send(text)
             idle?.cancel()
-            pending = (uptimeMS(), tail)
+            pending = (sent, signalEnded.map { sent - $0 })
             phase = .busy
             turns += 1
             message = ""
@@ -337,7 +342,7 @@ final class Console: ObservableObject {
                 message = "처리 중에 겹친 명령은 실행하지 않았어요."
                 return
             }
-            dispatch(phrase.text, tail: phrase.tail)
+            dispatch(phrase.text, signalEnded: phrase.signalEnded)
         }
     }
 

@@ -1,0 +1,705 @@
+{
+  "synthetic": true,
+  "revision": "8f1e0ffb6adbceab5c869fb0e8922cbfbf7319a0",
+  "summary": {
+    "pairs": 48,
+    "both_correct": 40,
+    "icons": 48,
+    "reference": {
+      "captions": 40,
+      "median_ms": 66.048,
+      "p95_ms": 81.248
+    },
+    "quietphone": {
+      "captions": 48,
+      "median_ms": 139.403,
+      "p95_ms": 151.862
+    }
+  },
+  "cases": [
+    {
+      "dark": true,
+      "source_scale": 1,
+      "warmup": {
+        "quietphone": {
+          "ms": 464.321,
+          "caption": true,
+          "icon": true
+        },
+        "reference": {
+          "ms": 170.088,
+          "caption": true,
+          "icon": null
+        }
+      },
+      "pairs": [
+        {
+          "reference": {
+            "ms": 102.316,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 151.782,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 149.413,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 60.493,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 68.639,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 148.613,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 139.851,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 66.807,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 65.065,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 158.37,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 132.613,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 65.277,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 66.487,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 137.414,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 126.018,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 72.14,
+            "caption": true,
+            "icon": null
+          }
+        }
+      ]
+    },
+    {
+      "dark": false,
+      "source_scale": 1,
+      "warmup": {
+        "quietphone": {
+          "ms": 402.197,
+          "caption": true,
+          "icon": true
+        },
+        "reference": {
+          "ms": 115.888,
+          "caption": true,
+          "icon": null
+        }
+      },
+      "pairs": [
+        {
+          "reference": {
+            "ms": 58.1,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 127.937,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 116.236,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 53.242,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 51.125,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 122.588,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 129.395,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 59.494,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 72.309,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 133.406,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 166.99,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 81.248,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 70.121,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 138.099,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 140.66,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 72.152,
+            "caption": true,
+            "icon": null
+          }
+        }
+      ]
+    },
+    {
+      "dark": true,
+      "source_scale": 2,
+      "warmup": {
+        "quietphone": {
+          "ms": 380.65,
+          "caption": true,
+          "icon": true
+        },
+        "reference": {
+          "ms": 68.432,
+          "caption": true,
+          "icon": null
+        }
+      },
+      "pairs": [
+        {
+          "reference": {
+            "ms": 63.786,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 147.047,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 138.11,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 73.696,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 62.781,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 129.917,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 146.901,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 70.816,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 81.579,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 132.083,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 130.711,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 70.238,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 62.195,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 140.997,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 146.043,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 69.688,
+            "caption": true,
+            "icon": null
+          }
+        }
+      ]
+    },
+    {
+      "dark": false,
+      "source_scale": 2,
+      "warmup": {
+        "quietphone": {
+          "ms": 362.044,
+          "caption": true,
+          "icon": true
+        },
+        "reference": {
+          "ms": 67.823,
+          "caption": false,
+          "icon": null
+        }
+      },
+      "pairs": [
+        {
+          "reference": {
+            "ms": 54.429,
+            "caption": false,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 134.8,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 126.123,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 59.09,
+            "caption": false,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 56.007,
+            "caption": false,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 128.864,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 123.324,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 63.399,
+            "caption": false,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 74.538,
+            "caption": false,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 132.476,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 139.244,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 60.611,
+            "caption": false,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 70.366,
+            "caption": false,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 129.802,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 149.666,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 83.154,
+            "caption": false,
+            "icon": null
+          }
+        }
+      ]
+    },
+    {
+      "dark": true,
+      "source_scale": 3,
+      "warmup": {
+        "quietphone": {
+          "ms": 377.626,
+          "caption": true,
+          "icon": true
+        },
+        "reference": {
+          "ms": 73.644,
+          "caption": true,
+          "icon": null
+        }
+      },
+      "pairs": [
+        {
+          "reference": {
+            "ms": 62.434,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 143.233,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 133.688,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 61.434,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 57.888,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 126.927,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 151.862,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 68.752,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 60.457,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 132.985,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 132.627,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 59.948,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 57.36,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 144.399,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 142.81,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 66.305,
+            "caption": true,
+            "icon": null
+          }
+        }
+      ]
+    },
+    {
+      "dark": false,
+      "source_scale": 3,
+      "warmup": {
+        "quietphone": {
+          "ms": 340.893,
+          "caption": true,
+          "icon": true
+        },
+        "reference": {
+          "ms": 66.596,
+          "caption": true,
+          "icon": null
+        }
+      },
+      "pairs": [
+        {
+          "reference": {
+            "ms": 65.791,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 142.177,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 144.595,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 61.532,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 60.805,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 140.217,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 135.118,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 66.951,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 71.033,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 138.955,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 137.179,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 71.435,
+            "caption": true,
+            "icon": null
+          }
+        },
+        {
+          "reference": {
+            "ms": 65.094,
+            "caption": true,
+            "icon": null
+          },
+          "quietphone": {
+            "ms": 150.191,
+            "caption": true,
+            "icon": true
+          }
+        },
+        {
+          "quietphone": {
+            "ms": 145.632,
+            "caption": true,
+            "icon": true
+          },
+          "reference": {
+            "ms": 69.294,
+            "caption": true,
+            "icon": null
+          }
+        }
+      ]
+    }
+  ]
+}

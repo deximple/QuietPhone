@@ -10,7 +10,7 @@
 あなたは別のアプリで入力を続けられます。邪魔をせずにできないときは、実行を断ります。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.13.0 alpha](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
+[![0.13.1 alpha](https://img.shields.io/badge/v0.13.1-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.1)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -23,11 +23,11 @@
 
 ## Mac で連続音声操作
 
-[Mac アプリの設定](docs/live.md) · [測定結果と制限](docs/performance-0.13.md)
+[Mac アプリの設定](docs/live.md) · [測定結果と制限](docs/performance-0.13.1.md)
 
 QuietPhone を開き、プレビューで「Find Clock」を試してください。韓国語と米国英語の音声に対応し、画面は韓国語です。実機ではミラーリングを手動で接続し、対象のウインドウと操作を許可します。既定では Mac 上で解釈します。agy（Gemini）、Claude Code、Codex、Grok CLI を選ぶと、対応する指示が外部サービスに送信され、利用枠を消費する場合があります。
 
-**0.13.0 アルファ** · [インストール](#インストール)後、iPhone やマイクなしで試せます。英語または韓国語の確定した文を 1 行ずつ送り、意図とアプリ名を JSON で確認します。
+**0.13.1 アルファ** · [インストール](#インストール)後、iPhone やマイクなしで試せます。英語または韓国語の確定した文を 1 行ずつ送り、意図とアプリ名を JSON で確認します。
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
@@ -124,7 +124,7 @@ uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetoo
 **必要なもの:** iPhone ミラーリングが動く Mac、[uv](https://docs.astral.sh/uv/)、Python 3.12。Apple シリコンの macOS 27 で開発・テストしています。
 
 ```bash
-git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.1 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
