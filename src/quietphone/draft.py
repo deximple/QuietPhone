@@ -113,7 +113,16 @@ class _Draft(_Run):
             raise _Stop(errors.TARGET_UNVERIFIED)
         width, height = self.window.width, self.window.height
         readback = self.pending is not None
-        _require(not any(_blocked(t.text) for t in tokens), errors.SENSITIVE_SCREEN)
+        # After posting, only the exact draft may contain a UI word such as "email".
+        # The shared sensitive-screen check still covers every token on both reads.
+        _require(
+            not any(
+                _blocked(t.text)
+                for t in tokens
+                if not readback or unicodedata.normalize("NFC", t.text) != self.query
+            ),
+            errors.SENSITIVE_SCREEN,
+        )
         header = tokens[_unique(tokens, self.title)]
         _require(0.06 < header.y / height < 0.21 and 0.12 < header.x / width < 0.88)
         index = _unique(tokens, self.query if readback else self.placeholder)
@@ -171,7 +180,8 @@ def draft(platform: Platform, source: TextIO, mode: str) -> dict[str, Any]:
         if (
             len(set(obj.values())) != 3
             or not all(valid_draft(v) for v in obj.values())
-            or any(_blocked(v) for v in obj.values())
+            or _blocked(obj["title"])
+            or _blocked(obj["placeholder"])
             or min(len(obj["title"]), len(obj["placeholder"])) < 2
         ):
             raise ValueError

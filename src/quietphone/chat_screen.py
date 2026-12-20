@@ -230,6 +230,7 @@ def classify_chat(
     body: str | None = None,
     *,
     origin_verified: bool = False,
+    draft_only: bool = False,
 ) -> SearchView:
     w, h = window.width, window.height
     if not isinstance(tokens, ChatPanel) or screen_blocks_input(tokens):
@@ -264,7 +265,12 @@ def classify_chat(
         return SearchView("contacts", cues, tokens.search)
     cancels = [t for t in top if t.text == "취소" and t.x > 0.76 * w]
     field = [t for t in top if t.text in _FIELDS and t.x < 0.7 * w]
-    echo = [t for t in top if unicodedata.normalize("NFC", t.text) in {name, "Q " + name, "Q. " + name} and t.x < 0.7 * w]
+    echo = [
+        t
+        for t in top
+        if unicodedata.normalize("NFC", t.text) in {name, "Q " + name, "Q. " + name}
+        and t.x < 0.7 * w
+    ]
     specific = origin_verified or any(
         t.text in {"채팅방", "오픈채팅", "친구, 채팅방, 채널 검색", "친구, 채팅방, 채널"}
         for t in good
@@ -295,7 +301,11 @@ def classify_chat(
                     (t.y for t in good if t.text in _SECTIONS and t.x < 0.45 * w and t.y > start),
                     default=h * 0.91,
                 )
-                people = [t for t in tokens if unicodedata.normalize("NFC", t.text) == name and start < t.y < end]
+                people = [
+                    t
+                    for t in tokens
+                    if unicodedata.normalize("NFC", t.text) == name and start < t.y < end
+                ]
                 if len(people) > 1:
                     return SearchView("ambiguous", cues)
                 if len(people) == 1:
@@ -314,12 +324,18 @@ def classify_chat(
                         )
             return SearchView("contact-results", cues)
     if not tabs and not cancels:
-        return _direct(tokens, window, name, body, cues)
+        return _direct(tokens, window, name, body, cues, draft_only=draft_only)
     return SearchView("unverified", cues)
 
 
 def _direct(
-    tokens: ChatPanel, window: Window, name: str, body: str | None, cues: tuple[str, ...]
+    tokens: ChatPanel,
+    window: Window,
+    name: str,
+    body: str | None,
+    cues: tuple[str, ...],
+    *,
+    draft_only: bool,
 ) -> SearchView:
     """A named profile with its private chat control, or a measured 1:1 room."""
     w, h = window.width, window.height
@@ -390,7 +406,12 @@ def _direct(
     if others:
         return unknown
     field = [t for t in tokens if 0.09 * w < t.x < 0.9 * w and abs(t.y - cy) < 0.045 * w]
-    identical = [t for t in tokens if unicodedata.normalize("NFC", t.text) == body and t not in field]
+    # Only a send needs to distinguish a new outgoing bubble from prior messages.
+    identical = (
+        []
+        if draft_only
+        else [t for t in tokens if t not in field and unicodedata.normalize("NFC", t.text) == body]
+    )
     if not field and tokens.send is None:
         if identical:
             if len(identical) == 1 and identical[0] in tokens.outgoing:

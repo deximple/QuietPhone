@@ -2,6 +2,9 @@ name: test
 
 on:
   push:
+    # Codex branches run the suite once on the PR. Keep main and tag builds.
+    branches-ignore: ['codex/**']
+    tags: ['**']
   pull_request:
 
 permissions:

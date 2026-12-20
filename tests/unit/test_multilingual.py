@@ -43,8 +43,13 @@ def test_check_is_local_and_never_prints_text(phone, monkeypatch):
 
 def test_named_draft_never_selects_the_send_button(phone, monkeypatch):
     text = "नमस्ते दुनिया! 안녕하세요"
-    kakao.prepared(phone)
-    phone.events.on_keys = lambda w: setattr(w, "screen", kakao.room(text=text))
+    # Older bubbles must not be mistaken for evidence of a send during a draft.
+    phone.screen = kakao.results(kakao.PERSON)
+    taps = iter(
+        [kakao.profile(), kakao.room(outgoing=text), kakao.room(outgoing=text, focused=True)]
+    )
+    phone.on_tap = lambda w: setattr(w, "screen", next(taps))
+    phone.events.on_keys = lambda w: setattr(w, "screen", kakao.room(text=text, outgoing=text))
     monkeypatch.setattr(sys, "stdin", kakao.chat_args(text=text))
     result, code = phone.run("chat", "--draft-stdin")
     assert code == 0 and result["data"]["draft_verified"]
@@ -79,7 +84,7 @@ def request(phone, monkeypatch, body):
 
 @pytest.mark.parametrize("changed", [False, True])
 def test_exact_draft_or_stop_after_one_unicode_pair(phone, monkeypatch, changed):
-    body = "こんにちは नमस्ते مرحبا 👩🏽‍💻"
+    body = "Please email me こんにちは नमस्ते مرحبا 👩🏽‍💻"
     phone.screen = field()
     phone.events.on_keys = lambda w: setattr(
         w, "screen", field(body + "!" if changed else body, caret=False)
@@ -102,6 +107,7 @@ def test_never_write_to_an_unconfirmed_or_occupied_field(phone, monkeypatch):
         field("Old text"),
         field(extra=[token]),
         field(extra=[replace(token, text="암호")]),
+        field(extra=[replace(token, text="Email")]),
         field(extra=[replace(token, text="Old", y=294)]),
     ):
         phone.screen = screen

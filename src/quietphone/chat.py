@@ -25,6 +25,7 @@ class _Chat(_Run):
     command: ClassVar[str] = "chat"
     name: str = ""
     body: str | None = None
+    draft_only: bool = False
     return_to_list: bool = False
 
     def screen_for(self, tokens: list[OcrToken], anchor: str | None) -> SearchView:
@@ -37,7 +38,12 @@ class _Chat(_Run):
             or (self.steps and self.steps[0]["action"] == "friend-search")
         )
         return classify_chat(
-            tokens, self.window, self.name, self.body, origin_verified=origin_verified
+            tokens,
+            self.window,
+            self.name,
+            self.body,
+            origin_verified=origin_verified,
+            draft_only=self.draft_only,
         )
 
     def text_for(self, action: str, before: SearchView) -> str | None:
@@ -230,6 +236,7 @@ def chat(
             start,
             name=recipient,
             body=body,
+            draft_only=action == "draft",
             return_to_list=return_to_list,
         )
         try:
