@@ -1,27 +1,27 @@
-# QuietPhone 0.11 performance plan
+# QuietPhone 0.12 performance plan
 
-[0.10 results](performance-0.10.md) · [한국어 측정 결과](performance-0.10.ko.md) · [Earlier plan](performance-plan-0.10.md)
+[0.11 evidence](performance-0.11.md) · [한국어](performance-0.11.ko.md) · [Previous plan](performance-plan-0.11.md)
 
-The next release should cut full-frame work and confirmation time. Bound each idea to one instrumented prototype and one focused revision. Keep an improvement only when it preserves the expected answers, existing refusals and cleanup. Carry unresolved work forward with a measured limit and the next test.
+The next milestone is a reliable first Home read and a fair device comparison. Test one idea and one focused revision per bottleneck. Retain improvements only with matching answers and the original refusals. Publish failures, including setup failures. Move uncertain results forward with the measured limit and the next experiment.
 
-## The 100× gap
+## The 100× target
 
-Divide each reference median by 100. Keep recognition, complete requests and speech on independent clocks.
+These budgets use one grouped Phone Harness OCR call on each generated picture. Divide its median by 100, then compare the measured QuietPhone median to that budget. Do not multiply improvements across different tasks.
 
-| Workload | Reference median | QuietPhone median | 100× budget | Further reduction needed |
+| Generated case | Phone Harness | QuietPhone | Budget | Reduction still needed |
 |---|---:|---:|---:|---:|
-| Generated clock movement, grouped OCR | 65.867 ms | 33.772 ms | 0.659 ms | 51.3× |
-| Generated theme change, grouped OCR | 86.581 ms | 116.796 ms | 0.866 ms | 134.9× |
-| 0.9 device study, eight OCR calls versus one checked read | 1,218.66 ms | 1,151.66 ms | 12.187 ms | 94.5× |
+| Clock | 82.572 ms | 32.274 ms | 0.826 ms | 39.1× |
+| Repeated themes | 85.013 ms | 30.672 ms | 0.850 ms | 36.1× |
+| Distant changes | 88.793 ms | 113.040 ms | 0.888 ms | 127.3× |
 
-The third row compares different boundaries and only illustrates a budget. One grouped upstream OCR pass on those device frames took 177.92 ms. The fastest measured window preflight alone took 618 ms and the fastest capture took 29.40 ms. Even indexing generated pixels at 2.55 ms exceeds the clock budget. A claim about complete device actions needs a matched driver comparison. Do not multiply a text preview improvement by a frame reuse ratio.
+These are image budgets only. The 0.11 device calibration timed out. The last complete 0.9 device study included a 178 ms grouped OCR reference and additional window checks on the QuietPhone side. Establish matched endpoints before estimating a device speedup.
 
-## Experiments in order
+## Order of work
 
-1. **Measure ordinary Home requests on a connected device.** Collect only the four preflight fields, capture, recognition and total time. Separate cold helper start and steady-state snapshot time. Record lock contention, at least 30 paired trials per host and any interruption. Test an officially supported warm transport if available. Keep a fresh window confirmation per request and both approval guards. First goal on the 0.9 host is a 30% median reduction, then p50 under 300 ms and p95 under 500 ms. Interrupt only QuietPhone's own snapshot. Measure return after a real takeover and confirm no leaked client or session.
-2. **Close the full-frame gap.** Profile color conversion, frame transfer, Vision and layout work separately. Try one normalized image shared within a single read, then overlap independent preparation with full OCR. Use identical pixels, include unmodified labels, changes to targets, two weak labels, adjacent duplicates, clipped warnings, moving controls and varying fonts. Keep the same eight-second deadline across a crop and any fallback. Require exact decisions, no missed warnings and no input from partially read text. Beat the grouped reference median and p95 on both the clock and theme tasks. Keep counting the full refreshes.
-3. **Test a path toward submillisecond updates.** Start with generated frames and evaluate whether a platform-provided region of change can be proved complete. Compare every region against a full-resolution independent oracle during testing. Discard the technique on one missed pixel, stale window, hidden surface or newly exposed warning. If full-frame work remains mandatory, publish its measured lower bound and focus on useful time per verified answer. No stale snapshots or reductions in safety sampling.
-4. **Measure spoken requests end to end.** Use explicitly requested test speech, never store audio, and record `voice_ms.tail`, helper exit, parsing, device time and verification separately. Account for the final audio buffer and human pauses. Test adaptive endpointing only in preview. Include negation, late cancellation, the missing Notes case and two-app omissions. Require at least 98% exact intent and ordered labels on new phrases, zero unintended opens and p95 below 500 ms from the last audible block to a correct plan. Compare Skydive only when an equivalent task and timer are available.
-5. **Repeat on two Mac and iPhone pairs before a production claim.** Predeclare the labels and scene mix, alternate the order, count refusals and incomplete work, and report the paired intervals for both median and p95. Measure startup through verified effect separately with one explicitly approved event per disposable fixture. Stop on ambiguity, a mirror takeover or an uncertain delivery. Keep messaging and cleaning tests synthetic. Require zero replay, no foreground activation, no pointer movement and no stale approval after reconnection.
+1. **First-use reliability.** The short sample can succeed while portrait recognition stalls. Run `quietphone doctor --ocr --home --json` before arranging a phone session. Track the first pass and the immediate repeat in separate bins. On two Macs, run generated full-size grids, dense labels, light and dark pages and distant changes after ordinary idle intervals. Record every initialization failure. Investigate model compilation with generated data only. A GPU selection experiment failed to establish a reliable start. Test a prepared, bounded worker in the same read-only session. Keep the eight-second live deadline, no background daemon and no retry. Require at least 30 consecutive correct prepared checks per host, with p95 below 500 ms and no late results.
+2. **Actually new screens.** Move full-image indexing off the critical path when two distant changes already prove a full read is necessary. Compare sharing one normalized image with doing work in the worker. Check the full pixel oracle, weak captions, neighboring duplicates, warning fragments, changed labels, font sizes and moving controls. Recompute icon geometry every time. Keep only approaches that reduce both median and p95 in the distant-change case without hurting the other two or missing a warning.
+3. **Bound the submillisecond experiment.** First time the cost of handling all pixels without OCR. If a supported source of changed regions can be shown complete on a selected window, compare against every full-resolution pixel on generated scenes. Discard it on any missed change, covered window, untrusted reference or stale result. Keep status, focus and session checks independent. If that fixed work already exceeds the budget, publish the lower bound.
+4. **Get a matched device baseline.** On two approved Mac and iPhone pairs, measure consent checks, helper preparation, window confirmation, capture, recognition and the complete verified answer separately. Declare labels and conditions in advance. Count refusals, alternate comparable methods and keep 30 pairs per host. First aim for median under 300 ms and p95 under 500 ms per guarded read. Keep each request interruptible, stop on a takeover and close the session on error. Benchmark writes only in a separate, explicitly authorized disposable fixture with one event, no activation, no pointer movement and no replay.
+5. **Speech.** Investigate the four misses in the 58-case set, including list order and missing labels. A 260 ms cutoff ended during a 320 ms gap in a generated test. Evaluate speculative recognition with a cancellation window in preview only. Retain finalization before any plan. Require 98% exact intent and ordered labels on a new spoken set, no unintended opens and p95 under 500 ms from the final audible block to the correct plan. Compare Skydive only with equivalent audio and timing boundaries. Never retain microphone audio.
 
-The 0.10 preview and cancellation wins are useful independently. The 100× device goal remains open.
+The production decision still requires multi-host evidence, cold-start reliability, and a verified handoff during a real conflict.

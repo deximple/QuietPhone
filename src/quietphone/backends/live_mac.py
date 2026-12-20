@@ -392,6 +392,7 @@ def _read_capture(
         deadline = (
             min(native_limit, observation_limit) if observation_limit is not None else native_limit
         )
+        prepare: Callable[[], bytearray] | None = None
 
         def recognize(
             data: bytes, cols: float, rows: float, kind: str, box: Box | None = None
@@ -400,6 +401,10 @@ def _read_capture(
                 if deadline == observation_limit and time.monotonic() >= deadline:
                     raise ObservationExpired
                 try:
+                    if prepare is not None and kind == "auto":
+                        return reader.read(
+                            data, cols, rows, kind, box, deadline=deadline, prepare=prepare
+                        )
                     return reader.read(data, cols, rows, kind, box, deadline=deadline)
                 except VisionTimeout:
                     # Cleanup can cross the later limit. Use the deadline we sent.
@@ -419,24 +424,39 @@ def _read_capture(
 
         if not isinstance(poll, HomePoll):
             return _interpret_frame(frame, width, height, "find", words)
+        from quietphone.backends.window_image import HomeFrame
+        from quietphone.home_icons import FRAME_WIDTH
+
         home = poll
+        source = HomeFrame(frame)
+        prepared: bytearray | None = None
+
+        def home_pixels() -> bytearray:
+            nonlocal prepared
+            if prepared is None:
+                prepared = _draw_icon_pixels(source.image, round(height * FRAME_WIDTH / width))
+            return prepared
+
+        # Draw the same normalized image while the isolated worker reads the
+        # frame or its crop. Only the parent computes the final icon geometry.
+        prepare = home_pixels
 
         def localized(kind: str, box: Box | None = None) -> list[OcrToken]:
             if kind != "auto" or box is not None:
                 return words(kind, box)
             return home.recognize(
-                frame,
+                source,
                 window,
                 lambda: words(kind),
                 lambda data, cols, rows: recognize(data, cols, rows, kind),
             )
 
-        result = _interpret_frame(frame, width, height, "find", localized)
+        result = _interpret_frame(frame, width, height, "find", localized, home_pixels)
         if home.needs_full_layout(result, window):
             # Clear the tile index. Interpret this same frame under its original
             # deadline. No recapture, and no promotion of partial words.
             home.clear()
-            result = _interpret_frame(frame, width, height, "find", localized)
+            result = _interpret_frame(frame, width, height, "find", localized, home_pixels)
         return result
 
     return poll.read(path, window, command, read) if poll is not None else read()
@@ -445,6 +465,7 @@ def _read_capture(
 def _interpret_frame(
     frame: bytes, width: float, height: float, command: str,
     words: Callable[[str, Box | None], list[OcrToken]],
+    prepared_pixels: Callable[[], bytearray] | None = None,
 ) -> list[OcrToken]:
     from quietphone.home_icons import FRAME_WIDTH, annotate_icons
 
@@ -454,6 +475,8 @@ def _interpret_frame(
     tokens = words(kind, None)
 
     def pixels() -> bytearray:
+        if prepared_pixels is not None:
+            return prepared_pixels()
         return _icon_pixels(image_data(frame), round(height * FRAME_WIDTH / width))
 
     if command == "chat":
@@ -492,10 +515,6 @@ def _interpret_frame(
 
 def _icon_pixels(data: Any, rows: int) -> bytearray:
     """Downsample the same private image as Vision. There is no second window capture."""
-    from quietphone.home_icons import FRAME_WIDTH
-
-    if not FRAME_WIDTH <= rows <= 3 * FRAME_WIDTH:
-        raise ValueError("Unsupported mirror aspect ratio")
     quartz = _quartz()
     source = quartz.CGImageSourceCreateWithData(data, None)
     if source is None:
@@ -503,6 +522,15 @@ def _icon_pixels(data: Any, rows: int) -> bytearray:
     image = quartz.CGImageSourceCreateImageAtIndex(source, 0, None)
     if image is None:
         raise RuntimeError("Unreadable image")
+    return _draw_icon_pixels(image, rows)
+
+
+def _draw_icon_pixels(image: Any, rows: int) -> bytearray:
+    from quietphone.home_icons import FRAME_WIDTH
+
+    if not FRAME_WIDTH <= rows <= 3 * FRAME_WIDTH:
+        raise ValueError("Unsupported mirror aspect ratio")
+    quartz = _quartz()
     ratio = quartz.CGImageGetHeight(image) / quartz.CGImageGetWidth(image)
     if abs(ratio * FRAME_WIDTH - rows) > 2:
         raise ValueError("Frame and window disagree")

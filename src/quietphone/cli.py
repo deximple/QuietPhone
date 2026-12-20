@@ -69,6 +69,11 @@ def parser() -> QuietParser:
         action="store_true",
         help="Time isolated Korean and English OCR on a generated image without reading the phone",
     )
+    diagnostic.add_argument(
+        "--home",
+        action="store_true",
+        help="With --ocr, also check a generated portrait grid twice without a phone",
+    )
     status = add("status", "Show whether one mirror window is selected")
     status_options = status.add_mutually_exclusive_group()
     status_options.add_argument("--show-title", action="store_true")
@@ -431,11 +436,19 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
             args.mode or DEFAULT_MODE,
         )
     if command == "doctor":
+        if args.home and not args.ocr:
+            return refusal(
+                "doctor",
+                USAGE,
+                "--home requires --ocr for a generated image check.",
+                "Use quietphone doctor --ocr --home.",
+                retry_safe=False,
+            )
         report = doctor(platform.doctor_readers(), strict=args.strict)
         if args.ocr:
             from quietphone.backends.vision_diagnostic import check
 
-            return check(report, supported=platform.supported)
+            return check(report, supported=platform.supported, home=args.home)
         return report
     if command == "status":
         if args.check:

@@ -10,7 +10,7 @@
 而你可以继续在别的 App 里打字。如果做不到不打扰你，它就拒绝执行。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.10.0 alpha](https://img.shields.io/badge/v0.10.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.10.0)
+[![0.11.0 alpha](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -21,17 +21,19 @@
 
 </div>
 
-**0.10.0 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
+**0.11.0 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
-uv run --locked quietphone doctor --ocr --json
+uv run --locked quietphone doctor --ocr --home --json
 uv run --locked quietphone benchmark --synthetic --samples 6
 ```
 
+`doctor --ocr --home` 会读取两次合成主屏幕。请比较 `home_first` 与 `home_repeat`。0.11 能识别刚出现过的布局。若上下同时变化，则重新读取整幅图像。
+
 第一条回复的 `labels` 中应有 `Settings` 和 `Clock`。`--stream` 只预览，最多处理 32 行。后两条命令使用合成图像，分别检查首次识别和重复识别的耗时。连接手机后，默认使用 `parallel`。主屏幕读取授权失效时会提前停止。你接管镜像窗口时，QuietPhone 会取消自己正在进行的窗口检查。
 
-[语音指南](docs/voice.md) · [0.10 测试结果](docs/performance-0.10.md) · [真机对比与局限](docs/performance-0.9.md) · [更新记录](CHANGELOG.md)
+[语音指南](docs/voice.md) · [0.11 测试结果](docs/performance-0.11.md) · [真机对比与局限](docs/performance-0.9.md) · [更新记录](CHANGELOG.md)
 
 ---
 
@@ -106,7 +108,7 @@ App 可能恢复上次浏览的页面。QuietPhone 只轻点一次，连续两�
 **要求：** 一台能运行 iPhone 镜像的 Mac、[uv](https://docs.astral.sh/uv/) 和 Python 3.12。在 Apple 芯片的 macOS 27 上开发和测试。
 
 ```bash
-git clone --branch v0.10.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
@@ -142,7 +144,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 
 | 命令 | 作用 | 是否发送输入 |
 |---|---|---|
-| `doctor --ocr` · `benchmark --synthetic` | 用合成图像测试本机文字识别 | 否 |
+| `doctor --ocr --home` · `benchmark --synthetic` | 用合成图像测试本机文字识别 | 否 |
 | `voice --stream` | 逐行预览英韩文指令，不使用麦克风或执行操作 | 否 |
 | `voice --listen` | 使用麦克风听取一句话并预览 | 否 |
 | `observe --home` · `benchmark --home` | 在已授权的主屏幕上同时确认多个图标或测量读取耗时 | 否 |
@@ -197,6 +199,8 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 退出码：`0` 完成，`2` 用法错误，`3` 已拒绝，`4` 未找到或没有镜像，`5` 有歧义，`6` 送达或效果未知。
 
 ## 在真实 iPhone 上的验证
+
+0.11 开发版在首次读取时遇到 `VisionTimeout`，未能获得成对的真机样本，也没有发送任何输入。0.11 的速度比较使用合成图像。
 
 <div align="center">
 

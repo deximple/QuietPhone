@@ -1,4 +1,4 @@
-"""Compare all pixel rows to one full read. Never reuse this evidence for an action."""
+"""Compare all pixels with a recent full Home read. No action uses this evidence."""
 
 import hashlib
 import math
@@ -8,6 +8,7 @@ from dataclasses import replace
 from typing import Any
 
 from quietphone.backends.frame_poll import FramePoll
+from quietphone.backends.window_image import HomeFrame
 from quietphone.config import MIN_CONFIDENCE
 from quietphone.matching import normalized_label, screen_blocks_input, whole_label_groups
 from quietphone.models import OcrToken, Window
@@ -185,23 +186,91 @@ class HomePoll(FramePoll):
     ) -> None:
         super().__init__(measure_only=fresh)
         self.index = BandIndex()
+        self._older: BandIndex | None = None
         self._layout_check = layout_check
         self._requested: tuple[str, ...] = ()
         self._subset = False
 
     def request(self, labels: tuple[str, ...]) -> None:
-        if self._subset and labels != self._requested:
-            super().clear()
+        if labels != self._requested:
+            self._older = None
+            if self._subset:
+                super().clear()
         self._requested = labels
 
     def reset_timing(self) -> None:
         super().reset_timing()
         self.partial = False
+        self.alternate = False
 
     def clear(self) -> None:
         super().clear()
         self.index = BandIndex()
-        self.partial = self._subset = False
+        self._older = None
+        self.partial = self.alternate = self._subset = False
+
+    def _same_targets(self, words: list[OcrToken]) -> bool:
+        """Require agreement on every queried label, including absence and weak copies."""
+        before = whole_label_groups(list(self.index.words), self._requested)
+        after = whole_label_groups(words, self._requested)
+        matched = False
+        for a, b in zip(before, after, strict=True):
+            if not a and not b:
+                continue
+            if len(a) != 1 or len(b) != 1:
+                return False
+            if any(t.detail_only or t.confidence < MIN_CONFIDENCE for t in (a[0], b[0])):
+                return False
+            if math.dist((a[0].x, a[0].y), (b[0].x, b[0].y)) > 2:
+                return False
+            matched = True
+        return matched
+
+    def remember_full(
+        self, window: Window, signatures: tuple[bytes, ...], words: list[OcrToken]
+    ) -> None:
+        # A second complete read may describe the same layout in a different
+        # appearance. Retain only fingerprints and OCR evidence, never images.
+        current = BandIndex()
+        current.remember(window, signatures, words)
+        self._older = None
+        if (
+            current.window == window == self.index.window
+            and self.index.count + 1 < MAX_PARTIAL
+            and self._same_targets(words)
+        ):
+            self.index.count += 1
+            self._older = self.index
+        self.index = current
+        self._subset = False
+
+    def select(self, window: Window, key: tuple[bytes, ...]) -> BandIndex | None:
+        # Choose before OCR. A crop that fails validation always goes to a full
+        # read, never to another reference or a second crop.
+        if self.index.region(window, key) is not None:
+            return self.index
+        if (
+            self._older is not None
+            and self.index.window == window
+            and self.index.count < MAX_PARTIAL
+            and self.index.signatures != key
+            and self._older.region(window, key) is not None
+        ):
+            return self._older
+        return None
+
+    def accept_partial(self, state: BandIndex) -> None:
+        alternate = state is not self.index
+        # validate() counted this update on the selected reference. Age both
+        # together so switching between appearances can never extend a reading.
+        if state.window is None:
+            self.clear()
+        elif alternate:
+            self.index.count += 1
+        elif self._older is not None:
+            self._older.count += 1
+        self.alternate = alternate
+        self._subset = self.partial = True
 
     def needs_full_layout(self, words: list[OcrToken], window: Window) -> bool:
         # A partial read may remove one of only three layout anchors.
@@ -214,21 +283,17 @@ class HomePoll(FramePoll):
 
     def recognize(
         self,
-        frame: bytes,
+        frame: HomeFrame | bytes,
         window: Window,
         full: Callable[[], list[OcrToken]],
         crop: Callable[[bytes, float, float], list[OcrToken]],
     ) -> list[OcrToken]:
         if self.measure_only:
             return full()
-        from quietphone.backends.native_vision import image_data
         from quietphone.backends.window_image import encode_image
 
         q: Any = __import__("Quartz")
-        src = q.CGImageSourceCreateWithData(image_data(frame), None)
-        image = q.CGImageSourceCreateImageAtIndex(src, 0, None) if src is not None else None
-        if image is None:
-            raise ValueError("Invalid home image")
+        image = (HomeFrame(frame) if isinstance(frame, bytes) else frame).image
         w, h = q.CGImageGetWidth(image), q.CGImageGetHeight(image)
         row = q.CGImageGetBytesPerRow(image)
         raw = memoryview(q.CGDataProviderCopyData(q.CGImageGetDataProvider(image)))
@@ -241,13 +306,13 @@ class HomePoll(FramePoll):
             self.clear()
             return full()
         key = tiles(raw, w, h, row)
-        region = self.index.region(window, key)
-        if region is not None:
+        state = self.select(window, key)
+        if state is not None and (region := state.region(window, key)) is not None:
             ratio = h / window.height
             y1 = max(0, math.floor(region[0] * ratio))
             y2 = min(h, math.ceil(region[1] * ratio))
             xratio = w / window.width
-            left, right = column_bounds(self.index.signatures, key, w)
+            left, right = column_bounds(state.signatures, key, w)
             x1 = max(0, left - math.ceil(56 * xratio))
             x2 = min(w, right + math.ceil(56 * xratio))
             strip = q.CGImageCreateWithImageInRect(image, ((x1, y1), (x2 - x1, y2 - y1)))
@@ -256,7 +321,7 @@ class HomePoll(FramePoll):
             small = encode_image(q, __import__("Foundation"), strip)
             rows = crop(small, (x2 - x1) / xratio, (y2 - y1) / ratio)
             aligned = [replace(t, x=t.x + x1 / xratio, y=t.y + y1 / ratio) for t in rows]
-            checked = self.index.validate(
+            checked = state.validate(
                 aligned,
                 y1 / ratio,
                 y2 / ratio,
@@ -265,10 +330,8 @@ class HomePoll(FramePoll):
                 requested=self._requested,
             )
             if checked is not None:
-                self._subset = True
-                self.partial = True
+                self.accept_partial(state)
                 return checked
-        self._subset = False
         words = full()
-        self.index.remember(window, key, words)
+        self.remember_full(window, key, words)
         return words

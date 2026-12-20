@@ -3,7 +3,14 @@
 from typing import Any
 
 
-def page(*, scale: int = 2, dark: bool = True, grid: bool = True, restored: bool = False) -> bytes:
+def page(
+    *,
+    scale: int = 2,
+    dark: bool = True,
+    grid: bool = True,
+    restored: bool = False,
+    diagnostic: bool = False,
+) -> bytes:
     ct: Any = __import__("CoreText")
     q: Any = __import__("Quartz")
     foundation: Any = __import__("Foundation")
@@ -59,6 +66,14 @@ def page(*, scale: int = 2, dark: bool = True, grid: bool = True, restored: bool
         advance = ct.CTLineGetTypographicBounds(line, None, None, None)[0]
         q.CGContextSetTextPosition(ctx, x - advance / 2, y - 48)
         ct.CTLineDraw(line, ctx)
+    if diagnostic:
+        # Span the full portrait even when most of the grid is empty.
+        from quietphone.backends.window_image import encode_image
+
+        q.CGContextSetRGBFillColor(ctx, 0.4, 0.55, 0.72, 1)
+        for y in (16, 846):
+            q.CGContextFillEllipseInRect(ctx, ((20, y), (5, 5)))
+        return encode_image(q, foundation, q.CGBitmapContextCreateImage(ctx))
     data = foundation.NSMutableData.data()
     dest = q.CGImageDestinationCreateWithData(data, "public.png", 1, None)
     q.CGImageDestinationAddImage(dest, q.CGBitmapContextCreateImage(ctx), None)

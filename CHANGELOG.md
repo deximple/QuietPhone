@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0] - 2026-12-20
+
+- Check a returning Home appearance against at most two recent full readings. Inspect every pixel and resolve geometry on the current screen. `data.timing.alternate_ocr` identifies a crop against the older reading. No input uses this path.
+- Receive the image in one bounded worker buffer, reuse a single parent image and prepare icon pixels while Vision runs. The same deadline covers the crop and any full fallback.
+- Run `doctor --ocr --home --json` for a generated bilingual sample and a full portrait. Check `slow_start`, the two Home times and `failed_pass` on a failure. Live reads keep their eight-second limit.
+- In preview, an uncertain Korean find can recover leading labels when the second reading preserves the complete original suffix. Neither a correction nor an audio file can authorize execution.
+- Add a [three-condition comparison](docs/performance-0.11.md) and [58 generated speech checks](docs/performance-0.11.md#speech). The first real Home read timed out. No paired device result or live microphone time is available for 0.11.
+
 ## [0.10.0] - 2026-12-20
 
 - Preview up to 32 final Korean or English phrases with [`voice --stream`](docs/voice.md). Read the JSON result for each before sending another. The stream cannot execute. Text previews skip loading the phone and speech backends.

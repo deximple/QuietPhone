@@ -5,11 +5,13 @@ from typing import Any
 
 from quietphone import errors
 from quietphone.backends.vision_process import VisionProcess
-from quietphone.config import MIN_CONFIDENCE
+from quietphone.config import MIN_CONFIDENCE, VISION_TIMEOUT_SECONDS
 from quietphone.matching import whole_labels
 from quietphone.results import refusal
 
 DIAGNOSTIC_SECONDS = 90.0
+_SMALL = (("first", "auto"), ("repeat", "auto"), ("fixed", "fixed"))
+_HOME = ("home_first", "home_repeat")
 
 
 def _sample() -> bytes:
@@ -39,32 +41,55 @@ def _sample() -> bytes:
     return bytes(data)
 
 
-def measure() -> dict[str, int]:
-    """Allow extra time for first-use model initialization on a synthetic picture."""
+def _portrait() -> bytes:
+    from quietphone.backends.benchmark_image import page
+
+    return page(diagnostic=True)
+
+
+def measure(*, home: bool = False, completed: dict[str, int] | None = None) -> dict[str, int]:
+    """Share one diagnostic budget. The second portrait must fit the live limit."""
     frame = _sample()
     worker = VisionProcess()
-    timing: dict[str, int] = {}
+    timing: dict[str, int] = {} if completed is None else completed
     deadline = time.monotonic() + DIAGNOSTIC_SECONDS
+
+    def probe(phase: str, kind: str, height: int, labels: tuple[str, ...]) -> None:
+        start = time.monotonic()
+        limit = (
+            min(start + VISION_TIMEOUT_SECONDS, deadline) if phase == "home_repeat" else deadline
+        )
+        if start >= limit:
+            raise errors.VisionTimeout
+        tokens = worker.read(frame, 400, height, kind, None, deadline=limit)
+        finish = time.monotonic()
+        if finish >= limit:
+            raise errors.VisionTimeout
+        for word in labels:
+            hits = whole_labels(tokens, word)
+            if len(hits) != 1 or hits[0].confidence < MIN_CONFIDENCE:
+                raise ValueError
+        timing[phase] = round(1000 * (finish - start))
+
     try:
-        for phase, kind in (("first", "auto"), ("repeat", "auto"), ("fixed", "fixed")):
-            start = time.monotonic()
-            tokens = worker.read(frame, 400, 220, kind, None, deadline=deadline)
-            timing[phase] = round(1000 * (time.monotonic() - start))
-            for word in ("테스트", "Sample"):
-                hits = whole_labels(tokens, word)
-                if len(hits) != 1 or hits[0].confidence < MIN_CONFIDENCE:
-                    raise ValueError
+        for phase, kind in _SMALL:
+            probe(phase, kind, 220, ("테스트", "Sample"))
+        if home:
+            frame = _portrait()
+            for phase in _HOME:
+                probe(phase, "auto", 866, ("설정", "Maps", "Photos"))
     finally:
         worker.close()
     return timing
 
 
-def check(report: dict[str, Any], *, supported: bool) -> dict[str, Any]:
+def check(report: dict[str, Any], *, supported: bool, home: bool = False) -> dict[str, Any]:
     data = report["data"]
+    completed: dict[str, int] = {}
     try:
         if not supported:
             raise OSError
-        timing = measure()
+        timing = measure(home=True, completed=completed) if home else measure()
     except Exception as exc:
         data.update(ready=False, input_ready=False, observation_ready=False)
         data["ocr"] = {
@@ -72,6 +97,10 @@ def check(report: dict[str, Any], *, supported: bool) -> dict[str, Any]:
             "ready": False,
             "timeout": isinstance(exc, errors.VisionTimeout),
         }
+        if home and supported:
+            phases = [name for name, _ in _SMALL] + list(_HOME)
+            data["ocr"]["timing_ms"] = completed
+            data["ocr"]["failed_pass"] = next((p for p in phases if p not in completed), "cleanup")
         return refusal(
             "doctor",
             errors.HOST_FAILURE if supported else errors.UNSUPPORTED_OS,
@@ -81,4 +110,6 @@ def check(report: dict[str, Any], *, supported: bool) -> dict[str, Any]:
             data=data,
         )
     data["ocr"] = {"synthetic": True, "ready": True, "timing_ms": timing}
+    if home:
+        data["ocr"]["slow_start"] = max(timing.values()) >= VISION_TIMEOUT_SECONDS * 1000
     return report

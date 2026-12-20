@@ -1,5 +1,6 @@
 """Preview only. Generate local speech files, check each plan, then remove the files."""
 
+import argparse
 import json
 import math
 import shutil
@@ -46,6 +47,35 @@ CASES: list[tuple[str, str, str, list[str]]] = [
     ("en", "Open clock and settings", "reject", []),
     ("ko", "취소", "cancel", []),
     ("en", "Stop", "cancel", []),
+]
+
+
+# A separate set for 0.11. Keep the original 34 cases and their speaking rates stable.
+ADDITIONAL: list[tuple[str, str, str, list[str]]] = [
+    ("ko", "시계하고 날씨 찾아 줘", "find", ["시계", "날씨"]),
+    ("ko", "설정과 카메라 보여 줘", "find", ["설정", "카메라"]),
+    ("ko", "지도랑 달력 찾아 주세요", "find", ["지도", "캘린더"]),
+    ("ko", "사진 보여 주세요", "find", ["사진"]),
+    ("ko", "메모 찾아 주세요", "find", ["메모"]),
+    ("ko", "계산기하고 시계 찾아 주세요", "find", ["계산기", "시계"]),
+    ("ko", "날씨랑 사진 보여 줘", "find", ["날씨", "사진"]),
+    ("ko", "설정 실행해 주세요", "open", ["설정"]),
+    ("ko", "그만", "cancel", []),
+    ("ko", "시계 열지 마세요", "reject", []),
+    ("ko", "설정 열어 주세요 아니요 취소해 주세요", "reject", []),
+    ("ko", "지도랑 카메라 열어 줘", "reject", []),
+    ("en", "Find Notes and Calendar", "find", ["Notes", "Calendar"]),
+    ("en", "Show Weather and Camera", "find", ["Weather", "Camera"]),
+    ("en", "Show Messages", "find", ["Messages"]),
+    ("en", "Find Photos and Maps", "find", ["Photos", "Maps"]),
+    ("en", "Show Calculator and Settings", "find", ["Calculator", "Settings"]),
+    ("en", "Find App Store", "find", ["App Store"]),
+    ("en", "Show Clock and Maps and Weather", "find", ["Clock", "Maps", "Weather"]),
+    ("en", "Find Camera and Photos", "find", ["Camera", "Photos"]),
+    ("en", "Open Settings then stop", "reject", []),
+    ("en", "Do not open clock", "reject", []),
+    ("en", "Open Maps", "reject", []),
+    ("en", "Show Camera and Camera", "reject", []),
 ]
 
 
@@ -145,12 +175,16 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--extended", action="store_true", help="Also run 24 new phrases")
+    args = parser.parse_args()
     converter = shutil.which("ffmpeg")
     if not converter or sys.platform != "darwin":
         raise SystemExit("This optional benchmark needs macOS, ffmpeg and local speech assets.")
     rows = []
     with tempfile.TemporaryDirectory(prefix="quietphone-synthetic-") as tmp:
-        for i, (language, phrase, action, labels) in enumerate(CASES):
+        cases = CASES + ADDITIONAL if args.extended else CASES
+        for i, (language, phrase, action, labels) in enumerate(cases):
             clip = sample(Path(tmp), i, language, phrase, converter)
             data, elapsed = preview(clip, language)
             intent = data.get("intent", "reject")
@@ -170,7 +204,8 @@ def main() -> None:
         json.dumps(
             {
                 "pilot": summary(rows[:16]),
-                "held_out": summary(rows[16:]),
+                "held_out": summary(rows[16 : len(CASES)]),
+                **({"additional": summary(rows[len(CASES) :])} if args.extended else {}),
                 "all": summary(rows),
                 "rows": rows,
             },

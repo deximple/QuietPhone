@@ -1,9 +1,28 @@
 """Single-window image acquisition for a read-only home check. No desktop fallback."""
 
+from functools import cached_property
 from typing import Any
 
 from quietphone.config import BUNDLE_ID
 from quietphone.models import Window
+
+
+class HomeFrame:
+    """Keep the decoded image local to one capture, including any fallback."""
+
+    def __init__(self, frame: bytes) -> None:
+        self.frame = frame
+
+    @cached_property
+    def image(self) -> Any:
+        from quietphone.backends.native_vision import image_data
+
+        q: Any = __import__("Quartz")
+        src = q.CGImageSourceCreateWithData(image_data(self.frame), None)
+        image = q.CGImageSourceCreateImageAtIndex(src, 0, None) if src is not None else None
+        if image is None:
+            raise ValueError("Invalid home image")
+        return image
 
 
 def window_image(q: Any, window: Window) -> Any:

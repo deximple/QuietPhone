@@ -40,6 +40,19 @@ func check() throws {
     precondition(times["audio_ms"] == 940)
     precondition(times["silence_ms"] == 400)
     precondition(times["tail_ms"] == 458)
+    // After a 900 ms phrase, leave a 320 ms gap before another word.
+    // A shorter 260 ms rule would clip a late cancellation in this example.
+    var late = Endpoint()
+    var earlyCut: Int?
+    for i in 0..<96 {
+        let active = i < 45 || (61..<76).contains(i)
+        let complete = try late.complete(active ? loud : quiet, received: Double(i) * 20)
+        if earlyCut == nil && late.heard >= rate / 2 && late.silent >= rate * 26 / 100 {
+            earlyCut = i
+        }
+        precondition(complete == (i == 95))
+    }
+    precondition(earlyCut == 57)
     var empty = Endpoint()
     for i in 0..<400 {
         let done = try empty.complete(quiet, received: Double(i) * 20)

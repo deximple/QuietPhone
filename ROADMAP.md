@@ -1,8 +1,12 @@
 # Roadmap
 
+## v0.11.0, returning Home layouts and first-use checks
+
+The read-only stream can check a returning appearance. The generated portrait diagnostic separates preparation from a timed second read. Speech previews can recover missing leading labels in an uncertain Korean find. [Results](docs/performance-0.11.md) · [0.12 priorities](docs/performance-next.md)
+
 ## v0.10.0, yielding the mirror and previewing a stream
 
-An expired Home or fixture approval stops before the helper check. During a parallel takeover, QuietPhone cancels its own pending snapshot. A preview pipe accepts final text without a microphone or device. The [grouped comparison](docs/performance-0.10.md) shows where localized reading helps and where a full image still costs more. [0.11 experiments](docs/performance-next.md) prioritize live preflight, full-frame reads and speech latency.
+An expired Home or fixture approval stops before the helper check. During a parallel takeover, QuietPhone cancels its own pending snapshot. A preview pipe accepts final text without a microphone or device. The [grouped comparison](docs/performance-0.10.md) shows where localized reading helps and where a full image still costs more. [0.11 experiments](docs/performance-plan-0.11.md) prioritize live preflight, full-frame reads and speech latency.
 
 ## v0.9.0, Home Screen checks and voice previews
 

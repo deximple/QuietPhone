@@ -301,3 +301,51 @@ def test_invalid_end_timing_blocks_execution(monkeypatch, tmp_path, bad):
     fake(monkeypatch, {**data, **bad})
     result, code = w.run("voice", "--listen", "--execute", "--allow-open", "시계")
     assert code and result["code"] == "HOST_FAILURE" and not w.reads and not w.sent
+
+
+@pytest.mark.parametrize(
+    "first,second,confidence,labels,repaired",
+    [
+        ("계산기 찾아줘", "설정 하고 계산기 찾아줘", 0.49, ["설정", "계산기"], True),
+        ("시계랑 지도 보여", "날씨랑 시계랑 지도 보여", 0.59, ["날씨", "시계", "지도"], True),
+        ("시계 보여", "날씨랑 시계 보여", 0.6, ["시계"], False),
+        ("시계 보여", "날씨랑 지도 보여", 0.59, ["시계"], False),
+        ("시계 보여", "시계랑 날씨 보여", 0.59, ["시계"], False),
+        ("시계 보여", "설정 열어 줘", 0.59, ["시계"], False),
+        ("시계 보여", "시계랑 시계 보여", 0.5, ["시계"], False),
+        ("시계랑 지도 보여", "설정이랑 지도랑 시계 보여", 0.5, ["시계", "지도"], False),
+    ],
+)
+def test_korean_preview_can_recover_a_missing_prefix_only(
+    monkeypatch, tmp_path, first, second, confidence, labels, repaired
+):
+    calls = fake(monkeypatch, dict(reply(first), confidence=confidence, alternative=second))
+    world = World(tmp_path)
+    result, code = world.run("voice", "--audio", str(clip(tmp_path / "clip.wav")))
+    assert code == 0 and result["data"]["preview"] and not world.reads and not world.sent
+    assert result["data"]["intent"] == "find" and result["data"]["labels"] == labels
+    assert bool(result["data"].get("repaired")) == repaired
+    assert bool(result["data"].get("uncertain")) == (confidence < 0.60)
+    assert len(calls) == 1 and not result["retry_safe"]
+
+
+@pytest.mark.parametrize(
+    "first", ["설정 찾지 마", "취소해 줘 아니", "열어줘 아니 시계", "시계 실행 중지", "그만해 줘"]
+)
+def test_preview_never_repairs_stop_negation_or_open(monkeypatch, tmp_path, first):
+    fake(monkeypatch, dict(reply(first), confidence=0.25, alternative="시계 찾아줘"))
+    world = World(tmp_path)
+    result, code = world.run("voice", "--audio", str(clip(tmp_path / "clip.wav")))
+    assert code and result["code"] == "UNSUPPORTED_ACTION"
+    assert not world.reads and not world.sent
+
+
+def test_second_read_cannot_authorize_even_a_find(monkeypatch, tmp_path):
+    calls = fake(
+        monkeypatch,
+        dict(reply("계산기 찾아줘"), confidence=0.49, alternative="설정하고 계산기 찾아줘"),
+    )
+    world = World(tmp_path).armed()
+    result, code = world.run("voice", "--listen", "--execute")
+    assert code and result["code"] == "UNSUPPORTED_ACTION"
+    assert not world.reads and not world.sent and "preview" not in calls[0][0]

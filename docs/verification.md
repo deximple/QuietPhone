@@ -4,6 +4,10 @@ The automated suite uses simulated events and generated images. The [v0.1 hardwa
 
 ## Home Screen reads and voice
 
+The 0.11.0 release candidate passed 1,246 default tests with 90.63% coverage and 61 additional opt-in macOS tests on this host. The latter use host checks, generated images and simulated audio blocks. The separate hardware test was excluded.
+
+For 0.11 the development device check stopped at the first response deadline. No device input was attempted and there were zero complete pairs. The [published comparisons](performance-0.11.md) cover generated images and files. The extended synthetic command `quietphone doctor --ocr --home --json` reports the first and second full-size recognition times before arranging an approved device test.
+
 For v0.9, four approved read-only series on one real Home Screen produced 56 completed pairs. The last stopped after 12 pairs at a connection refusal. The comparison used the upstream OCR function on the same checked pictures. See [scope, failures and timings](performance-0.9.md). No iPhone input or microphone recording was part of this trial. The packaged voice commands were checked against synthetic files and a test input stream, with simulated device calls.
 
 ## Home Screen trial

@@ -40,7 +40,7 @@ def reference(path: Path) -> Callable[..., list[dict[str, Any]]]:
 
 
 def frame(scenario: str, n: int) -> bytes:
-    """Draw a moving clock hand. The second case also changes the entire theme."""
+    """Move a hand, alternate themes, or also change both ends of every frame."""
     q: Any = __import__("Quartz")
     foundation: Any = __import__("Foundation")
     dark = scenario == "clock" or n % 2 == 0
@@ -57,6 +57,12 @@ def frame(scenario: str, n: int) -> bytes:
     q.CGContextMoveToPoint(ctx, x, y)
     q.CGContextAddLineToPoint(ctx, x + 23 * math.sin(angle), y + 23 * math.cos(angle))
     q.CGContextStrokePath(ctx)
+    if scenario == "scattered":
+        # Exactly two themes would allow a recent appearance to return. Add
+        # separate moving marks near the status bar and dock to require full OCR.
+        q.CGContextSetRGBFillColor(ctx, 0.4, 0.55, 0.72, 1)
+        for y in (32, 1692):
+            q.CGContextFillEllipseInRect(ctx, ((40 + n * 11, y), (10, 10)))
     return encode_image(q, foundation, q.CGBitmapContextCreateImage(ctx))
 
 
@@ -118,8 +124,11 @@ def trial(
                 record[arm] = round((time.perf_counter_ns() - start) / 1e6, 3)
                 record[arm + "_correct"] = sum(a == b for a, b in zip(found, EXPECTED, strict=True))
             record["partial"] = grid.poll.partial
+            record["alternate"] = getattr(grid.poll, "alternate", False)
             if grid.poll.reused:
                 raise RuntimeError("Unexpected identical frame")
+            if case == "scattered" and record["partial"]:
+                raise RuntimeError("Distant changes require a full read")
             rows.append(record)
     steady = rows[1:]
     summary = {}
@@ -134,6 +143,7 @@ def trial(
     return {
         "summary": summary,
         "partial": sum(r["partial"] for r in steady),
+        "alternate": sum(r["alternate"] for r in steady),
         "wins": sum(r["quietphone"] < r["reference"] for r in steady),
         "warmup": rows[0],
         "pairs": steady,
@@ -150,7 +160,7 @@ def main() -> None:
     worker = VisionProcess()
     try:
         with tempfile.TemporaryDirectory(prefix="qp-generated-") as directory:
-            for case in ("clock", "theme"):
+            for case in ("clock", "theme", "scattered"):
                 report[case] = trial(
                     recognize, Path(directory) / "generated.tiff", case, args.samples, worker
                 )

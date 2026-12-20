@@ -277,9 +277,13 @@ struct Voice {
         let result = try await read(locale, samples: args[1] == "file" ? wavInput() : nil)
         var alternative = ""
         var repair = 0.0
-        // The preview can clarify a clipped Korean request. Execution never takes this path.
+        // Only preview may clarify a clipped phrase or a low-confidence list.
+        // The parent checks action and ordered labels before showing the suggestion.
+        let first = result.text.replacingOccurrences(of: " ", with: "")
         if args.count == 4 && lang == "ko_KR" &&
-            !["열어", "실행", "켜", "취소", "그만", "찾아", "보여"].contains(where: result.text.contains) {
+            !["열", "실행", "켜", "취소", "그만", "중지", "아니", "말고", "하지", "마", "안"]
+                .contains(where: first.contains) &&
+            (result.confidence < 0.60 || !["찾아", "보여"].contains(where: first.contains)) {
             let before = now()
             alternative = try await read(locale, samples: slower(result.pcm)).text
             repair = now() - before

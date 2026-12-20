@@ -14,6 +14,20 @@ if __name__ == "__main__":
 from quietphone.backends.vision_process import KINDS, MAX_FRAME, MAX_HEADER, MAX_REPLY, read_exact
 
 
+def _read_frame(channel: socket.socket, size: int) -> bytearray:
+    """Fill one bounded buffer directly, including across short socket reads."""
+    if type(size) is not int or not 0 < size <= MAX_FRAME:
+        raise ValueError
+    data = bytearray(size)
+    remaining = memoryview(data)
+    while remaining:
+        received = channel.recv_into(remaining)
+        if not received:
+            raise ConnectionError
+        remaining = remaining[received:]
+    return data
+
+
 def _warm(channel: socket.socket) -> None:
     """Prime both scripts and materialize the boxes on generated text only."""
     from quietphone.backends.native_vision import recognize_words
@@ -55,7 +69,7 @@ def _answer(channel: socket.socket, expected: int) -> None:
     if kind == "caption" and box is None:
         raise ValueError
     region = (box[0], box[1], box[2], box[3]) if box is not None else None
-    tokens = recognize_words(read_exact(channel, size), width, height, kind, region)
+    tokens = recognize_words(_read_frame(channel, size), width, height, kind, region)
     rows = [[t.text, t.confidence, t.x, t.y, t.width, t.height] for t in tokens]
     response = json.dumps([seq, rows], allow_nan=False).encode("ascii")
     if len(response) > MAX_REPLY:

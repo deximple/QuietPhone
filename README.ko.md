@@ -9,7 +9,7 @@
 QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾고, 승인한 대상을 한 번 누른 뒤 결과를 확인하는 명령줄 도구입니다. 다른 앱에서 글을 쓰거나 마우스를 움직여도 계속 진행합니다. 미러링 창을 직접 쓰기 시작하면 에이전트가 양보합니다.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.10.0 알파](https://img.shields.io/badge/v0.10.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.10.0)
+[![0.11.0 알파](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
 ![macOS 27에서 시험](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![라이선스: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -25,7 +25,7 @@ QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾�
 [uv](https://docs.astral.sh/uv/)와 Python 3.12를 사용합니다. iPhone Mirroring을 지원하는 Apple silicon 맥의 macOS 27에서 시험했습니다.
 
 ```sh
-git clone --branch v0.10.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12
@@ -42,11 +42,11 @@ printf '%s\n' '설정이랑 시계 찾아 줘' '날씨하고 지도 보여 줘' 
 문장마다 JSON 한 줄이 나옵니다. 첫 번째 응답에는 `"intent": "find"`, `"labels": ["설정", "시계"]`, `"preview": true`가 들어 있습니다. 아이폰에 해당 앱이 있는지는 확인하지 않습니다. 마이크와 받아쓰기 모델도 필요 없습니다.
 
 ```sh
-quietphone doctor --ocr --json
+quietphone doctor --ocr --home --json
 quietphone benchmark --synthetic --samples 6
 ```
 
-`doctor --ocr`는 생성한 한글과 영어를 읽습니다. 처음에는 모델 준비에 시간이 걸릴 수 있으니 `data.ocr.ready`를 확인하세요. 아이폰이 없으면 다른 준비 항목은 실패할 수 있습니다. 두 번째 명령은 합성 홈 화면과 목록을 번갈아 읽고 첫 판독과 이후의 중앙값, 95백분위수를 따로 보여 줍니다.
+아이폰을 연결하기 전에 첫 명령으로 짧은 한·영 예문과 800 × 1732 크기의 합성 홈 화면을 점검하세요. `data.ocr.timing_ms`의 `home_first`와 `home_repeat`를 비교하면 첫 판독에 시간이 얼마나 더 걸렸는지 알 수 있습니다. `data.ocr.slow_start`가 참이면 준비 중 실기기 제한인 8초를 넘긴 구간이 있습니다. 기기 연결 항목은 아이폰 없이 실패할 수 있습니다. 두 번째 명령은 합성 홈 화면과 목록을 번갈아 읽습니다.
 
 직접 말해 보려면 `quietphone voice --check`로 한국어 모델을 확인한 뒤 `quietphone voice --listen`을 실행하세요. 듣기 안내가 나오면 한 문장을 말합니다. 마이크는 `--listen`에서만 요청합니다. macOS 26 이상, 호환되는 Swift 컴파일러와 로컬 받아쓰기 모델이 필요합니다. [음성 사용법](docs/voice.md)
 
@@ -83,7 +83,7 @@ printf '%s\n' '{"find":["설정","시계"]}' | quietphone observe --home --json
 | 아이폰에서 앱 찾기, 메시지 검색, 결과 스크롤 | `search --inspect --json`으로 화면을 먼저 확인합니다. [지원하는 단계와 한계](docs/guided-actions.md)를 따르세요. |
 | 어디에서 기다렸는지 확인하기 | 승인한 고정 홈 화면에서 `benchmark --home --samples 3 --json`을 실행합니다. `data.samples_ms`의 `preflight_parts_ms.window_check`와 `capture`, `recognition`을 비교하세요. |
 
-**0.10부터** 승인이 만료된 홈 화면 요청은 창 확인 전에 멈춥니다. 사용자가 미러링 창을 잡으면 진행 중인 창 확인을 취소합니다. 정상 요청은 매번 창을 새로 확인합니다. [0.10 측정 결과](docs/performance-0.10.ko.md) · [변경 이력](CHANGELOG.md) · [다음 실험](docs/performance-next.md)
+**0.11에서 달라진 점** · 같은 홈 화면이 이전 테마로 돌아오면 바뀐 부분만 다시 읽을 수 있습니다. 합성 화면에서 시계가 움직이거나 두 테마를 오갈 때는 QuietPhone의 중앙값이 더 짧았습니다. 위아래가 동시에 바뀌어 전체 판독이 필요할 때는 Phone Harness가 빨랐습니다. [0.11 측정 결과](docs/performance-0.11.ko.md) · [변경 이력](CHANGELOG.md) · [다음 실험](docs/performance-next.md)
 
 `parallel`이 기본입니다. 일반 맥 작업을 멈출 필요가 없습니다. 맥에서 입력이 있을 때마다 양보하려면 `--mode strict`를 사용합니다. [두 모드 비교](#두-모드) · [한계](#한계)
 
@@ -125,7 +125,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 | 명령 | 하는 일 | 입력을 보내는가 |
 |---|---|---|
 | `doctor` | 권한, 보조 프로그램, 포인터 아래 창 판별을 점검합니다 | 아니요 |
-| `doctor --ocr` | 합성 이미지로 한·영 OCR 첫 실행과 반복 실행 시간을 확인합니다 | 아니요 |
+| `doctor --ocr --home` | 합성 한·영 예문과 홈 화면의 첫 판독 및 재판독 시간을 확인합니다 | 아니요 |
 | `voice --stream` | 확정 문장을 한 줄씩 받아 JSON으로 미리 봅니다. `--execute`를 거절합니다 | 아니요 |
 | `voice --stdin` · `--audio FILE` · `--listen` | 한 문장을 미리 봅니다. `--listen`만 마이크를 사용합니다 | 아니요 |
 | `voice --execute` | 승인된 홈 화면에서 여러 앱을 찾거나 지정한 설정 또는 시계 앱 한 개를 엽니다 | `--allow-open`과 일치할 때만 |
@@ -176,11 +176,13 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 | `MIRROR_NOT_CONNECTED` · `MIRROR_NOT_RUNNING` | 미러가 멈췄거나, 끊겼거나, 닫혔습니다 | 직접 다시 연결합니다 |
 | `DEVICE_IDENTITY_UNVERIFIED` | 이 창에 대한 승인이 없거나 agent-desktop이 창을 확인하지 못했습니다 | 연결 상태와 `session status`를 확인하고 의도한 창만 승인합니다 |
 | `DELIVERY_UNKNOWN` | 탭이 전달됐을 수 있습니다 | `verify`로 확인하고 다시 누르지 않습니다 |
-| `HOST_FAILURE` | 시스템 호출, 창 확인 또는 OCR에 실패했습니다 | `data.error`가 `VisionTimeout`이면 `doctor --ocr`로 점검합니다. 이전 입력을 반복하지 않습니다 |
+| `HOST_FAILURE` | 시스템 호출, 창 확인 또는 OCR에 실패했습니다 | `data.error`가 `VisionTimeout`이면 `doctor --ocr --home`로 점검합니다. 이전 입력을 반복하지 않습니다 |
 
 종료 코드는 `0` 완료, `2` 사용법, `3` 거절, `4` 대상이나 미러 없음, `5` 모호함, `6` 전달이나 효과 불명, `130` 관찰 스트림 또는 벤치마크 중단을 뜻합니다. 벤치마크 도중 `Ctrl+C`를 누르면 완료한 측정값만 반환합니다.
 
 ## 실제 아이폰에서 확인한 것
+
+0.11 개발판은 첫 화면 판독이 8초를 넘어 `VisionTimeout`으로 중단됐습니다. 실기기 비교 표본은 0개이며 입력은 보내지 않았습니다. [0.11 비교 결과](docs/performance-0.11.ko.md)는 합성 이미지 기준입니다.
 
 [0.9 개발판의 홈 화면 읽기](docs/performance-0.9.ko.md)에서 마지막 비교 12쌍의 중앙값은 QuietPhone 1,152ms, Phone Harness의 같은 이미지 개별 OCR 8회 합계 1,219ms였습니다. QuietPhone이 빨랐던 건 6쌍입니다. Phone Harness가 같은 이미지에서 한 번에 읽은 OCR 중앙값은 178ms였습니다. 양쪽의 기기 조작 전체를 비교한 수치는 아닙니다.
 
