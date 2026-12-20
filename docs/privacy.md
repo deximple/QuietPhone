@@ -17,6 +17,8 @@ Defaults:
 
 Home Screen checks (`observe --home`, `benchmark --home` and a voice find) take a lossless image of the selected window in memory. A different page can be captured before the layout or sensitivity check stops it. Keep private data off the screen. Images and names are excluded from Home Screen reports.
 
+`voice --stream` accepts finalized text on a bounded local pipe. It never enables a microphone, starts the phone backend or executes a plan. Replies contain canonical app labels and proposed intents. A caller can retain that output, so keep it private. Microphone timing fields contain durations only.
+
 `voice --listen` asks for microphone access only for an explicitly requested phrase. The helper handles audio and dictation locally. It sends the final text to the parent through a private pipe. QuietPhone saves neither recording nor transcript. The compiled helper remains under `~/Library/Caches/QuietPhoneVoice`. `--audio` reads a caller-supplied file without modifying it. Results can include canonical app names and timings. Shell history and caller logs can reveal typed phrases, filenames or output. The optional synthetic voice benchmark creates temporary generated audio files, then removes them.
 
 Other captures go through `process_private_capture`, which uses a `0700` temporary directory. The host reads the PNG bytes and deletes the file before sending any pixels to Vision. Normal returns and handled errors clean up the directory. A process killed abruptly can leave temporary files behind.

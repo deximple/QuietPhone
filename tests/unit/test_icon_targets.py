@@ -172,3 +172,18 @@ def test_textured_fill_in_one_missing_icon_does_not_borrow_other_cells_evidence(
     result = annotate_icons(tokens, 400, 866, frame)
     assert result[5].icon is None and result[5].icon_grid
     assert result[0].icon is not None
+
+
+@pytest.mark.parametrize("vertical", [True, False])
+@pytest.mark.parametrize("weak", [0, 4, 5, 17])
+@pytest.mark.parametrize("threshold", [14, 15, 16])
+def test_edge_requires_thirteen_of_seventeen_contrasts(vertical, weak, threshold):
+    from quietphone.home_icons import _edge
+
+    frame = bytearray(400 * 100 * 4)
+    step, along = (4, 1600) if vertical else (1600, 4)
+    for i in range(weak, 17):
+        start = 40 * step + (60 - 16 + 2 * i) * along
+        frame[start] = frame[start + step] = threshold
+    expected = 40 if weak <= 4 and 2 * threshold >= 30 else None
+    assert _edge(frame, 40, 40, 60, vertical=vertical) == expected

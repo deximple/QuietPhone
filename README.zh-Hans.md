@@ -10,7 +10,7 @@
 而你可以继续在别的 App 里打字。如果做不到不打扰你，它就拒绝执行。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-![alpha](https://img.shields.io/badge/status-alpha-111?style=flat-square)
+[![0.10.0 alpha](https://img.shields.io/badge/v0.10.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.10.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -19,16 +19,19 @@
 
 <a href="#安装"><img src="https://img.shields.io/badge/%E5%BC%80%E5%A7%8B%E4%BD%BF%E7%94%A8-%E5%AE%89%E8%A3%85%20QuietPhone-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="开始使用：安装 QuietPhone"></a>
 
-<br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
-  <img src="docs/images/run-light.svg" width="760" alt="一次 5.29 秒的实测记录：全部 742 个采样中用户的 App 始终在前台，其中 75 个采样里指针在移动，镜像获得焦点的采样为 0，一次轻点让手机从 taps 0 变为 taps 1">
-</picture>
-
-<sub>图中数据来自 v0.1 开发期间在一部真实 iPhone 上的单次测试，不能据此推算成功率。</sub>
-
 </div>
+
+**0.10.0 Alpha** · [安装](#安装)后，无需连接 iPhone 或使用麦克风即可试用。每行输入一句完整的英文或韩文指令，查看 JSON 格式的意图和应用名称。
+
+```sh
+printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
+uv run --locked quietphone doctor --ocr --json
+uv run --locked quietphone benchmark --synthetic --samples 6
+```
+
+第一条回复的 `labels` 中应有 `Settings` 和 `Clock`。`--stream` 只预览，最多处理 32 行。后两条命令使用合成图像，分别检查首次识别和重复识别的耗时。连接手机后，默认使用 `parallel`。主屏幕读取授权失效时会提前停止。你接管镜像窗口时，QuietPhone 会取消自己正在进行的窗口检查。
+
+[语音指南](docs/voice.md) · [0.10 测试结果](docs/performance-0.10.md) · [真机对比与局限](docs/performance-0.9.md) · [更新记录](CHANGELOG.md)
 
 ---
 
@@ -103,10 +106,10 @@ App 可能恢复上次浏览的页面。QuietPhone 只轻点一次，连续两�
 **要求：** 一台能运行 iPhone 镜像的 Mac、[uv](https://docs.astral.sh/uv/) 和 Python 3.12。在 Apple 芯片的 macOS 27 上开发和测试。
 
 ```bash
-git clone https://github.com/deximple/QuietPhone.git
+git clone --branch v0.10.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
-UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
 npm install -g agent-desktop
 uv run quietphone doctor
 ```
@@ -117,13 +120,15 @@ uv run quietphone doctor
 
 ## 快速开始
 
+请把 `ID` 替换为本人批准的窗口的 `data.window_id`。每次执行一条命令，确认结果后再继续。
+
 请自行打开 iPhone 镜像并连接手机。QuietPhone 不会启动镜像、重新连接或解锁手机。
 
 在 iPhone 的 Safari 中打开[测试页面](docs/hardware-verification.md#synthetic-page)。在 Mac 上切换到另一个 App 并把指针移到该 App 的窗口上。逐行执行以下命令，每一步都确认结果再继续。仅当页面显示你的运行 ID、`taps 0` 和唯一的 `Settings` 按钮时，才执行轻点。
 
 ```bash
 uv run quietphone status --json                       # 确认只有一个目标窗口
-uv run quietphone session confirm --json              # 授权该窗口 15 分钟
+uv run quietphone session confirm --window-id ID --json              # 授权该窗口 15 分钟
 uv run quietphone find "Settings" --exact --json       # 确认只有一个匹配的标签
 uv run quietphone session status --json               # 仅在 data.valid 为 true 时继续
 uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
@@ -137,6 +142,10 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 
 | 命令 | 作用 | 是否发送输入 |
 |---|---|---|
+| `doctor --ocr` · `benchmark --synthetic` | 用合成图像测试本机文字识别 | 否 |
+| `voice --stream` | 逐行预览英韩文指令，不使用麦克风或执行操作 | 否 |
+| `voice --listen` | 使用麦克风听取一句话并预览 | 否 |
+| `observe --home` · `benchmark --home` | 在已授权的主屏幕上同时确认多个图标或测量读取耗时 | 否 |
 | `doctor` | 检查 Mac：权限、辅助程序、指针命中测试 | 否 |
 | `status` · `inspect` | 查找镜像窗口。从不输出屏幕文字 | 否 |
 | `session confirm` · `status` · `clear` | 批准、检查或取消目标窗口 | 否 |
@@ -188,6 +197,17 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 退出码：`0` 完成，`2` 用法错误，`3` 已拒绝，`4` 未找到或没有镜像，`5` 有歧义，`6` 送达或效果未知。
 
 ## 在真实 iPhone 上的验证
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
+  <img src="docs/images/run-light.svg" width="760" alt="一次 5.29 秒的实测记录：全部 742 个采样中用户的 App 始终在前台，其中 75 个采样里指针在移动，镜像获得焦点的采样为 0，一次轻点让手机从 taps 0 变为 taps 1">
+</picture>
+
+<sub>图中数据来自 v0.1 开发期间在一部真实 iPhone 上的单次测试，不能据此推算成功率。</sub>
+
+</div>
 
 以下是真机测试的历史结果。测试在 v0.1 开发期间的 2026-12-18 进行，使用 macOS 27.2.1 和 Safari 中带轻点计数器的测试页面。查看[原始记录](docs/evidence/2026-12-18)。
 

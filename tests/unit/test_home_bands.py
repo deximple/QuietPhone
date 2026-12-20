@@ -265,3 +265,25 @@ def test_uncertain_partial_layout_checks_same_frame_once_within_deadline(monkeyp
     assert grid.check(result, WIN) == (case == "stable")
     assert _read_capture(original, WIN, "home", grid.poll, reader=Reader()) == result
     assert len(calls) == 2 and grid.poll.reused == 1
+
+
+@pytest.mark.parametrize("width,height,padding", [(1, 64, 0), (33, 65, 4), (131, 233, 19), (800, 1732, 0)])
+def test_each_tile_covers_identical_pixels_on_uneven_padded_rows(width, height, padding):
+    import hashlib
+    import random
+
+    from quietphone.backends.home_poll import COLUMNS, STRIPS, tiles
+
+    row = width * 4 + padding
+    pixels = memoryview(random.Random(103).randbytes(row * height))
+    found = tiles(pixels, width, height, row)
+    assert len(found) == STRIPS
+    for band, signatures in enumerate(found):
+        assert len(signatures) == COLUMNS * 32
+        for column in range(COLUMNS):
+            digest = hashlib.sha256(f"{width}x{height}/{row}/".encode())
+            x1 = (width * column // COLUMNS) * 4
+            x2 = (width * (column + 1) // COLUMNS) * 4
+            for y in range(height * band // STRIPS, height * (band + 1) // STRIPS):
+                digest.update(pixels[y * row + x1 : y * row + x2])
+            assert signatures[column * 32 : (column + 1) * 32] == digest.digest()

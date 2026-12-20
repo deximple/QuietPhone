@@ -256,3 +256,46 @@ def test_window_size_bound_before_rendering():
     q.CGImageGetHeight = lambda _: 12000
     with pytest.raises(ValueError):
         window_image(q, Window(1, 33, "", 44, 10, 1800, 4000))
+
+
+@pytest.mark.parametrize("change", ["expire", "restart", "clear", "generation"])
+@pytest.mark.parametrize("stream", [True, False])
+def test_stale_approval_stops_before_reader_preparation_and_helper(home, change, stream):
+    home.platform._services.prepare_reader = lambda: home.reads.append("prepare")
+    if change == "expire":
+        home.now += 901
+    elif change == "restart":
+        home.epoch += 1
+    elif change == "generation":
+        home.generation += 1
+    else:
+        home.store.clear()
+    if stream:
+        code, (response,) = home_stream(home, ['{"find":["hidden 0"]}'])
+    else:
+        response, code = home.run(*ARGS)
+    assert code and response["code"] == "DEVICE_IDENTITY_UNVERIFIED"
+    assert not response["retry_safe"] and not home.sent
+    assert not {"confirm", "prepare", "ocr_start"}.intersection(home.reads)
+
+
+def test_checked_read_breakdown_contains_only_stage_times(home):
+    for data in (
+        home.run(*ARGS, "--samples", "1")[0]["data"]["samples_ms"][0],
+        home_stream(home, ['{"find":["hidden 0"]}'])[1][0]["data"]["timing"],
+    ):
+        parts = data["preflight_parts_ms"]
+        assert parts.keys() == {"initial", "prepare", "window_check", "before_capture"}
+        assert all(isinstance(t, float) and t >= 0 for t in parts.values())
+        assert sum(parts.values()) <= data["preflight"] + 1
+    assert home.reads.count("confirm") == 2
+
+
+@pytest.mark.parametrize("hit", [None, 271])
+def test_interrupt_confirmation_only_on_first_conflict(home, hit):
+    interrupts = []
+    home.platform._services.interrupt_confirmation = lambda: interrupts.append(True)
+    home.hooks["confirm"] = lambda w: setattr(w, "hit", hit)
+    result, code = home.run(*ARGS)
+    assert code and result["code"] == ("HUMAN_ACTIVE" if hit else "ACTIVITY_UNKNOWN")
+    assert not home.read_commands and not home.sent and interrupts == [True]

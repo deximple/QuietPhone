@@ -10,7 +10,7 @@
 あなたは別のアプリで入力を続けられます。邪魔をせずにできないときは、実行を断ります。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-![alpha](https://img.shields.io/badge/status-alpha-111?style=flat-square)
+[![0.10.0 alpha](https://img.shields.io/badge/v0.10.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.10.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -19,16 +19,19 @@
 
 <a href="#インストール"><img src="https://img.shields.io/badge/%E3%81%AF%E3%81%98%E3%82%81%E3%82%8B-QuietPhone%20%E3%82%92%E3%82%A4%E3%83%B3%E3%82%B9%E3%83%88%E3%83%BC%E3%83%AB-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="はじめる: QuietPhone をインストール"></a>
 
-<br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
-  <img src="docs/images/run-light.svg" width="760" alt="記録された 5.29 秒の実行 1 回: 742 サンプルすべてで人のアプリが前面のまま、うち 75 サンプルでポインタが動き、ミラーがフォーカスを取ったのは 0 サンプル、タップ 1 回で iPhone が taps 0 から taps 1 に変わった">
-</picture>
-
-<sub>v0.1 の開発中に実機の iPhone で記録した 1 回の測定結果です。この記録だけでは成功率はわかりません。</sub>
-
 </div>
+
+**0.10.0 アルファ** · [インストール](#インストール)後、iPhone やマイクなしで試せます。英語または韓国語の確定した文を 1 行ずつ送り、意図とアプリ名を JSON で確認します。
+
+```sh
+printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
+uv run --locked quietphone doctor --ocr --json
+uv run --locked quietphone benchmark --synthetic --samples 6
+```
+
+最初の応答では `labels` に `Settings` と `Clock` が並びます。`--stream` は最大 32 文のプレビュー専用です。次の 2 つのコマンドは生成した画像で初回と繰り返しの認識時間を調べます。実機では `parallel` が既定です。承認が切れたホーム画面の読み取りは早く停止し、ミラーを操作した場合は進行中のウインドウ確認を中止します。
+
+[音声入力](docs/voice.md) · [0.10 の測定結果](docs/performance-0.10.md) · [実機での比較と制約](docs/performance-0.9.md) · [変更履歴](CHANGELOG.md)
 
 ---
 
@@ -103,10 +106,10 @@ uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetoo
 **必要なもの:** iPhone ミラーリングが動く Mac、[uv](https://docs.astral.sh/uv/)、Python 3.12。Apple シリコンの macOS 27 で開発・テストしています。
 
 ```bash
-git clone https://github.com/deximple/QuietPhone.git
+git clone --branch v0.10.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
-UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
 npm install -g agent-desktop
 uv run quietphone doctor
 ```
@@ -117,13 +120,15 @@ uv run quietphone doctor
 
 ## はじめかた
 
+`ID` は、本人が承認したウインドウの `data.window_id` に置き換えます。各コマンドの結果を確認してから次へ進んでください。
+
 iPhone ミラーリングを自分で開き、iPhone を接続します。QuietPhone はアプリの起動、再接続、ロック解除を行いません。
 
 iPhone の Safari で[テストページ](docs/hardware-verification.md#synthetic-page)を開きます。Mac では別のアプリを前面にして、ポインタもそちらに移してください。以下は 1 行ずつ実行し、結果を確認してから次へ進みます。ページに自分の実行 ID、`taps 0`、`Settings` ボタン 1 つが表示されている場合だけタップしてください。
 
 ```bash
 uv run quietphone status --json                       # 対象のウインドウが 1 つだけあるか確認
-uv run quietphone session confirm --json              # そのウインドウを 15 分間承認
+uv run quietphone session confirm --window-id ID --json              # そのウインドウを 15 分間承認
 uv run quietphone find "Settings" --exact --json       # 一致するラベルが 1 つだけあるか確認
 uv run quietphone session status --json               # data.valid が true の場合のみ続行
 uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
@@ -137,6 +142,10 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 
 | コマンド | すること | 入力を送るか |
 |---|---|---|
+| `doctor --ocr` · `benchmark --synthetic` | 生成した画像で文字認識を確認 | いいえ |
+| `voice --stream` | 英語または韓国語の文を 1 行ずつプレビュー。マイクも実行権限も使わない | いいえ |
+| `voice --listen` | マイクで一度だけ聞き、操作をプレビュー | いいえ |
+| `observe --home` · `benchmark --home` | 承認済みのホーム画面で複数のアイコンをまとめて確認、または所要時間を測る | いいえ |
 | `doctor` | Mac を点検: 権限、補助プログラム、ポインタのヒットテスト | いいえ |
 | `status` · `inspect` | ミラーウインドウを探す。画面の文字は表示しない | いいえ |
 | `session confirm` · `status` · `clear` | 対象ウインドウを承認・確認・解除 | いいえ |
@@ -188,6 +197,17 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 終了コード: `0` 完了、`2` 使い方の誤り、`3` 拒否、`4` 見つからない・ミラーなし、`5` あいまい、`6` 配信または効果が不明。
 
 ## 実機の iPhone で確認したこと
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
+  <img src="docs/images/run-light.svg" width="760" alt="記録された 5.29 秒の実行 1 回: 742 サンプルすべてで人のアプリが前面のまま、うち 75 サンプルでポインタが動き、ミラーがフォーカスを取ったのは 0 サンプル、タップ 1 回で iPhone が taps 0 から taps 1 に変わった">
+</picture>
+
+<sub>v0.1 の開発中に実機の iPhone で記録した 1 回の測定結果です。この記録だけでは成功率はわかりません。</sub>
+
+</div>
 
 以下は v0.1 の開発中、2026-12-18 に macOS 27.2.1 と Safari のタップ回数を数えるテストページで行った実機試験の結果です。[記録を見る](docs/evidence/2026-12-18)。
 

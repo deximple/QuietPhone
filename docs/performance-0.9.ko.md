@@ -38,4 +38,4 @@ quietphone voice --listen
 
 첫 시험의 프로그램 호출부터 미리보기까지 중앙값은 295.21ms, 새로 생성한 파일로 다시 잰 값은 322.08ms였습니다. 인식에 성공해 계획을 반환한 24건의 음성 처리 마무리 시간은 각각 59.31ms와 65.63ms였습니다. 실제 마이크로 말한 뒤 앱이 열리기까지의 시간은 측정하지 않았습니다. [Skydive 발표](https://openai.com/index/meet-skydive/)에는 동일한 아이폰 음성 과제의 시간이 없어 직접 우위를 판단할 수 없습니다.
 
-[실험 설계와 모든 구간](performance-0.9.md) · [익명 집계](evidence/2026-12-20/home.json) · [0.10 후속 계획](performance-next.md)
+[실험 설계와 모든 구간](performance-0.9.md) · [익명 집계](evidence/2026-12-20/home.json) · [0.10 후속 계획](performance-plan-0.10.md)

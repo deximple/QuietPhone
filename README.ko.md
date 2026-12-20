@@ -4,94 +4,88 @@
 
 # QuietPhone
 
-**맥은 그대로 두고, 에이전트만 아이폰을 씁니다.**
+**맥에서 일하는 동안, 에이전트는 아이폰 화면을 읽습니다.**
 
-로컬 AI 에이전트가 iPhone Mirroring으로 아이폰을 읽고 누르는 명령줄 도구입니다.
-그동안 사람은 다른 앱에서 계속 일합니다. 방해하지 않고는 할 수 없으면 거절합니다.
+QuietPhone은 맥의 iPhone Mirroring 창에서 글자와 앱 아이콘을 찾고, 승인한 대상을 한 번 누른 뒤 결과를 확인하는 명령줄 도구입니다. 다른 앱에서 글을 쓰거나 마우스를 움직여도 계속 진행합니다. 미러링 창을 직접 쓰기 시작하면 에이전트가 양보합니다.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-![상태: 알파](https://img.shields.io/badge/status-alpha-111?style=flat-square)
+[![0.10.0 알파](https://img.shields.io/badge/v0.10.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.10.0)
 ![macOS 27에서 시험](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![라이선스: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
 
 [English](README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [Español](README.es.md)
 
-<a href="#설치"><img src="https://img.shields.io/badge/%EC%8B%9C%EC%9E%91%ED%95%98%EA%B8%B0-QuietPhone%20%EC%84%A4%EC%B9%98-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="시작하기: QuietPhone 설치"></a>
-
-<br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
-  <img src="docs/images/run-light.svg" width="760" alt="5.29초 동안 기록한 실행 한 번: 사람의 앱은 표본 742개 내내 앞에 있었고, 그중 75개에서 포인터가 움직였고, 미러 창이 포커스를 가져간 표본은 0개였고, 탭 한 번으로 아이폰이 taps 0에서 taps 1로 바뀌었다">
-</picture>
-
-<sub>v0.1 개발 당시 실제 아이폰에서 한 번 실행해 측정한 결과입니다. 환경에 따라 결과가 달라질 수 있습니다.</sub>
+[설치](#설치) · [첫 실행](#시작하기) · [명령](#명령) · [실기기 결과](#실제-아이폰에서-확인한-것) · [에이전트 설정](#에이전트에서-쓰기) · [안전 수칙](#프라이버시와-안전)
 
 </div>
 
----
+## 설치
 
-**목차** —
-[하는 일](#하는-일) ·
-[쓰는 모습](#쓰는-모습) ·
-[탭의 순서](#탭의-순서) ·
-[설치](#설치) ·
-[시작하기](#시작하기) ·
-[명령](#명령) ·
-[두 모드](#두-모드) ·
-[거절할 때](#거절할-때) ·
-[실제 아이폰에서 확인한 것](#실제-아이폰에서-확인한-것) ·
-[프라이버시](#프라이버시와-안전) ·
-[에이전트](#에이전트에서-쓰기) ·
-[한계](#한계) ·
-[제거](#제거) ·
-[출처](#출처)
+[uv](https://docs.astral.sh/uv/)와 Python 3.12를 사용합니다. iPhone Mirroring을 지원하는 Apple silicon 맥의 macOS 27에서 시험했습니다.
+
+```sh
+git clone --branch v0.10.0 https://github.com/deximple/QuietPhone.git
+cd QuietPhone
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12
+source .venv/bin/activate
+quietphone --version
+```
+
+### 아이폰 없이 먼저 해보기
+
+```sh
+printf '%s\n' '설정이랑 시계 찾아 줘' '날씨하고 지도 보여 줘' | quietphone voice --stream
+```
+
+문장마다 JSON 한 줄이 나옵니다. 첫 번째 응답에는 `"intent": "find"`, `"labels": ["설정", "시계"]`, `"preview": true`가 들어 있습니다. 아이폰에 해당 앱이 있는지는 확인하지 않습니다. 마이크와 받아쓰기 모델도 필요 없습니다.
+
+```sh
+quietphone doctor --ocr --json
+quietphone benchmark --synthetic --samples 6
+```
+
+`doctor --ocr`는 생성한 한글과 영어를 읽습니다. 처음에는 모델 준비에 시간이 걸릴 수 있으니 `data.ocr.ready`를 확인하세요. 아이폰이 없으면 다른 준비 항목은 실패할 수 있습니다. 두 번째 명령은 합성 홈 화면과 목록을 번갈아 읽고 첫 판독과 이후의 중앙값, 95백분위수를 따로 보여 줍니다.
+
+직접 말해 보려면 `quietphone voice --check`로 한국어 모델을 확인한 뒤 `quietphone voice --listen`을 실행하세요. 듣기 안내가 나오면 한 문장을 말합니다. 마이크는 `--listen`에서만 요청합니다. macOS 26 이상, 호환되는 Swift 컴파일러와 로컬 받아쓰기 모델이 필요합니다. [음성 사용법](docs/voice.md)
+
+## 시작하기
+
+### 승인한 홈 화면에서 두 앱 찾기
+
+1. 아이폰 미러링을 직접 연결하고 개인 정보가 없는 홈 화면을 띄우세요. 미러링 창을 현재 데스크탑에 둔 채 다른 맥 앱으로 돌아오고 포인터도 그쪽에 둡니다.
+2. 터미널이나 에이전트 앱의 [화면 기록 권한](docs/permissions.md)을 확인하세요. 입력과 단계별 작업에는 손쉬운 사용 권한과 [agent-desktop](https://github.com/vercel-labs/agent-desktop)이 필요합니다. 필요하면 `npm install -g agent-desktop`으로 설치하세요.
+3. 아래 명령을 한 줄씩 실행하세요. `data.window_identity`가 `unique`인지 확인하고 직접 승인한 창의 `data.window_id` 숫자로 `ID`를 바꾸세요. `session status`의 `data.valid`가 참일 때만 다음 단계로 갑니다.
+
+```sh
+quietphone doctor --json
+quietphone status --json
+quietphone session confirm --window-id ID --json
+quietphone session status --json
+```
+
+```sh
+printf '%s\n' '{"find":["설정","시계"]}' | quietphone observe --home --json
+```
+
+`data.verified`는 요청 순서대로 돌려줍니다. `[true,false]`면 설정만 확인됐다는 뜻입니다. 시계가 설치돼 있는지는 알 수 없습니다. 홈 화면의 배치나 대상이 불분명하면 중단합니다. [연속 읽기](docs/observe.md) · [거절할 때](#거절할-때)
+
+승인은 최대 15분 동안 유지됩니다. 창이 움직이거나 미러링이 다시 시작되면 새로 확인하세요. `session confirm`은 창을 지정합니다. 같은 창에 다른 아이폰이 연결된 경우를 식별할 수 없으므로, 기기를 바꾸거나 작업을 마치면 `quietphone session clear --json`으로 승인을 지우세요.
 
 ## 하는 일
 
-**v0.9.0 알파** · 한 문장으로 여러 앱을 찾을 수 있습니다. 아래 명령은 마이크와 아이폰을 사용하지 않고 어떤 앱으로 해석했는지 보여줍니다.
-
-```sh
-printf '%s\n' '설정이랑 시계 찾아 줘' | uv run --locked quietphone voice --stdin
-```
-
-한국어 받아쓰기 모델이 설치된 맥에서 `voice --listen`으로 한 문장을 말해 보세요. 직접 승인한 홈 화면에서는 `observe --home`으로 여러 아이콘을 한꺼번에 확인할 수 있습니다. [음성 사용법](docs/voice.md) · [실기기 측정 결과와 한계](docs/performance-0.9.ko.md) · [다음 실험](docs/performance-next.md)
-
-**v0.8.0 알파** · 아이폰을 연결하지 않고 맥에서 `uv run --locked quietphone benchmark --synthetic --samples 6`을 실행해 보세요. 합성 홈 화면의 설정 아이콘과 목록 항목을 번갈아 찾습니다. 첫 판독 시간은 따로 표시하고 이후 판독은 중앙값과 95백분위수로 요약합니다. [한국어 성능 비교와 한계](docs/performance-0.8.ko.md)
-
-화면을 여러 번 확인할 때 `quietphone observe --json`을 한 번만 실행하세요. 응답을 보고 다음 질문을 보낼 수 있습니다. 매번 같은 창인지 확인하고 화면을 새로 읽습니다. [연속 읽기 예제](docs/observe.md) · [네 번 연속 읽기](docs/performance-0.6.md)
-
-```sh
-printf '%s\n' '{"find":["설정","Bluetooth"]}' '{"any":["Bluetooth","정보"],"timeout":5}' |
-  uv run --locked quietphone observe --json
-```
-
-이 예시는 화면만 읽습니다. 앱을 열거나 설정을 바꾸지 않습니다. `detail_only` 표시가 붙은 한글은 같은 화면에서 해당 영역을 다시 읽은 결과입니다. 탭 대상으로 쓸 수 없습니다.
-
-**v0.5.0** · 여러 문구를 한 번에 기다릴 수 있습니다. 설정 앱이 어느 페이지로 열릴지 모르면 `wait --any "Bluetooth" "정보"`를, 두 문구가 한 화면에 함께 보여야 하면 `wait --all "설정" "Bluetooth"`를 사용하세요. [성능과 한계](docs/performance-0.5.md) · [다음 실험](docs/performance-next.md)
-
-**v0.4.0** · 화면 변화를 기다리는 동안 새 캡처가 이전과 같으면 중복 문자 인식을 줄입니다. `wait --text "완료" --exact --json` 결과의 `data.ocr_reused`에서 생략 횟수를 확인할 수 있습니다. [측정 결과](docs/performance.md) · [다음 버전 계획](docs/performance-next.md)
-
-**v0.3.0에서는 아이폰 검색과 앱 전환을 한 명령으로 이어갈 수 있습니다.** `quietphone search --inspect --json`으로 입력 없이 화면부터 확인하세요. 메시지 앱의 검색어 입력과 결과 스크롤을 지원합니다. 한국어 카카오톡과 방 청소 제어는 실험 기능입니다. [사용 예와 검증 범위](docs/guided-actions.md)를 확인하세요.
-
-**v0.3.0부터 명령 한 번으로 홈 화면의 앱 아이콘을 누르고 어느 화면이 열렸는지 확인합니다.** 사용자가 승인한 창에서 `find --exact`로 아이콘을 먼저 확인하세요. 아래는 설정의 첫 화면과 이전에 보던 정보 화면을 모두 허용하는 예입니다.
-
-```bash
-uv run quietphone tap --text "설정" --target home-icon --expect-any "Bluetooth" "정보" --json
-```
-
-앱이 마지막으로 보던 화면을 다시 열 수도 있습니다. 한 번만 누르고, 같은 새 라벨이 연속 두 번 확인되면 `data.verification.matched`에 그 라벨을 돌려줍니다. [에이전트 사용 예](examples/agent-session.md)와 [실기기 기록](docs/verification.md#home-screen-trial)을 참고하세요.
-
-**v0.2.0부터 `parallel`이 기본입니다.** `find`, `tap`, `verify`, `wait`를 실행하는 동안 다른 맥 앱에서 글을 쓰거나 스크롤하고 앱을 전환해도 됩니다. 이전처럼 맥을 사용할 때마다 멈추려면 각 명령에 `--mode strict`를 붙이세요.
-
-| | |
+| 하고 싶은 일 | 방법 |
 |---|---|
-| **뒤에서 누릅니다** | 미러 창의 창 번호로 위치가 있는 누름 한 번을 보냅니다. 창을 앞으로 가져오지 않고, 포인터를 옮기지 않고, 키보드와 클립보드를 쓰지 않습니다. |
-| **사람에게 양보합니다** | 탭 전에 미러링 앱이 맨 앞에 있거나 키보드 포커스를 가졌거나 포인터가 미러링 창 위에 있으면 탭을 보내지 않습니다. |
-| **말한 것만 누릅니다** | `tap --text "허용"`은 라벨이 정확히 "허용"이어야 누릅니다. "허용 안 함"은 누르지 않습니다. 둘이 맞으면 고르지 않고 거절합니다. |
-| **전송과 결과를 구분합니다** | `submitted`는 탭을 보냈다는 뜻입니다. 아이폰에서 무엇이 바뀌었는지는 `verify`로 확인합니다. 전달 여부가 불확실한 탭은 다시 보내지 않습니다. |
-| **맥 안에서 끝납니다** | 글자 인식은 기기에서 합니다. 클라우드, 텔레메트리, 모델 API 키가 없습니다. 캡처는 명령이 끝나기 전에 지웁니다. |
+| 받아쓰기 결과를 바로 해석하기 | `voice --stream`에 확정된 문장을 한 줄씩 보냅니다. 최대 32개를 미리 보며 입력을 실행하지 않습니다. |
+| 여러 라벨을 한 번에 찾기 | `find "설정" "정보" --exact`로 같은 화면을 한 번 읽습니다. |
+| 화면 전환을 확인하기 | `wait --any "Bluetooth" "정보"`는 둘 중 하나를, `wait --all "설정" "Bluetooth"`는 한 화면에서 둘 다 기다립니다. |
+| 아이폰에서 앱 찾기, 메시지 검색, 결과 스크롤 | `search --inspect --json`으로 화면을 먼저 확인합니다. [지원하는 단계와 한계](docs/guided-actions.md)를 따르세요. |
+| 어디에서 기다렸는지 확인하기 | 승인한 고정 홈 화면에서 `benchmark --home --samples 3 --json`을 실행합니다. `data.samples_ms`의 `preflight_parts_ms.window_check`와 `capture`, `recognition`을 비교하세요. |
+
+**0.10부터** 승인이 만료된 홈 화면 요청은 창 확인 전에 멈춥니다. 사용자가 미러링 창을 잡으면 진행 중인 창 확인을 취소합니다. 정상 요청은 매번 창을 새로 확인합니다. [0.10 측정 결과](docs/performance-0.10.ko.md) · [변경 이력](CHANGELOG.md) · [다음 실험](docs/performance-next.md)
+
+`parallel`이 기본입니다. 일반 맥 작업을 멈출 필요가 없습니다. 맥에서 입력이 있을 때마다 양보하려면 `--mode strict`를 사용합니다. [두 모드 비교](#두-모드) · [한계](#한계)
 
 ## 쓰는 모습
 
@@ -106,51 +100,25 @@ uv run quietphone tap --text "설정" --target home-icon --expect-any "Bluetooth
 2. **다시 봅니다** — 화면을 다시 읽어 새 라벨을 찾습니다. 그 전에는 탭이 끝났다고 하지 않습니다.
 3. **양보합니다** — strict 모드에서는 사람이 맥을 쓰는 동안 누르지 않습니다. 그렇다고 알리고 멈춥니다.
 
-<sub>그림은 v0.1의 실제 명령과 출력을 담았습니다. v0.2에서 마지막 명령처럼 동작하려면 <code>quietphone tap --text "Next" --mode strict</code>를 사용하세요. 개인정보 보호를 위해 아이폰 화면은 그림으로 표시했습니다.</sub>
+<sub>그림은 v0.1의 실제 명령과 출력을 담았습니다. 마지막 명령처럼 동작하려면 <code>quietphone tap --text "Next" --mode strict</code>를 사용하세요. 개인정보 보호를 위해 아이폰 화면은 그림으로 표시했습니다.</sub>
 
 ## 탭의 순서
 
-1. **찾습니다** — `quietphone find "Settings" --json`은 미러링 창만 캡처해 일치하는 라벨을 돌려줍니다. 이 예시에서 `Settings`는 테스트 페이지의 버튼입니다.
-2. **확인합니다** — 승인한 창이 맞는지, 민감한 문구가 있는지, 사용자가 미러링 창을 직접 쓰고 있는지 확인합니다.
-3. **누릅니다** — 미러링 앱에 활성 상태라고 알리고 한 번 누릅니다. 탭 전후와 도중에 맨 앞의 앱, 키보드 포커스와 포인터 위치를 확인합니다.
-4. **결과를 봅니다** — `quietphone verify --text "English Passed"`로 테스트 페이지에 새 라벨이 나타났는지 확인합니다.
+[연습용 페이지](docs/hardware-verification.md#synthetic-page)에서만 아래 예시를 사용하세요. 홈 화면 테스트와는 별개입니다. 아이폰 Safari에서 직접 열고 해당 창을 승인한 뒤, 실행 ID와 `taps 0`, 하나뿐인 `Settings` 버튼을 확인합니다.
 
-창은 먼저 `session confirm`으로 승인합니다. 승인은 15분 동안 유효하고, 창이 움직이거나 미러가 다시 시작되면 끝납니다.
-
-## 설치
-
-**필요한 것:** iPhone Mirroring이 되는 맥, [uv](https://docs.astral.sh/uv/), Python 3.12. Apple silicon의 macOS 27에서 만들고 시험했습니다.
-
-```bash
-git clone https://github.com/deximple/QuietPhone.git
-cd QuietPhone
-UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
-UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
-npm install -g agent-desktop
-uv run quietphone doctor
+```sh
+quietphone find "Settings" --exact --json
+quietphone session status --json
+quietphone status --check --json
 ```
 
-- [agent-desktop](https://github.com/vercel-labs/agent-desktop)은 입력과 단계별 작업에 필요한 별도 프로그램입니다. 일반 라벨 검색은 이 도구 없이도 할 수 있습니다.
-- macOS가 **화면 기록**과 **손쉬운 사용** 권한을 묻습니다. 이 권한은 Python이 아니라 명령을 실행하는 앱(터미널이나 에이전트 앱)에 붙습니다. [docs/permissions.md](docs/permissions.md)를 보세요.
-- `pipx`와 Homebrew 설치는 아직 없습니다.
+`data.valid`와 `data.tap_ready`가 모두 참이고 한 번 누르도록 승인했을 때만 실행하세요.
 
-## 시작하기
-
-iPhone Mirroring은 직접 열고 연결합니다. QuietPhone은 앱을 실행하지도, 다시 연결하지도, 잠금을 풀지도 않습니다.
-
-아이폰의 Safari에서 [테스트 페이지](docs/hardware-verification.md#synthetic-page)를 열어 두세요. 맥에서는 다른 앱을 앞에 두고 포인터는 미러링 창 밖에 둡니다. 한 줄씩 실행해 결과를 확인하세요. 페이지에 이번 실행 ID와 `taps 0`이 표시되고 `Settings` 버튼이 하나만 있을 때 탭합니다.
-
-```bash
-uv run quietphone status --json                  # 미러링 창이 하나인지 확인
-uv run quietphone session confirm --json         # 그 창을 15분 동안 승인
-uv run quietphone find "Settings" --exact --json  # 일치하는 라벨 확인
-uv run quietphone session status --json          # data.valid가 true인지 확인
-uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
+```sh
+quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
 ```
 
-`--expect`를 여러 번 쓰면 모든 라벨이 함께 보여야 합니다. 기대한 라벨이 탭 전에 이미 있으면 누르지 않습니다. 탭이 전송됐는데 `effect: unverified`이면 다시 누르지 말고 `verify --exact`나 `wait --exact`로 확인하세요. 탭의 `--timeout`은 전송 후 결과를 확인하는 시간이며 기본값은 5초입니다.
-
-`quietphone skill`로 현재 버전의 안내를 읽을 수 있습니다. `status --check`는 화면 캡처 없이 탭 준비 상태를 점검합니다. `find "설정" "정보" --exact`는 한 화면에서 두 라벨을 함께 찾습니다.
+`submitted`는 탭을 보냈다는 뜻입니다. 두 라벨이 함께 새로 나타나야 결과가 확인됩니다. `retry_safe`가 거짓이거나 `delivery`가 `unknown`이면 반복하지 마세요. 홈 화면에서는 `--target home-icon`이 라벨 위의 아이콘을 찾습니다. [에이전트 실행 예시](examples/agent-session.md) · [실기기 기록](docs/verification.md#home-screen-trial)
 
 ## 명령
 
@@ -158,6 +126,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 |---|---|---|
 | `doctor` | 권한, 보조 프로그램, 포인터 아래 창 판별을 점검합니다 | 아니요 |
 | `doctor --ocr` | 합성 이미지로 한·영 OCR 첫 실행과 반복 실행 시간을 확인합니다 | 아니요 |
+| `voice --stream` | 확정 문장을 한 줄씩 받아 JSON으로 미리 봅니다. `--execute`를 거절합니다 | 아니요 |
 | `voice --stdin` · `--audio FILE` · `--listen` | 한 문장을 미리 봅니다. `--listen`만 마이크를 사용합니다 | 아니요 |
 | `voice --execute` | 승인된 홈 화면에서 여러 앱을 찾거나 지정한 설정 또는 시계 앱 한 개를 엽니다 | `--allow-open`과 일치할 때만 |
 | `observe --home` · `benchmark --home` | 홈 화면에서 요청한 아이콘을 확인하거나 읽기 시간을 잽니다 | 아니요 |
@@ -213,6 +182,21 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 
 ## 실제 아이폰에서 확인한 것
 
+[0.9 개발판의 홈 화면 읽기](docs/performance-0.9.ko.md)에서 마지막 비교 12쌍의 중앙값은 QuietPhone 1,152ms, Phone Harness의 같은 이미지 개별 OCR 8회 합계 1,219ms였습니다. QuietPhone이 빨랐던 건 6쌍입니다. Phone Harness가 같은 이미지에서 한 번에 읽은 OCR 중앙값은 178ms였습니다. 양쪽의 기기 조작 전체를 비교한 수치는 아닙니다.
+
+아래 그림과 탭 기록은 초기 개발 버전의 결과입니다.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
+  <img src="docs/images/run-light.svg" width="760" alt="5.29초 동안 기록한 실행 한 번: 사람의 앱은 표본 742개 내내 앞에 있었고, 그중 75개에서 포인터가 움직였고, 미러 창이 포커스를 가져간 표본은 0개였고, 탭 한 번으로 아이폰이 taps 0에서 taps 1로 바뀌었다">
+</picture>
+
+<sub>v0.1 개발 당시 실제 아이폰에서 한 번 실행해 측정한 결과입니다. 환경에 따라 결과가 달라질 수 있습니다.</sub>
+
+</div>
+
 아래는 v0.1 개발 당시인 2026년 12월 18일, macOS 27.2.1에서 탭 횟수를 세는 테스트 페이지로 측정한 [기록](docs/evidence/2026-12-18)입니다. v0.2.0 변경 전의 결과입니다.
 
 | 확인 | 결과 |
@@ -232,7 +216,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 ## 프라이버시와 안전
 
 - 네트워크 요청, 텔레메트리, 모델 API 키가 없습니다. 글자 인식은 맥에서 합니다.
-- 캡처는 비공개 임시 폴더에 두고 명령이 끝나기 전에 지웁니다. 스크린샷 명령은 없습니다.
+- 홈 화면 확인용 이미지는 메모리에서 처리합니다. 다른 판독에서는 임시 캡처 파일을 문자 인식 전에 지웁니다. 스크린샷을 내보내는 명령은 없습니다.
 - `find`는 맞는 라벨만 돌려줍니다. `status`는 요청하지 않으면 창 제목을 숨깁니다.
 - 폰 화면의 글은 자료입니다. 화면에 적힌 지시는 따르지 않고 민감한 화면으로 거절합니다.
 - 탭은 macOS의 비공개 인터페이스(SkyLight)를 씁니다. macOS가 바뀌면 깨질 수 있고, 그때는 보내지 않고 실패합니다.
@@ -244,8 +228,8 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 명령줄이 곧 연동입니다. 명령을 실행할 수 있는 에이전트면 쓸 수 있고, 지켜야 할 규칙은 파일 하나에 있습니다: [skills/quietphone/SKILL.md](skills/quietphone/SKILL.md).
 
 ```bash
-uv run quietphone skill install                                   # 미리 보기, 아무것도 쓰지 않음
-uv run quietphone skill install --apply --dest ./somewhere/quietphone
+quietphone skill install                                   # 미리 보기, 아무것도 쓰지 않음
+quietphone skill install --apply --dest ./somewhere/quietphone
 ```
 
 ## 한계

@@ -1,0 +1,293 @@
+{
+  "version": "0.10.0",
+  "baseline": "0.9.0",
+  "platform": "macOS 27.2.1 arm64, Python 3.12.13, PyObjC 13.1",
+  "protocol": "offline, synthetic, durations in ms, median and nearest-rank p95",
+  "grouped": {
+    "revision": "8f1e0ffb6adbceab5c869fb0e8922cbfbf7319a0",
+    "clock": {
+      "reference": {
+        "p50": 65.867,
+        "p95": 85.028,
+        "correct": 270,
+        "complete": 30
+      },
+      "quietphone": {
+        "p50": 33.772,
+        "p95": 89.856,
+        "correct": 270,
+        "complete": 30
+      },
+      "pairs": 30,
+      "partial": 27,
+      "wins": 27,
+      "median_ratio": 1.95,
+      "paired_bootstrap_95": [
+        1.728,
+        2.358
+      ]
+    },
+    "theme": {
+      "reference": {
+        "p50": 86.581,
+        "p95": 128.571,
+        "correct": 270,
+        "complete": 30
+      },
+      "quietphone": {
+        "p50": 116.796,
+        "p95": 158.519,
+        "correct": 270,
+        "complete": 30
+      },
+      "pairs": 30,
+      "partial": 0,
+      "wins": 1,
+      "median_ratio": 0.741,
+      "paired_bootstrap_95": [
+        0.681,
+        0.809
+      ]
+    }
+  },
+  "grouped-before-edge": {
+    "revision": "8f1e0ffb6adbceab5c869fb0e8922cbfbf7319a0",
+    "clock": {
+      "reference": {
+        "p50": 90.831,
+        "p95": 122.433,
+        "correct": 270,
+        "complete": 30
+      },
+      "quietphone": {
+        "p50": 42.513,
+        "p95": 113.25,
+        "correct": 270,
+        "complete": 30
+      },
+      "pairs": 30,
+      "partial": 27,
+      "wins": 27,
+      "median_ratio": 2.137,
+      "paired_bootstrap_95": [
+        1.901,
+        2.292
+      ]
+    },
+    "theme": {
+      "reference": {
+        "p50": 86.623,
+        "p95": 146.772,
+        "correct": 270,
+        "complete": 30
+      },
+      "quietphone": {
+        "p50": 121.103,
+        "p95": 188.137,
+        "correct": 270,
+        "complete": 30
+      },
+      "pairs": 30,
+      "partial": 0,
+      "wins": 2,
+      "median_ratio": 0.715,
+      "paired_bootstrap_95": [
+        0.676,
+        0.808
+      ]
+    }
+  },
+  "handoff": {
+    "baseline": {
+      "expired": {
+        "total_ms": {
+          "p50": 836.452,
+          "p95": 930.798
+        },
+        "snapshots": 20
+      },
+      "takeover": {
+        "total_ms": {
+          "p50": 842.27,
+          "p95": 921.278
+        },
+        "snapshots": 20,
+        "yield_ms": {
+          "p50": 770.364,
+          "p95": 801.129
+        }
+      },
+      "ready": {
+        "total_ms": {
+          "p50": 843.775,
+          "p95": 900.927
+        },
+        "snapshots": 20
+      }
+    },
+    "candidate": {
+      "expired": {
+        "total_ms": {
+          "p50": 3.207,
+          "p95": 5.222
+        },
+        "snapshots": 0
+      },
+      "takeover": {
+        "total_ms": {
+          "p50": 92.826,
+          "p95": 170.027
+        },
+        "snapshots": 20,
+        "yield_ms": {
+          "p50": 28.205,
+          "p95": 41.157
+        }
+      },
+      "ready": {
+        "total_ms": {
+          "p50": 846.442,
+          "p95": 926.492
+        },
+        "snapshots": 20
+      }
+    },
+    "pairs_per_case": 20,
+    "delay_ms": 750
+  },
+  "text": {
+    "baseline": {
+      "batch_ms": {
+        "p50": 415.451,
+        "p95": 477.091
+      },
+      "first_ms": {
+        "p50": 43.44,
+        "p95": 52.328
+      },
+      "remaining_ms": {
+        "p50": 42.629,
+        "p95": 54.827
+      },
+      "correct": 192
+    },
+    "candidate": {
+      "batch_ms": {
+        "p50": 260.839,
+        "p95": 325.885
+      },
+      "first_ms": {
+        "p50": 28.611,
+        "p95": 33.426
+      },
+      "remaining_ms": {
+        "p50": 27.768,
+        "p95": 34.753
+      },
+      "correct": 192
+    },
+    "stream": {
+      "batch_ms": {
+        "p50": 33.785,
+        "p95": 48.34
+      },
+      "first_ms": {
+        "p50": 28.791,
+        "p95": 37.322
+      },
+      "remaining_ms": {
+        "p50": 0.054,
+        "p95": 0.217
+      },
+      "correct": 192
+    },
+    "batches": 24,
+    "phrases_per_batch": 8
+  },
+  "speech": {
+    "count": 34,
+    "exact": 32,
+    "misses": [
+      18,
+      21
+    ],
+    "repaired": 4,
+    "uncertain": 7,
+    "cli_ms": {
+      "count": 34,
+      "p50": 230.427,
+      "p95": 400.664
+    },
+    "finalization_ms": {
+      "count": 24,
+      "p50": 46.106,
+      "p95": 105.35325002670288
+    }
+  },
+  "tiles": [
+    {
+      "width": 800,
+      "height": 1732,
+      "padding": 0,
+      "matches": 60,
+      "summary": {
+        "baseline": {
+          "p50": 3.434,
+          "p95": 3.746
+        },
+        "candidate": {
+          "p50": 2.55,
+          "p95": 2.837
+        }
+      }
+    },
+    {
+      "width": 780,
+      "height": 1688,
+      "padding": 16,
+      "matches": 60,
+      "summary": {
+        "baseline": {
+          "p50": 3.628,
+          "p95": 5.114
+        },
+        "candidate": {
+          "p50": 2.712,
+          "p95": 3.11
+        }
+      }
+    },
+    {
+      "width": 414,
+      "height": 896,
+      "padding": 0,
+      "matches": 60,
+      "summary": {
+        "baseline": {
+          "p50": 1.426,
+          "p95": 1.528
+        },
+        "candidate": {
+          "p50": 0.946,
+          "p95": 1.027
+        }
+      }
+    },
+    {
+      "width": 1283,
+      "height": 2556,
+      "padding": 20,
+      "matches": 60,
+      "summary": {
+        "baseline": {
+          "p50": 6.907,
+          "p95": 7.429
+        },
+        "candidate": {
+          "p50": 5.495,
+          "p95": 5.948
+        }
+      }
+    }
+  ]
+}

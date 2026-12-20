@@ -1,6 +1,6 @@
 # QuietPhone 0.9 on a real Home Screen
 
-[한국어](performance-0.9.ko.md) · [Aggregate data](evidence/2026-12-20/home.json) · [0.10 plan](performance-next.md)
+[한국어](performance-0.9.ko.md) · [Aggregate data](evidence/2026-12-20/home.json) · [0.10 plan](performance-plan-0.10.md)
 
 A single grouped request verified eight app icons in **1,151.66 ms** at the median on the final development run. Eight separate Phone Harness OCR calls on each identical source picture took **1,218.66 ms** in total. QuietPhone won **6 of 12** pairs, and its slowest cases took longer. Running Phone Harness OCR once for all eight queries took **177.92 ms**. Its device driver was outside this test. The data do not establish a consistent speed advantage.
 

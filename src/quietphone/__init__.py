@@ -1,3 +1,3 @@
 """QuietPhone public package. Importing it does not touch a device."""
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"

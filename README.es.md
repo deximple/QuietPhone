@@ -10,7 +10,7 @@ Una herramienta de línea de comandos que permite a un agente de IA local leer y
 mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte, se niega.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-![alpha](https://img.shields.io/badge/status-alpha-111?style=flat-square)
+[![0.10.0 alpha](https://img.shields.io/badge/v0.10.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.10.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -19,16 +19,19 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
 
 <a href="#instalación"><img src="https://img.shields.io/badge/Empezar-Instalar%20QuietPhone-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Empezar: instalar QuietPhone"></a>
 
-<br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
-  <img src="docs/images/run-light.svg" width="760" alt="Una ejecución registrada de 5,29 segundos: la app de la persona siguió delante en las 742 muestras, el puntero se movió en 75 de ellas, la ventana duplicada tomó el foco en 0 muestras y un toque cambió el teléfono de taps 0 a taps 1">
-</picture>
-
-<sub>La gráfica recoge una ejecución en un iPhone real durante el desarrollo de v0.1. Una sola prueba no permite estimar la tasa de éxito.</sub>
-
 </div>
+
+**Alfa 0.10.0** · Tras la [instalación](#instalación), prueba QuietPhone sin iPhone ni micrófono. Envía una frase completa en inglés o coreano por línea. Cada respuesta JSON indica la acción propuesta y las apps detectadas en la frase.
+
+```sh
+printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
+uv run --locked quietphone doctor --ocr --json
+uv run --locked quietphone benchmark --synthetic --samples 6
+```
+
+La primera respuesta incluye `Settings` y `Clock` en `labels`. `--stream` admite hasta 32 frases y solo muestra vistas previas. Los otros dos comandos miden la primera lectura y las siguientes con imágenes generadas. Con el teléfono conectado, `parallel` es el modo predeterminado. Una autorización caducada detiene la lectura de la pantalla de inicio antes de consultar al asistente de ventanas. Si usas la ventana de duplicación, QuietPhone cancela su propia comprobación en curso.
+
+[Guía de voz](docs/voice.md) · [Mediciones de 0.10](docs/performance-0.10.md) · [Pruebas y límites en el iPhone](docs/performance-0.9.md) · [Cambios](CHANGELOG.md)
 
 ---
 
@@ -103,10 +106,10 @@ Primero apruebas la ventana con `session confirm`. La aprobación dura 15 minuto
 **Requisitos:** un Mac que ejecute Duplicación del iPhone, [uv](https://docs.astral.sh/uv/) y Python 3.12. Desarrollado y probado en macOS 27 con chip de Apple.
 
 ```bash
-git clone https://github.com/deximple/QuietPhone.git
+git clone --branch v0.10.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
-UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --all-groups --python 3.12
+UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
 npm install -g agent-desktop
 uv run quietphone doctor
 ```
@@ -117,13 +120,15 @@ uv run quietphone doctor
 
 ## Primeros pasos
 
+Sustituye `ID` por el valor numérico de `data.window_id` de la ventana que aprobaste. Comprueba el resultado de cada comando antes de continuar.
+
 Abre Duplicación del iPhone y conecta el teléfono. QuietPhone no abre la app, no restablece la conexión ni desbloquea el teléfono.
 
 Abre la [página de prueba](docs/hardware-verification.md#synthetic-page) en Safari en el iPhone. En el Mac, cambia a otra app y coloca el puntero sobre su ventana. Ejecuta los comandos uno a uno y comprueba cada resultado antes de continuar. Envía el toque solo si ves el identificador de tu prueba, `taps 0` y un único botón `Settings`.
 
 ```bash
 uv run quietphone status --json                       # Comprueba que hay una sola ventana de destino
-uv run quietphone session confirm --json              # Autoriza esa ventana durante 15 minutos
+uv run quietphone session confirm --window-id ID --json              # Autoriza esa ventana durante 15 minutos
 uv run quietphone find "Settings" --exact --json       # Comprueba que solo hay una coincidencia
 uv run quietphone session status --json               # Continúa solo si data.valid es true
 uv run quietphone tap --text "Settings" --target label --expect "English Passed" --expect "taps 1" --json
@@ -137,6 +142,10 @@ Repite `--expect` para exigir que todas las etiquetas aparezcan juntas. Si algun
 
 | Comando | Qué hace | Envía entrada |
 |---|---|---|
+| `doctor --ocr` · `benchmark --synthetic` | Prueba el reconocimiento de texto con imágenes generadas | No |
+| `voice --stream` | Interpreta una frase por línea en inglés o coreano sin micrófono ni ejecución | No |
+| `voice --listen` | Escucha una frase con el micrófono y muestra una vista previa | No |
+| `observe --home` · `benchmark --home` | Verifica varios iconos o mide la lectura de una pantalla de inicio autorizada | No |
 | `doctor` | Revisa el Mac: permisos, programas auxiliares y la prueba de ventana bajo el puntero | No |
 | `status` · `inspect` | Busca la ventana duplicada. Nunca muestra texto de la pantalla | No |
 | `session confirm` · `status` · `clear` | Aprueba, comprueba o descarta la ventana de destino | No |
@@ -188,6 +197,17 @@ Consulta `code` para conocer el motivo del rechazo y `delivery` para saber si el
 Códigos de salida: `0` hecho, `2` uso incorrecto, `3` rechazado, `4` no encontrado o sin duplicación, `5` ambiguo, `6` entrega o efecto desconocidos.
 
 ## Comprobado en un iPhone real
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
+  <img src="docs/images/run-light.svg" width="760" alt="Una ejecución registrada de 5,29 segundos: la app de la persona siguió delante en las 742 muestras, el puntero se movió en 75 de ellas, la ventana duplicada tomó el foco en 0 muestras y un toque cambió el teléfono de taps 0 a taps 1">
+</picture>
+
+<sub>La gráfica recoge una ejecución en un iPhone real durante el desarrollo de v0.1. Una sola prueba no permite estimar la tasa de éxito.</sub>
+
+</div>
 
 Estos resultados corresponden a las pruebas del 18 de diciembre de 2026 durante el desarrollo de v0.1. Se usaron macOS 27.2.1 y páginas de prueba con un contador de toques en Safari. Consulta los [registros originales](docs/evidence/2026-12-18).
 

@@ -79,6 +79,7 @@ class MacServices:
     preload_reader: Callable[[], None] | None = None
     prepare_reader: Callable[[], None] | None = None
     interrupt_reader: Callable[[], None] | None = None
+    interrupt_confirmation: Callable[[], None] | None = None
 
 
 class MacPlatform:
@@ -125,6 +126,10 @@ class MacPlatform:
     def interrupt_reader(self) -> None:
         if self._services.interrupt_reader is not None:
             self._services.interrupt_reader()
+
+    def interrupt_confirmation(self) -> None:
+        if self._services.interrupt_confirmation is not None:
+            self._services.interrupt_confirmation()
 
     def preload_reader(self) -> None:
         if self._services.preload_reader is not None:

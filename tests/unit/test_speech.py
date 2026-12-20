@@ -270,3 +270,34 @@ def test_low_confidence_cancel_always_stops(monkeypatch, tmp_path):
     report, code = w.run("voice", "--listen", "--execute", "--allow-open", "설정")
     assert not code and not w.reads and not w.sent
     assert report["data"]["intent"] == "cancel" and report["delivery"] == "not_attempted"
+
+
+def test_live_timing_is_numeric_and_does_not_include_transcript(monkeypatch, tmp_path):
+    w = World(tmp_path)
+    fake(monkeypatch, dict(reply("시계 찾아 줘"), audio_ms=850, silence_ms=404, tail_ms=466.1))
+    result, code = w.run("voice", "--listen")
+    assert not code and not w.sent and not w.reads
+    times = result["data"]["voice_ms"]
+    assert (times["audio"], times["silence"], times["tail"]) == (850, 404, 466.1)
+    assert "찾아 줘" not in str(result)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"tail_ms": None},
+        {"tail_ms": -1},
+        {"silence_ms": 399},
+        {"audio_ms": 8001},
+        {"silence_ms": 1900},
+        {"audio_ms": True},
+        {"tail_ms": float("nan")},
+        {"audio_ms": "ignored"},
+    ],
+)
+def test_invalid_end_timing_blocks_execution(monkeypatch, tmp_path, bad):
+    w = World(tmp_path).armed()
+    data = dict(reply("시계 열어 줘"), audio_ms=1600, silence_ms=420, tail_ms=501)
+    fake(monkeypatch, {**data, **bad})
+    result, code = w.run("voice", "--listen", "--execute", "--allow-open", "시계")
+    assert code and result["code"] == "HOST_FAILURE" and not w.reads and not w.sent

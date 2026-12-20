@@ -1,11 +1,19 @@
 # Changelog
 
+## [0.10.0] - 2026-12-20
+
+- Preview up to 32 final Korean or English phrases with [`voice --stream`](docs/voice.md). Read the JSON result for each before sending another. The stream cannot execute. Text previews skip loading the phone and speech backends.
+- End a stale Home or fixture request before window confirmation. On a parallel conflict, interrupt only this observer's interactive snapshot and still end its session. Every approved request checks the window and permissions again.
+- Split Home preflight time into four numeric stages. Report the length of recorded input, trailing quiet and time from the last above-threshold microphone buffer to the completed helper result.
+- Reduce work in the Home tile index and reject impossible icon edges early. Keep the original tile fingerprints and all measurements for successful edges.
+- Update all five README editions and publish [grouped comparisons](docs/performance-0.10.md), the [Korean report](docs/performance-0.10.ko.md) and [0.11 priorities](docs/performance-next.md).
+
 ## [0.9.0] - 2026-12-20
 
 - Learn what a Korean or English [voice command](docs/voice.md) would do. The default preview accepts one text phrase, a local WAV, or an explicitly requested microphone utterance. Execution requires a separate option. Only a pinned Settings or Clock command can post an event.
 - Add `observe --home` for exact groups of app icons and `benchmark --home` for approved read-only measurements. Verify the current window and capture again on every request. Report flags and timings, keeping screen text private. Recheck small changes locally and use full OCR if the target may have changed.
 - Report the stage of a Vision timeout. Keep the existing single deadline across crops, full reads and fallback. Leave the tap verification path independent.
-- Publish the [paired measurements](docs/performance-0.9.md), [Korean report](docs/performance-0.9.ko.md) and [0.10 plan](docs/performance-next.md). The final candidate won six of twelve rounds against eight separate OCR calls. A general speed advantage remains unverified.
+- Publish the [paired measurements](docs/performance-0.9.md), [Korean report](docs/performance-0.9.ko.md) and [0.10 plan](docs/performance-plan-0.10.md). The final candidate won six of twelve rounds against eight separate OCR calls. A general speed advantage remains unverified.
 
 ## [0.8.0] - 2026-12-20
 

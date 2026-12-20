@@ -1,8 +1,12 @@
 # Roadmap
 
+## v0.10.0, yielding the mirror and previewing a stream
+
+An expired Home or fixture approval stops before the helper check. During a parallel takeover, QuietPhone cancels its own pending snapshot. A preview pipe accepts final text without a microphone or device. The [grouped comparison](docs/performance-0.10.md) shows where localized reading helps and where a full image still costs more. [0.11 experiments](docs/performance-next.md) prioritize live preflight, full-frame reads and speech latency.
+
 ## v0.9.0, Home Screen checks and voice previews
 
-Check several app labels on a single approved Home Screen and preview one Korean or English command locally. The [paired study](docs/performance-0.9.md) includes a real Home Screen, comparison with both one and eight upstream OCR calls, incomplete runs and synthetic speech. [0.10 priorities](docs/performance-next.md) start with the measured cost of validating the approved window.
+Check several app labels on a single approved Home Screen and preview one Korean or English command locally. The [paired study](docs/performance-0.9.md) includes a real Home Screen, comparison with both one and eight upstream OCR calls, incomplete runs and synthetic speech. [0.10 priorities](docs/performance-plan-0.10.md) start with the measured cost of validating the approved window.
 
 ## v0.8.0, first reads and verification
 
