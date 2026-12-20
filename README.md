@@ -9,7 +9,7 @@
 QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and icons, tap an approved target once, then check the result. Keep typing in another app. When you take over the mirror, the agent yields.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.10.0 alpha](https://img.shields.io/badge/v0.10.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.10.0)
+[![0.11.0 alpha](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
 ![macOS 27 tested](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -25,7 +25,7 @@ QuietPhone is a local command-line tool for iPhone Mirroring. Find labels and ic
 Use [uv](https://docs.astral.sh/uv/) and Python 3.12 on a Mac that supports iPhone Mirroring. QuietPhone has been tested on Apple silicon running macOS 27.
 
 ```sh
-git clone --branch v0.10.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --python 3.12
@@ -42,11 +42,11 @@ printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | quietphone voi
 Each line produces one JSON reply. The first includes `"intent": "find"`, `"labels": ["Settings", "Clock"]` and `"preview": true`. This checks how QuietPhone interprets your words. It uses no microphone, speech model or phone.
 
 ```sh
-quietphone doctor --ocr --json
+quietphone doctor --ocr --home --json
 quietphone benchmark --synthetic --samples 6
 ```
 
-The diagnostic reads generated Korean and English text and gives Vision extra time to prepare on first use. Check `data.ocr.ready`. Other readiness checks can fail without a connected phone. The benchmark alternates generated icon grids and lists. It reports the first reading separately from the median and 95th percentile of subsequent readings.
+Run the diagnostic before connecting a phone. It checks a small bilingual sample and a generated 800 × 1732 Home Screen. Compare `data.ocr.timing_ms.home_first` with `home_repeat`. A `slow_start` flag means a preparation pass reached the eight-second live limit. Other readiness checks can fail without a phone. The benchmark times generated grids and lists separately from setup.
 
 To speak one phrase, run `quietphone voice --check --language en` and then `quietphone voice --listen --language en`. Wait for the listening prompt. Only `--listen` requests microphone access. Speech needs macOS 26 or later, a compatible Swift compiler and local dictation assets. [Voice guide](docs/voice.md)
 
@@ -83,7 +83,7 @@ Approval lasts up to 15 minutes. A moved window or restarted mirror invalidates 
 | Find an app, search Messages, or scroll results | Inspect with `search --inspect --json` first. Follow the [guided actions and limits](docs/guided-actions.md). |
 | Locate a slow step | On an approved, stable Home Screen, run `benchmark --home --samples 3 --json`. Compare `preflight_parts_ms.window_check`, `capture` and `recognition` in `data.samples_ms`. |
 
-**New in 0.10** · Stale approvals stop checked reads early. If you take over the mirror during a window check, QuietPhone cancels its own pending snapshot. Valid requests still check the window every time. [Measurements](docs/performance-0.10.md) · [Changelog](CHANGELOG.md) · [Next experiments](docs/performance-next.md)
+**New in 0.11** · The Home reader recognizes a return to a recent layout. On generated images it beat Phone Harness at the median for a moving clock and two alternating themes. Phone Harness led when changes at both ends forced a full read. [Measurements](docs/performance-0.11.md) · [Changelog](CHANGELOG.md) · [Next experiments](docs/performance-next.md)
 
 `parallel` is the default. Keep using other Mac apps during a read or tap. Choose `--mode strict` to yield on recent Mac input anywhere. [Mode comparison](#two-modes) · [Limitations](#limitations)
 
@@ -125,7 +125,7 @@ quietphone tap --text "Settings" --target label --expect "English Passed" --expe
 | Command | What it does | Sends input |
 |---|---|---|
 | `doctor` | Checks permissions, helper programs and pointer hit testing | No |
-| `doctor --ocr` | Times first and repeated Korean and English recognition on a generated image | No |
+| `doctor --ocr --home` | Times a small bilingual sample and two reads of a generated Home Screen | No |
 | `voice --stream` | Preview one final phrase per line as JSON. Rejects `--execute` | No |
 | `voice --stdin` · `--audio FILE` · `--listen` | [Preview one command](docs/voice.md). Only `--listen` asks for microphone access | No |
 | `voice --execute` | Read a group of icons or open a single explicitly allowed Settings or Clock icon on an approved phone | Only a matched `--allow-open` |
@@ -176,11 +176,13 @@ Check `code` and `delivery` together. A conflict can occur after a press starts.
 | `MIRROR_NOT_CONNECTED` · `MIRROR_NOT_RUNNING` | The mirror is paused, interrupted, or closed | Reconnect it yourself |
 | `DEVICE_IDENTITY_UNVERIFIED` | The session approval is missing or agent-desktop could not confirm this window | Check the connection and `session status`. Approve only the intended window |
 | `DELIVERY_UNKNOWN` | A press may have landed | Check with `verify`. Do not tap again |
-| `HOST_FAILURE` | A system call, window check or OCR failed | For `data.error: VisionTimeout`, run `doctor --ocr`. Never replay an input |
+| `HOST_FAILURE` | A system call, window check or OCR failed | For `data.error: VisionTimeout`, run `doctor --ocr --home`. Never replay an input |
 
 Exit codes are `0` for success, `2` for usage, `3` for refusal, `4` for a missing target or mirror, `5` for ambiguity, `6` for an unknown delivery or effect and `130` for an interrupted observation stream or benchmark. Pressing `Ctrl+C` during a benchmark preserves completed samples.
 
 ## Checked on a real iPhone
+
+The 0.11 development trial stopped on the first frame with `VisionTimeout`. It produced zero paired samples and sent no input. The [0.11 comparison](docs/performance-0.11.md) uses generated images.
 
 In the last 12 [0.9 development pairs](docs/performance-0.9.md), the median guarded Home query took 1,152 ms. Eight separate Phone Harness OCR calls on the same image took 1,219 ms combined. QuietPhone won 6 of 12 pairs. One grouped reference OCR pass took 178 ms. These timings cover different work and cannot establish an end-to-end device lead.
 

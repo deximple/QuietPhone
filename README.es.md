@@ -10,7 +10,7 @@ Una herramienta de línea de comandos que permite a un agente de IA local leer y
 mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte, se niega.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.10.0 alpha](https://img.shields.io/badge/v0.10.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.10.0)
+[![0.11.0 alpha](https://img.shields.io/badge/v0.11.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.11.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -21,17 +21,19 @@ mientras tú sigues escribiendo en otra app. Si no puede hacerlo sin molestarte,
 
 </div>
 
-**Alfa 0.10.0** · Tras la [instalación](#instalación), prueba QuietPhone sin iPhone ni micrófono. Envía una frase completa en inglés o coreano por línea. Cada respuesta JSON indica la acción propuesta y las apps detectadas en la frase.
+**Alfa 0.11.0** · Tras la [instalación](#instalación), prueba QuietPhone sin iPhone ni micrófono. Envía una frase completa en inglés o coreano por línea. Cada respuesta JSON indica la acción propuesta y las apps detectadas en la frase.
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
-uv run --locked quietphone doctor --ocr --json
+uv run --locked quietphone doctor --ocr --home --json
 uv run --locked quietphone benchmark --synthetic --samples 6
 ```
 
+`doctor --ocr --home` lee dos veces una pantalla de inicio generada. Compara `home_first` y `home_repeat`. La versión 0.11 reconoce el regreso a una vista reciente. Si hay cambios en ambos extremos, lee toda la imagen.
+
 La primera respuesta incluye `Settings` y `Clock` en `labels`. `--stream` admite hasta 32 frases y solo muestra vistas previas. Los otros dos comandos miden la primera lectura y las siguientes con imágenes generadas. Con el teléfono conectado, `parallel` es el modo predeterminado. Una autorización caducada detiene la lectura de la pantalla de inicio antes de consultar al asistente de ventanas. Si usas la ventana de duplicación, QuietPhone cancela su propia comprobación en curso.
 
-[Guía de voz](docs/voice.md) · [Mediciones de 0.10](docs/performance-0.10.md) · [Pruebas y límites en el iPhone](docs/performance-0.9.md) · [Cambios](CHANGELOG.md)
+[Guía de voz](docs/voice.md) · [Mediciones de 0.11](docs/performance-0.11.md) · [Pruebas y límites en el iPhone](docs/performance-0.9.md) · [Cambios](CHANGELOG.md)
 
 ---
 
@@ -106,7 +108,7 @@ Primero apruebas la ventana con `session confirm`. La aprobación dura 15 minuto
 **Requisitos:** un Mac que ejecute Duplicación del iPhone, [uv](https://docs.astral.sh/uv/) y Python 3.12. Desarrollado y probado en macOS 27 con chip de Apple.
 
 ```bash
-git clone --branch v0.10.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.11.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
@@ -142,7 +144,7 @@ Repite `--expect` para exigir que todas las etiquetas aparezcan juntas. Si algun
 
 | Comando | Qué hace | Envía entrada |
 |---|---|---|
-| `doctor --ocr` · `benchmark --synthetic` | Prueba el reconocimiento de texto con imágenes generadas | No |
+| `doctor --ocr --home` · `benchmark --synthetic` | Prueba el reconocimiento de texto con imágenes generadas | No |
 | `voice --stream` | Interpreta una frase por línea en inglés o coreano sin micrófono ni ejecución | No |
 | `voice --listen` | Escucha una frase con el micrófono y muestra una vista previa | No |
 | `observe --home` · `benchmark --home` | Verifica varios iconos o mide la lectura de una pantalla de inicio autorizada | No |
@@ -197,6 +199,8 @@ Consulta `code` para conocer el motivo del rechazo y `delivery` para saber si el
 Códigos de salida: `0` hecho, `2` uso incorrecto, `3` rechazado, `4` no encontrado o sin duplicación, `5` ambiguo, `6` entrega o efecto desconocidos.
 
 ## Comprobado en un iPhone real
+
+La prueba de 0.11 en el iPhone terminó con `VisionTimeout` durante la primera lectura. No hubo pares válidos ni se envió ninguna acción. Las mediciones de 0.11 usan imágenes generadas.
 
 <div align="center">
 

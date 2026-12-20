@@ -178,6 +178,28 @@ def dispatch_phrase(
     return result
 
 
+def _clarifies_find(
+    raw: str, primary: Intent | None, alternative: str, *, uncertain: bool
+) -> bool:
+    """A preview may recover missing leading labels, never change an existing choice."""
+    if not alternative:
+        return False
+    secondary = parse_phrase(alternative)
+    if not secondary or secondary.action != "find":
+        return False
+    if primary is None:
+        # Only a clipped fragment can be completed. Preserve any cancellation,
+        # negation or unrecognized complete command in the first transcript.
+        fragment = unicodedata.normalize("NFC", raw).replace(" ", "")
+        return not re.search(r"열|실행|켜|취소|그만|중지|아니|말고|하지|마|안|찾아|보여", fragment)
+    return (
+        uncertain
+        and primary.action == "find"
+        and len(secondary.labels) > len(primary.labels)
+        and secondary.labels[-len(primary.labels) :] == primary.labels
+    )
+
+
 def run(args: Any, get_platform: Callable[[], Platform]) -> dict[str, Any]:
     import sys
 
@@ -222,11 +244,11 @@ def run(args: Any, get_platform: Callable[[], Platform]) -> dict[str, Any]:
         uncertain = answer.confidence < MIN_SPEECH_CONFIDENCE
         if args.execute and uncertain and primary and primary.action != "cancel":
             return _denied(errors.UNSUPPORTED_ACTION, "Uncertain phrase. No device was accessed.")
-        if not args.execute and primary is None:
-            secondary = parse_phrase(answer.alternative)
-            if secondary and secondary.action == "find":
-                raw = answer.alternative
-                repaired = True
+        if not args.execute and args.language == "ko" and _clarifies_find(
+            raw, primary, answer.alternative, uncertain=uncertain
+        ):
+            raw = answer.alternative
+            repaired = True
     result = dispatch_phrase(
         raw,
         execute=args.execute,

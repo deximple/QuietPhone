@@ -61,8 +61,17 @@ def _details(result: dict[str, Any], output: TextIO) -> None:
                 f"Synthetic OCR passed · first {timing['first']} ms · repeat {timing['repeat']} ms"
                 f" · fixed languages {timing['fixed']} ms\n"
             )
+            if "home_first" in timing:
+                output.write(
+                    f"Generated Home grid · first {timing['home_first']} ms"
+                    f" · repeat {timing['home_repeat']} ms\n"
+                )
+                if diagnostic.get("slow_start"):
+                    output.write("A preparation pass reached the live limit. Check cold starts.\n")
         elif diagnostic["timeout"]:
             output.write("Synthetic OCR timed out.\n")
+        if "failed_pass" in diagnostic:
+            output.write(f"Stopped at {diagnostic['failed_pass']}.\n")
     if "window_id" in data:
         output.write(
             f"Window {data['window_id']} · {data['window_identity']} · {data['device_identity']}\n"

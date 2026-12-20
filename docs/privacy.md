@@ -15,7 +15,7 @@ Defaults:
 - A verification result selects matching strings from the supplied expectations. It never returns other labels from the destination. Local timing fields contain durations only. Command arguments and JSON may be visible in shell history or caller logs. Avoid personal data in queries.
 - `status` hides the window title unless `--show-title` is set. The title can identify a phone.
 
-Home Screen checks (`observe --home`, `benchmark --home` and a voice find) take a lossless image of the selected window in memory. A different page can be captured before the layout or sensitivity check stops it. Keep private data off the screen. Images and names are excluded from Home Screen reports.
+Home Screen checks (`observe --home`, `benchmark --home` and a voice find) take a lossless image of the selected window in memory. A different page can be captured before the layout or sensitivity check stops it. Keep private data off the screen. Images and names are excluded from Home Screen reports. The read-only Home stream can retain tile fingerprints and recognized word boxes from up to two recent full readings in process memory, along with its latest result and original layout anchors. It does not retain the image across requests. Closing the stream drops this state. Ordinary actions never use it.
 
 `voice --stream` accepts finalized text on a bounded local pipe. It never enables a microphone, starts the phone backend or executes a plan. Replies contain canonical app labels and proposed intents. A caller can retain that output, so keep it private. Microphone timing fields contain durations only.
 
@@ -25,7 +25,7 @@ Other captures go through `process_private_capture`, which uses a `0700` tempora
 
 The Vision child starts with isolated Python imports, disconnected standard streams and an inherited local socket. It has no listening port. It receives image bytes and numeric geometry over the socket. Its replies can contain private recognized words. The parent filters those words before producing a command result. No frame or word is placed on the worker command line. The child runs as the current user. Process separation bounds blocking calls and does not create an operating system sandbox.
 
-`doctor --ocr` uses a generated picture and reports durations. It cannot read a phone message, change the active session or post an event.
+`doctor --ocr` uses generated text and reports durations. Adding `--home` checks a generated portrait grid, including first-use and repeat timing. A failure can include the name of the failed pass and prior durations. It cannot read a phone message, change the active session or post an event.
 
 While waiting for a change, QuietPhone can hold one SHA-256 digest of the complete private PNG and a copy of its recognition result in process memory. The next poll still captures the selected window. A candidate, a different frame, a failed read or the end of the observation discards the previous entry. No image, digest, text or panel evidence is added to the session file. Only counts and durations describe this optimization in the command result.
 

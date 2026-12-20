@@ -55,13 +55,13 @@ def _profile_actions(candidate: Any) -> list[tuple[str, float, float, float, flo
     return profile_actions(str(candidate.string()), float(candidate.confidence()), measure)
 
 
-def image_data(frame: bytes) -> Any:
+def image_data(frame: bytes | bytearray) -> Any:
     foundation: Any = __import__("Foundation")
     return foundation.NSData.dataWithBytes_length_(frame, len(frame))
 
 
 def recognize_words(
-    frame: bytes,
+    frame: bytes | bytearray,
     width: float,
     height: float,
     kind: str,

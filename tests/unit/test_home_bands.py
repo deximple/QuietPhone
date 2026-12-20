@@ -240,7 +240,7 @@ def test_uncertain_partial_layout_checks_same_frame_once_within_deadline(monkeyp
     calls = []
 
     class Reader:
-        def read(self, data, width, height, kind, box, *, deadline):
+        def read(self, data, width, height, kind, box, *, deadline, prepare=None):
             calls.append((data, deadline))
             if data == b"partial":
                 return changed

@@ -149,6 +149,7 @@ def checked_sample(
         timing["preflight_parts_ms"] = parts
         timing["ocr_reused"] = bool(timer.reused)
         timing["partial_ocr"] = run_id.poll.partial
+        timing["alternate_ocr"] = run_id.poll.alternate
         if labels:
             from quietphone.targets import resolve_target
 

@@ -6,6 +6,7 @@ import socket
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 
@@ -104,6 +105,7 @@ class VisionProcess:
         box: Box | None,
         *,
         deadline: float,
+        prepare: Callable[[], object] | None = None,
     ) -> list[OcrToken]:
         if not 0 < len(frame) <= MAX_FRAME or kind not in KINDS:
             raise ValueError
@@ -124,6 +126,9 @@ class VisionProcess:
             channel.settimeout(_remaining(deadline))
             channel.sendall(frame)
             stage = "response"
+            if prepare is not None:
+                _remaining(deadline)
+                prepare()
             reply = receive(channel, deadline)
             stage = "decode"
             words = decode_words(reply, self._sequence)
