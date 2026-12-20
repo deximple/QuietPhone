@@ -2,6 +2,10 @@
 
 The automated suite uses simulated events and generated images. The [v0.1 hardware records](evidence/2026-12-18/) and the v0.3 development trials below are separate evidence.
 
+## Live voice and window checks
+
+See [0.13 measurements](performance-0.13.md) for synthetic speech, an actual agy preview and an offscreen AppKit fixture. The app self-test sends four local previews through its real CLI pipe. None of these certifies physical microphone recognition or phone performance.
+
 ## Unicode drafts
 
 The 0.12.0 work used focused tests of multilingual text, search and chat. The simulated draft path takes two readings in total, with one Unicode key pair in between. It stops without sending on a mismatch. Local Core Graphics event construction checked combined emoji, Indic, Thai, Arabic, Tibetan and supplementary-plane text without posting a key.

@@ -66,6 +66,9 @@ def collect(readers: dict[str, Callable[[], Any]]) -> dict[str, Any]:
         "pointer_hit_test": _flag(facts, "pointer_hit_test"),
     }
     observation = {name: checks[name] for name in _OBSERVE}
+    # An installed helper must be able to inspect the window even on a read.
+    if checks["agent_desktop_on_path"]:
+        observation["accessibility"] = checks["accessibility"]
     required_input = {name: checks[name] for name in _INPUT}
     observation_ready = all(observation.values())
     input_ready = required_input_met(required_input)

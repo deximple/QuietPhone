@@ -3,7 +3,8 @@
 import json
 from collections.abc import Callable, Mapping, Sequence
 
-ALLOWED_APP_NAMES = frozenset({"iPhone Mirroring", "iPhone 미러링"})
+from quietphone.config import MIRROR_APP_NAMES as ALLOWED_APP_NAMES
+
 CHECK_RESULTS = frozenset(
     {
         "confirmed",
@@ -31,7 +32,9 @@ def session_end(binary: str, session_id: str) -> list[str]:
     return [binary, "session", "end", "--session", session_id]
 
 
-def snapshot(binary: str, session_id: str, window_id: int) -> list[str]:
+def snapshot(binary: str, session_id: str, window_id: int, *, app: str | None = None) -> list[str]:
+    if app is not None and app not in ALLOWED_APP_NAMES:
+        raise ValueError("Invalid mirror application filter")
     return [
         binary,
         "--session",
@@ -41,6 +44,7 @@ def snapshot(binary: str, session_id: str, window_id: int) -> list[str]:
         f"w-{window_id}",
         "--interactive-only",
         "--compact",
+        *(["--app", app] if app else []),
     ]
 
 
@@ -76,7 +80,7 @@ Runner = Callable[[Sequence[str], Mapping[str, str]], tuple[int, str]]
 
 
 class Observer:
-    """A trace-free helper session for exactly one locked command and one window.
+    """One trace-free helper session for a single window. Each check runs under the device lock.
 
     Every check still requests a new interactive snapshot. No check is cached.
     """
@@ -88,7 +92,7 @@ class Observer:
         self.session_id: str | None = None
         self.window_id: int | None = None
 
-    def check(self, window_id: int) -> str:
+    def check(self, window_id: int, *, app: str | None = None) -> str:
         if self.session_id is None:
             code, out = self.run(session_start(self.binary), self.env)
             if code != 0:
@@ -109,7 +113,7 @@ class Observer:
             self.window_id = window_id
         if self.window_id != window_id:
             return "window_mismatch"
-        code, out = self.run(snapshot(self.binary, self.session_id, window_id), self.env)
+        code, out = self.run(snapshot(self.binary, self.session_id, window_id, app=app), self.env)
         if code != 0:
             return "snapshot_failed"
         try:

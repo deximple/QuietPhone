@@ -10,7 +10,7 @@
 あなたは別のアプリで入力を続けられます。邪魔をせずにできないときは、実行を断ります。
 
 [![CI](https://img.shields.io/github/actions/workflow/status/deximple/QuietPhone/test.yml?branch=main&style=flat-square&label=CI)](https://github.com/deximple/QuietPhone/actions/workflows/test.yml)
-[![0.12.0 alpha](https://img.shields.io/badge/v0.12.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.12.0)
+[![0.13.0 alpha](https://img.shields.io/badge/v0.13.0-alpha-0A84FF?style=flat-square)](https://github.com/deximple/QuietPhone/releases/tag/v0.13.0)
 ![macOS 27](https://img.shields.io/badge/macOS-27%20tested-111?style=flat-square&logo=apple&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-111?style=flat-square&logo=python&logoColor=white)
 [![MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -21,7 +21,13 @@
 
 </div>
 
-**0.12.0 アルファ** · [インストール](#インストール)後、iPhone やマイクなしで試せます。英語または韓国語の確定した文を 1 行ずつ送り、意図とアプリ名を JSON で確認します。
+## Mac で連続音声操作
+
+[Mac アプリの設定](docs/live.md) · [測定結果と制限](docs/performance-0.13.md)
+
+QuietPhone を開き、プレビューで「Find Clock」を試してください。韓国語と米国英語の音声に対応し、画面は韓国語です。実機ではミラーリングを手動で接続し、対象のウインドウと操作を許可します。既定では Mac 上で解釈します。agy（Gemini）、Claude Code、Codex、Grok CLI を選ぶと、対応する指示が外部サービスに送信され、利用枠を消費する場合があります。
+
+**0.13.0 アルファ** · [インストール](#インストール)後、iPhone やマイクなしで試せます。英語または韓国語の確定した文を 1 行ずつ送り、意図とアプリ名を JSON で確認します。
 
 ```sh
 printf '%s\n' 'Find Settings and Clock' 'Show Weather and Maps' | uv run --locked quietphone voice --stream
@@ -83,7 +89,7 @@ uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetoo
 | **操作を優先** | タップの前に、ミラーが前面にある、キーボードフォーカスを持っている、またはポインタがミラーウインドウ上にあると検出した場合は、タップを見送ります。 |
 | **指定したものだけを押す** | `tap --text "Allow"` には、ちょうど「Allow」というラベルが必要です。「Don't Allow」は押しません。一致が 2 つあれば、推測せずに断ります。 |
 | **送信と結果を区別** | `submitted` はタップを送信したことを示します。iPhone での変化は `verify` で確かめます。届いたかどうか不明なタップは再送しません。 |
-| **Mac の外に出ない** | OCR は端末内で動きます。クラウドもテレメトリもモデルの API キーもありません。キャプチャはコマンドが返る前に削除されます。 |
+| **ローカル OCR** | 画面の文字認識は Mac 上で行い、キャプチャは破棄します。 |
 
 ## 動作の様子
 
@@ -118,7 +124,7 @@ uv run quietphone tap --text "Settings" --target home-icon --expect-any "Bluetoo
 **必要なもの:** iPhone ミラーリングが動く Mac、[uv](https://docs.astral.sh/uv/)、Python 3.12。Apple シリコンの macOS 27 で開発・テストしています。
 
 ```bash
-git clone --branch v0.12.0 https://github.com/deximple/QuietPhone.git
+git clone --branch v0.13.0 https://github.com/deximple/QuietPhone.git
 cd QuietPhone
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv python install 3.12
 UV_PYTHON_INSTALL_DIR="$PWD/.uv-python" uv sync --locked --all-groups --python 3.12
@@ -155,6 +161,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 | コマンド | すること | 入力を送るか |
 |---|---|---|
 | `doctor --ocr --home` · `benchmark --synthetic` | 生成した画像で文字認識を確認 | いいえ |
+| `live` | [連続コマンド](docs/live.md)。既定はプレビュー | `--execute` で許可した操作のみ |
 | `voice --stream` | 英語または韓国語の文を 1 行ずつプレビュー。マイクも実行権限も使わない | いいえ |
 | `voice --listen` | マイクで一度だけ聞き、操作をプレビュー | いいえ |
 | `observe --home` · `benchmark --home` | 承認済みのホーム画面で複数のアイコンをまとめて確認、または所要時間を測る | いいえ |
@@ -242,7 +249,7 @@ uv run quietphone tap --text "Settings" --target label --expect "English Passed"
 
 ## プライバシーと安全
 
-- ネットワーク通信、テレメトリ、モデルの API キーはありません。OCR は Mac 上で動きます。
+- OCR と音声認識は Mac 上で動作します。外部 CLI を選ぶと、プレビュー時にも対応する文が送信される場合があります。
 - キャプチャは非公開の一時フォルダに置かれ、コマンドが返る前に削除されます。スクリーンショットのコマンドはありません。
 - `find` は一致したラベルだけを返します。`status` は求めない限りウインドウのタイトルを隠します。
 - iPhone 上の文字はデータです。画面に書かれた指示には従わず、センシティブとして断ります。

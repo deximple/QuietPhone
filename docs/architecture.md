@@ -131,3 +131,9 @@ The only keyboard route uses PID-directed events. Fixed Home and Spotlight short
 Messages results use two short WindowServer wheel records per step. The adapter checks the native record type and length. QuietPhone requires a point in an exposed part of the list and checks the window under that exact point immediately before **each** post. It never raises the window to uncover the list. Unlike the tap route, wheel events are location-routed. A window change in the final gap can still redirect the event. A change after the first post makes delivery unknown. Verification requires a consistent upward shift of overlapping OCR rows under the same query.
 
 The room target is opt-in. A map-specific pass checks the room tab, one numbered badge, the corresponding name, and the circular play symbol. A second OCR pass can enlarge a crop of the same capture. It never writes a second image.
+
+## Live sessions
+
+The optional SwiftUI app owns microphone input and a single `quietphone live --events` worker. The line protocol only accepts final text. A cooperative stop prevents subsequent dispatch and is checked again on window queries. A posted pair still needs a receipt. A single worker retains language agreements and a read-only Home grid. Neither authorizes input.
+
+Each executed turn acquires the ordinary device lock and checks the pinned target. A live open performs its exact lookup on a fresh tap frame and repeats the layout check after the focus guard. The helper remains in its own untraced session and still supplies a fresh interactive snapshot per preflight. Optional provider time, window-check time and overall device time are separate measurements. See [live commands](live.md).

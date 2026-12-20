@@ -32,13 +32,13 @@ private func wavInput() throws -> [Int16] {
     return result
 }
 
-private struct ReceivedBlock: Sendable {
+struct ReceivedBlock: Sendable {
     let samples: [Float]
     let received: Double
 }
 
 // AVAudioEngine owns its tap buffers. Enqueue a copy and never wait for analysis on the tap.
-private func chunks(_ node: AVAudioInputNode, _ native: AVAudioFormat)
+func chunks(_ node: AVAudioInputNode, _ native: AVAudioFormat, seconds: Int = 8)
     throws -> AsyncThrowingStream<ReceivedBlock, Error> {
     let (frames, stream) = AsyncThrowingStream<ReceivedBlock, Error>.makeStream(
         bufferingPolicy: .bufferingOldest(32))
@@ -55,7 +55,7 @@ private func chunks(_ node: AVAudioInputNode, _ native: AVAudioFormat)
         }
     }
     // Bound wall time too, even when the device stops delivering buffers.
-    DispatchQueue.global().asyncAfter(deadline: .now() + 8) {
+    DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(seconds)) {
         stream.finish(throwing: SpeechFailure.noPhrase)
     }
     #if compiler(>=6.4)
@@ -72,7 +72,7 @@ private func chunks(_ node: AVAudioInputNode, _ native: AVAudioFormat)
     return frames
 }
 
-private func convert(_ data: [Float], from mono: AVAudioFormat, to format: AVAudioFormat,
+func convert(_ data: [Float], from mono: AVAudioFormat, to format: AVAudioFormat,
                      using converter: AVAudioConverter) throws -> [Int16] {
     guard let input = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: AVAudioFrameCount(data.count)),
           let dest = input.floatChannelData?[0],
@@ -101,12 +101,16 @@ private struct Endpoint {
 
     private var lastSignal: Double?
 
+    static func hasSignal(_ chunk: [Int16]) -> Bool {
+        !chunk.isEmpty && chunk.reduce(0.0) { $0 + Double($1) * Double($1) }
+            > 240 * 240 * Double(chunk.count)
+    }
+
     mutating func complete(_ chunk: [Int16], received: Double) throws -> Bool {
         guard !chunk.isEmpty else { return false }
         count += chunk.count
         guard count <= limit else { throw SpeechFailure.noPhrase }
-        let power = chunk.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(chunk.count)
-        if power > 240 * 240 {
+        if Self.hasSignal(chunk) {
             lastSignal = received
             heard += chunk.count
             silent = 0
@@ -164,7 +168,9 @@ private struct Passage {
 
 // No partial dispatch. Wait for end-of-input finalization AND the complete result sequence.
 @available(macOS 26, *)
-private func read(_ language: Locale, samples: [Int16]?) async throws -> Passage {
+private func read(_ language: Locale, samples: [Int16]?,
+                  source: (AVAudioFormat, ([Int16]) throws -> Void) async throws -> Endpoint = listen,
+                  retainSamples: Bool = true) async throws -> Passage {
     let start = now()
     var preset = DictationTranscriber.Preset.phrase
     preset.reportingOptions = []
@@ -172,6 +178,15 @@ private func read(_ language: Locale, samples: [Int16]?) async throws -> Passage
     preset.attributeOptions = [.transcriptionConfidence]
     let transcriber = DictationTranscriber(locale: language, preset: preset)
     let analyzer = SpeechAnalyzer(modules: [transcriber])
+    #if QUIETPHONE_APP
+    let context = AnalysisContext()
+    if language.identifier.hasPrefix("ko") {
+        // Bias only nouns and explicit refusals. Do not bias the recognizer toward actions or remove negations.
+        context.contextualStrings[.general] = ["멈춰", "취소", "그만", "열지 마", "하지 마", "홈 화면", "설정", "시계", "설정이랑 시계",
+            "블루투스", "알람", "카카오톡", "로보락"]
+        try await analyzer.setContext(context)
+    }
+    #endif
     guard let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(rate),
                                      channels: 1, interleaved: false) else { throw SpeechFailure.invalid }
     try await analyzer.prepareToAnalyze(in: format)
@@ -196,8 +211,8 @@ private func read(_ language: Locale, samples: [Int16]?) async throws -> Passage
         if let samples {
             input.yield(AnalyzerInput(buffer: try buffer(samples, format)))
         } else {
-            endpoint = try await listen(format) { chunk in
-                recorded.append(contentsOf: chunk)
+            endpoint = try await source(format) { chunk in
+                if retainSamples { recorded.append(contentsOf: chunk) }
                 input.yield(AnalyzerInput(buffer: try buffer(chunk, format)))
             }
         }
@@ -250,6 +265,44 @@ func slower(_ source: [Int16]) -> [Int16] {
     return output.map { Int16(clamping: Int($0)) }
 }
 
+#if QUIETPHONE_APP
+// One prepared analyzer per utterance. Keep the same microphone and converter across turns.
+func analyzeLive(_ language: Locale, feed: MicrophoneFeed) async throws -> FinalPhrase {
+    var began = 0.0
+    let transcript = try await read(language, samples: nil, source: { format, push in
+        try await feed.start(format: format)
+        var endpoint = Endpoint()
+        var leading: [Int16] = []
+        while let (samples, time) = try await feed.next() {
+            try Task.checkCancellation()
+            if began == 0 {
+                if !Endpoint.hasSignal(samples) {
+                    leading = Array((leading + samples).suffix(rate / 6))
+                    continue
+                }
+                began = time - Double(samples.count) / 16
+                // Match a live microphone that was already armed before the person began.
+                try push([Int16](repeating: 0, count: max(0, rate / 6 - leading.count)) + leading)
+            }
+            let done = try endpoint.complete(samples, received: time)
+            try push(samples)
+            if done { return endpoint }
+        }
+        throw SpeechFailure.noPhrase
+    }, retainSamples: false)
+    try Task.checkCancellation()
+    guard let endpoint = transcript.endpoint else { throw SpeechFailure.invalid }
+    let timing = try endpoint.timing(at: now())
+    return FinalPhrase(text: transcript.text, confidence: transcript.confidence,
+                       began: began, tail: timing["tail_ms"] ?? 0)
+}
+
+func analyzeSample(_ language: Locale) async throws -> FinalPhrase {
+    let samples = try wavInput() + [Int16](repeating: 0, count: rate / 2)
+    let feed = MicrophoneFeed(sample: samples, handler: { _ in })
+    return try await analyzeLive(language, feed: feed)
+}
+#else
 @main
 struct Voice {
     static func emit(_ fields: [String: Any]) throws {
@@ -307,3 +360,4 @@ struct Voice {
         catch { exit(23) }
     }
 }
+#endif

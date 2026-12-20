@@ -323,6 +323,8 @@ def _after_read(
     current, _ = select_mirror(platform.list_windows(), process_running=platform.process_running())
     if current != window:
         return _changed_window(command)
+    if getattr(platform, "requires_live_session", False) and not _session_matches(platform, window):
+        return _approval_expired(command)
     if watch is None:
         # Strict reads also yield when the person returns during a blocking call.
         return _observe_guard(
@@ -488,9 +490,9 @@ def _preface(
         if resting is not None:
             return None, None, resting
 
-    # Only these reads require approval. The guards on both sides of the
-    # capture still check it again, even if the helper confirmed this window.
-    if command in {"home", "benchmark"} and not _session_matches(platform, window):
+    # A pinned live worker also requires approval for read-only follow-ups.
+    scoped = command in {"home", "benchmark"} or getattr(platform, "requires_live_session", False)
+    if scoped and not _session_matches(platform, window):
         return None, None, _approval_expired(command)
 
     def confirm() -> str:
@@ -975,6 +977,7 @@ def _recheck_screen(
     require: Callable[[list[OcrToken], Window], tuple[int, int] | None] | None,
     watch: ConflictWatch | None,
     expected: tuple[str, ...],
+    home_layout: Callable[[list[OcrToken], Window], bool] | None = None,
 ) -> dict[str, Any] | None:
     tokens, blocked = _read_screen(platform, window, "tap", watch, baseline)
     if blocked is not None:
@@ -987,6 +990,7 @@ def _recheck_screen(
         matches = (
             len(found) == 1
             and found[0].confidence >= MIN_CONFIDENCE
+            and (home_layout is None or (not found[0].detail_only and home_layout(tokens, window)))
             and _resolve_action(tokens, found[0], window, original.kind) == original
         )
     else:
@@ -1074,6 +1078,12 @@ def _guard_focus(
     return samples, _commit_gate(platform, window, baseline, command, mode, watch, samples)
 
 
+def _can_confirm(platform: Platform, window: Window) -> bool:
+    """Called under the device lock. Geometry changes still need explicit approval."""
+    target = platform.session_target()
+    return target is None or target[:2] == (window.pid, window.window_id)
+
+
 def confirm_session(platform: Platform, *, window_id: int | None = None) -> dict[str, Any]:
     """Record the current window as this session's target. Does not send input."""
 
@@ -1085,6 +1095,14 @@ def confirm_session(platform: Platform, *, window_id: int | None = None) -> dict
             )
         if window_id is not None and window.window_id != window_id:
             return _changed_window("session")
+        if window_id is not None and not _can_confirm(platform, window):
+            return refusal(
+                "session",
+                errors.DEVICE_BUSY,
+                "A different window has an active approval.",
+                "Keep the existing session until its owner finishes.",
+                retry_safe=False,
+            )
         platform.accept_target(window)
         return make_result(
             "session",
@@ -1124,6 +1142,11 @@ def session_status(platform: Platform) -> dict[str, Any]:
             data={
                 "valid": valid,
                 "reason": reason,
+                "window_id": current.window_id if current else None,
+                "window_identity": _window_identity(current, code),
+                "can_confirm": current is not None and (
+                    reason != "window_changed" or _can_confirm(platform, current)
+                ),
                 "device_identity": "session_confirmed" if valid else "unverified",
                 "device_model": "unverified",
             },
@@ -1313,10 +1336,12 @@ def tap_text(
     expect: tuple[str, ...] = (),
     expect_any: tuple[str, ...] = (),
     timeout: float | None = None,
+    home_layout: Callable[[list[OcrToken], Window], bool] | None = None,
 ) -> dict[str, Any]:
     expected = expect or expect_any
     if (
         target not in TARGETS
+        or (home_layout is not None and target != "home-icon")
         or (target == "room-start" and not expected)
         or (expect and expect_any)
         or (expected and not distinct_labels((query, *expected)))
@@ -1378,6 +1403,11 @@ def tap_text(
                     ocr_text_returned=True,
                     data={"matches": [_public_match(token) for token in found]},
                 )
+            if home_layout is not None and (found[0].detail_only or not home_layout(tokens, window)):
+                return refusal(
+                    "tap", errors.TARGET_CHANGED, "Home layout unverified.",
+                    "Check the approved Home Screen.", retry_safe=False,
+                )
             if safe_local_point(found[0], window) is None:
                 return refusal(
                     "tap",
@@ -1424,7 +1454,7 @@ def tap_text(
             return guard_failure
         # Take the last reading after the guard interval, immediately before the commit gate.
         restale = _recheck_screen(
-            platform, window, query, resolved, baseline, require, watch, expected
+            platform, window, query, resolved, baseline, require, watch, expected, home_layout
         )
         if restale is not None:
             return restale
@@ -1680,6 +1710,9 @@ def permissions(platform: Platform) -> dict[str, Any]:
 
 
 def capabilities() -> dict[str, Any]:
+    from quietphone.config import LIVE_ENGINES
+    from quietphone.models_cli import AGY_MODELS
+
     return make_result(
         "capabilities",
         ok=True,
@@ -1696,6 +1729,8 @@ def capabilities() -> dict[str, Any]:
                 "wait",
                 "observe",
                 "voice",
+                "live",
+                "engines",
                 "session",
                 "tap",
                 "search",
@@ -1728,6 +1763,17 @@ def capabilities() -> dict[str, Any]:
                 "local": True,
                 "isolated": True,
                 "frame_timeout_seconds": VISION_TIMEOUT_SECONDS,
+            },
+            "live": {
+                "preview_default": True,
+                "engines": list(LIVE_ENGINES),
+                "agy_models": list(AGY_MODELS),
+                "model_discovery": "engines --check",
+                "effort_per_model": True,
+                "max_requests": OBSERVE_MAX_REQUESTS,
+                "idle_seconds": OBSERVE_IDLE_SECONDS,
+                "requires_approved_window_to_execute": True,
+                "home_after_verified_open_only": True,
             },
             "voice": {
                 "preview_default": True,

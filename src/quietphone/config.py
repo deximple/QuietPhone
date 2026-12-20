@@ -6,6 +6,7 @@ DEFAULT_MODE = "parallel"
 MODES = (DEFAULT_MODE, "strict")
 TARGETS = ("auto", "label", "home-icon", "room-start")
 MAX_PHRASE_BYTES = 256
+LIVE_ENGINES = ("quietphone", "agy", "claude", "codex", "grok")
 
 BUNDLE_ID = "com.apple.ScreenContinuity"
 MIRROR_APP_NAMES = frozenset({"iPhone Mirroring", "iPhone 미러링"})
@@ -45,6 +46,8 @@ SKILL_MARKER = f"quietphone-skill-marker: v{__version__}"
 SKILL_MARKERS = frozenset(
     {
         SKILL_MARKER,
+        "quietphone-skill-marker: v0.12.0",
+        "quietphone-skill-marker: v0.11.0",
         "quietphone-skill-marker: v0.10.0",
         "quietphone-skill-marker: v0.9.0",
         "quietphone-skill-marker: v0.8.0",

@@ -15,6 +15,7 @@ class Window:
     layer: int = 0
     bundle_id: str = "com.apple.ScreenContinuity"
     process_epoch: float | None = None
+    helper_app: str | None = None
 
 
 @dataclass(frozen=True)

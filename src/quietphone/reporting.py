@@ -49,6 +49,12 @@ def _quoted(text: str) -> str:
 
 def _details(result: dict[str, Any], output: TextIO) -> None:
     data = result["data"]
+    if result["command"] == "engines":
+        for name, found in data.get("installed", {}).items():
+            output.write(f"{name} · {'installed' if found else 'missing'}\n")
+        for item in data.get("choices", []):
+            levels = ", ".join(item["efforts"]) or "CLI default"
+            output.write(f"{item['id']} · {levels}\n")
     if "observation_ready" in data:
         output.write(
             f"Observation ready {data['observation_ready']} · input ready {data['input_ready']}\n"

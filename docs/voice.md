@@ -2,6 +2,8 @@
 
 Ask for one plan. QuietPhone can check which apps are visible together on the approved Home Screen, or open one explicitly allowed Settings or Clock icon. A preview never connects to the phone. Multiple finalized text phrases can share a [preview stream](#preview-several-final-phrases).
 
+For consecutive commands, CLI selection, and a visible microphone session, see the [Mac app and live protocol](live.md). The commands below keep their single-phrase or preview-only behavior.
+
 ## Start with a preview
 
 ```sh

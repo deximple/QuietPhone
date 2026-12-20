@@ -7,7 +7,14 @@ import sys
 from typing import TYPE_CHECKING, NoReturn
 
 from quietphone import __version__
-from quietphone.config import DEFAULT_MODE, FOCUS_TEST_SAMPLES, MAX_WAIT_LABELS, MODES, TARGETS
+from quietphone.config import (
+    DEFAULT_MODE,
+    FOCUS_TEST_SAMPLES,
+    LIVE_ENGINES,
+    MAX_WAIT_LABELS,
+    MODES,
+    TARGETS,
+)
 from quietphone.errors import USAGE
 from quietphone.hostfacts import doctor
 from quietphone.reporting import emit, exit_code
@@ -86,6 +93,9 @@ def parser() -> QuietParser:
     add("inspect", "Show window geometry without screen text")
     add("permissions", "Report permission preflights")
     add("capabilities", "List supported and refused actions")
+    engines = add("engines", "Find CLI planners without reading the phone")
+    engines.add_argument("--check", choices=LIVE_ENGINES[1:], action=SingleOption,
+                         help="Check one CLI login and available models without sending a prompt")
     voice = add("voice", "Preview Korean or English Home Screen commands")
     source = voice.add_mutually_exclusive_group(required=True)
     source.add_argument(
@@ -116,6 +126,18 @@ def parser() -> QuietParser:
         action=SingleOption,
         help="Allow a single open only if the phrase names exactly this icon",
     )
+    live = add("live", "Keep a bounded session for final phrases on stdin (JSON lines out)")
+    live.add_argument("--engine", choices=LIVE_ENGINES, default="quietphone", action=SingleOption,
+                      help="Opt in to a CLI planner for recognized phrases. May use a paid account.")
+    live.add_argument("--model", action=SingleOption, help="Model ID from engines --check")
+    live.add_argument("--effort", action=SingleOption, help="Reasoning level for that model")
+    live.add_argument("--mode", choices=MODES, default=DEFAULT_MODE, action=SingleOption)
+    live.add_argument("--execute", action="store_true", help="Use an already approved window")
+    live.add_argument("--window-id", type=int, action=SingleOption)
+    live.add_argument("--allow-open", choices=("Settings", "Clock", "설정", "시계"),
+                      action="append", default=[], help="Allow one named destination (repeatable)")
+    live.add_argument("--allow-home", action="store_true", help="Return only from a verified open")
+    live.add_argument("--events", action="store_true", help="Include a worker-ready event")
     observe = add("observe", "Read exact labels from JSON lines on stdin without posting input")
     observe.add_argument(
         "--home",
@@ -363,6 +385,10 @@ def default_platform() -> Platform:
 
 def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, object]:
     command = args.command
+    if command == "engines":
+        from quietphone.engines import connections
+
+        return connections(args.check)
     if command == "voice":
         from quietphone.voice import run
 
@@ -622,6 +648,9 @@ def main(argv: list[str] | None = None, platform: Platform | None = None) -> int
     if args.command is None:
         parser().print_help()
         return 2
+    if args.command == "live":
+        from quietphone.live import serve_stdio
+        return serve_stdio(args, default_platform)
     if args.command == "voice" and args.stream:
         if args.execute or args.allow_open is not None:
             result = refusal(

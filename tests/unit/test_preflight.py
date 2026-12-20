@@ -218,3 +218,27 @@ def test_one_command_reuses_only_the_helper_session_and_never_the_snapshot():
     observer.close()
     assert len(calls) == 4 and "end" in calls[-1]
     assert sum("snapshot" in args for args in calls) == 2
+
+
+def test_pinned_reapproval_preserves_other_sessions_and_requires_explicit_confirm(capsys):
+    from dataclasses import replace
+
+    phone = arm(FakePlatform())
+    first = phone.windows[0]
+    phone.windows = [replace(first, x=99, width=240)]
+    _, status = invoke(capsys, phone, "session", "status")
+    assert status["data"]["window_identity"] == "unique"
+    assert status["data"]["window_id"] == 7 and status["data"]["can_confirm"]
+    assert not status["data"]["valid"] and status["data"]["reason"] == "window_changed"
+    assert phone.session_target()[2] == first.x
+    assert invoke(capsys, phone, "session", "confirm", "--window-id", "7")[0] == 0
+    assert phone.session_target()[2:5] == (99, first.y, 240)
+    for other in (replace(first, window_id=8), replace(first, pid=99)):
+        phone.accept_target(other)
+        before = phone.session_target()
+        _, status = invoke(capsys, phone, "session", "status")
+        assert not status["data"]["can_confirm"]
+        code, failure = invoke(capsys, phone, "session", "confirm", "--window-id", "7")
+        assert code and failure["code"] == "DEVICE_BUSY"
+        assert phone.session_target() == before
+    assert not phone.submitted and not phone.recognize_calls

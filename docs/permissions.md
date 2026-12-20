@@ -13,7 +13,7 @@ Minimum grants, both on that app:
 
 QuietPhone does not request Full Disk Access, Input Monitoring, or Automation permissions.
 
-`observation_ready` needs macOS, Python 3, PyObjC, Screen Recording, a running mirror process, and a working pointer hit test.
+`observation_ready` needs macOS, Python 3, PyObjC, Screen Recording, a running mirror process, and a working pointer hit test. When agent-desktop is installed, Accessibility is also required for its window check. A failed helper check stops the read.
 
 Check `data.checks.pointer_hit_test` in `doctor --json`. If the current focus or window under the pointer cannot be determined, parallel commands stop.
 
@@ -27,6 +27,10 @@ On an unsupported host, or when SkyLight, agent-desktop, or the mirror process i
 
 A grant to a terminal or agent app covers everything that app runs, not only QuietPhone. Remove it in System Settings, Privacy & Security, when you no longer need it.
 
+## QuietPhone.app
+
+The [Mac companion](live.md) runs its own `doctor`. A terminal and the app may receive different grants. Choose **iPhone 연결** to inspect Screen Recording, Accessibility and agent-desktop separately. The person must approve any missing permissions in System Settings. After a requested restart, reopen the app and check again. The app requests microphone access only after a user starts voice.
+
 ## Optional microphone
 
-Only `voice --listen` requests microphone access. Run `voice --check` to check the local dictation language first. Text and local file previews need no microphone or mirror approval. An authorized voice action still requires the full [device checks](voice.md#execute-only-on-an-approved-home-screen). No permission is granted by a spoken command.
+Among CLI commands, only `voice --listen` requests microphone access. Run `voice --check` to check the local dictation language first. Text and local file previews need no microphone or mirror approval. An authorized voice action still requires the full [device checks](voice.md#execute-only-on-an-approved-home-screen). No permission is granted by a spoken command.

@@ -1,8 +1,15 @@
-# QuietPhone performance plan after 0.12
+# QuietPhone performance plan after 0.13
 
 [0.11 evidence](performance-0.11.md) · [한국어](performance-0.11.ko.md) · [Previous plan](performance-plan-0.11.md)
 
 The next milestone is a reliable first Home read and a fair device comparison. Test one idea and one focused revision per bottleneck. Retain improvements only with matching answers and the original refusals. Publish failures, including setup failures. Move uncertain results forward with the measured limit and the next experiment.
+
+## 0.14 priorities after [the 0.13 checks](performance-0.13.md)
+
+1. Capture authorized cold and warm samples of `window_check`, full device time and last voiced buffer to verified effect. Compare ID-only and app-filtered checks on the same hardware. Report missing pairs, p50, p95 and failures. Stop at any handoff.
+2. Test Korean multi-label accuracy and a late spoken cancellation on real microphones. Keep a 500 ms target for final recognition and local planning separate from a verified device effect. Do not shorten the silence gate unless delayed negations remain intact.
+3. Compare the same fixed instruction across available providers with fresh sessions and reused processes. Keep the on-device path first. Reusing a plan is a separate measurement. If live service latency dominates after one focused change, document the remaining budget and move on.
+4. Validate macOS grants after upgrade and cold start, then assess Developer ID signing and notarization before broad distribution.
 
 ## The 100× target
 

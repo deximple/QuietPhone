@@ -1,5 +1,7 @@
 # Privacy
 
+In [live sessions](live.md), QuietPhone receives final text and uses local speech recognition in the companion. The app shows recent canonical results in memory. It does not save audio. Explicit external CLI selection can transmit supported instructions and labels to the chosen provider. The CLI may keep local or remote history, load its own configuration or consume account quota. One-shot providers receive the supported phrase in process arguments, which may be visible to local process inspection. agy receives it through stdin. Use the built-in planner for local-only interpretation. The CLI planner receives no OCR or raw phone image from QuietPhone.
+
 Defaults:
 
 - No telemetry, analytics, or cloud OCR.
