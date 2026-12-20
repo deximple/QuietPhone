@@ -67,6 +67,8 @@ def field(value="Memo", *, caret=True, extra=()):
 
 
 def request(phone, monkeypatch, body):
+    # Preserve frame metadata, like the native recognize_frame adapter.
+    phone.platform._services.recognize_frame = lambda *_: phone.screen
     monkeypatch.setattr(
         sys,
         "stdin",
@@ -89,7 +91,8 @@ def test_exact_draft_or_stop_after_one_unicode_pair(phone, monkeypatch, changed)
     )
     assert result["effect"] == ("unverified" if changed else "verified")
     assert result["data"]["readings"] == 2
-    assert body not in str(result) and not phone.sent
+    assert body not in str(result) and not phone.records
+    assert all(kind == 13 or blank for kind, _, blank in phone.sent)
 
 
 def test_never_write_to_an_unconfirmed_or_occupied_field(phone, monkeypatch):

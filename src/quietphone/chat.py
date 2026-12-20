@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import json
+import unicodedata
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Any, ClassVar, TextIO
@@ -17,21 +17,7 @@ from quietphone.results import make_result, refusal
 from quietphone.search import _require, _Run, _Stop
 from quietphone.search_screen import SearchView
 from quietphone.session import Platform, _accept_mode, _preface, _run_action
-
-
-def _parse(source: TextIO) -> tuple[str, str]:
-    def distinct(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-        if len(pairs) != 2 or {key for key, _ in pairs} != {"to", "text"}:
-            raise ValueError
-        return dict(pairs)
-
-    private = source.read(1025)
-    if len(private) > 1024:
-        raise ValueError
-    obj = json.loads(private, object_pairs_hook=distinct)
-    if not isinstance(obj, dict) or any(not isinstance(v, str) for v in obj.values()):
-        raise ValueError
-    return obj["to"], obj["text"]
+from quietphone.text_input import private_fields
 
 
 @dataclass
@@ -80,7 +66,7 @@ class _Chat(_Run):
                 "recipient",
                 view,
                 lambda v: v.screen in {"contact-found", "ambiguous"},
-                chain=action == "send",
+                chain=action in {"send", "draft"},
             )
         _require(view.screen != "ambiguous", errors.TARGET_AMBIGUOUS)
         if action == "locate":
@@ -105,6 +91,17 @@ class _Chat(_Run):
                 chain=True,
             )
         _require(view.field is not None)
+        if action == "draft":
+            started = perf_counter()
+            self.guard(view)
+            self.post("draft", None, view)
+            checked = self.read()
+            _require(checked.screen == "draft-ready", errors.TARGET_CHANGED)
+            self.observed = checked
+            self.steps.append({"action": "draft", "effect": "verified", "elapsed_ms": round(1000 * (perf_counter() - started))})
+            self.pending = None
+            return
+        _require(action == "send")
         view = self.step("draft", view, lambda v: v.screen == "draft-ready")
         _require(view.point is not None)
         view = self.step("send", view, lambda v: v.screen == "outgoing", point=view.point)
@@ -123,6 +120,7 @@ class _Chat(_Run):
             "steps": self.steps,
             "readings": self.reads,
             "elapsed_ms": round((perf_counter() - self.start) * 1000),
+            "draft_verified": any(s["action"] == "draft" for s in self.steps),
             "outgoing_verified": any(s["action"] == "send" for s in self.steps),
         }
         data["send_attempted"] = bool(data["outgoing_verified"] or self.pending == "send")
@@ -179,21 +177,24 @@ def chat(
 ) -> dict[str, Any]:
     body = None
     try:
-        if action == "send":
-            if name is not None or source is None or source.isatty():
+        if action in {"send", "draft"}:
+            if name is not None or source is None or (action == "draft" and return_to_list):
                 raise ValueError
-            name, body = _parse(source)
+            values = private_fields(source, ("to", "text"))
+            name, body = values["to"], values["text"]
             if not valid_message(body):
                 raise ValueError
         elif source is not None or return_to_list or action not in {"inspect", "locate"}:
             raise ValueError
+        if name is not None:
+            name = unicodedata.normalize("NFC", name)
         if name is None or not valid_name(name):
             raise ValueError
     except (OSError, ValueError, TypeError, RecursionError):
         return refusal(
             "chat",
             errors.USAGE,
-            "Provide one contact and one short message for an authorized send.",
+            "Provide one contact and one short message for the requested action.",
             "See quietphone chat --help.",
             retry_safe=False,
         )

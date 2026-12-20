@@ -128,6 +128,7 @@ def post_search(
 ) -> None:
     from quietphone.chat_screen import valid_message, valid_name
     from quietphone.search_screen import valid_app, valid_query
+    from quietphone.text_input import valid_draft
 
     def wait(seconds: float) -> None:
         guarded_delay(seconds, probe, pause, monotonic)
@@ -141,6 +142,7 @@ def post_search(
             (action == "query" and valid_query(value))
             or (action == "recipient" and valid_name(value))
             or (action == "draft" and valid_message(value))
+            or (action == "field-text" and valid_draft(value))
             or (action == "app-name" and valid_app(value))
             or (action == "locate" and value in {"메시지", "Messages"})
         ):

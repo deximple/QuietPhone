@@ -470,7 +470,7 @@ def _interpret_frame(
     from quietphone.home_icons import FRAME_WIDTH, annotate_icons
 
     # Sparse Korean search and chat controls need the fixed language order.
-    general = command in {"find", "verify", "wait", "tap"}
+    general = command in {"find", "verify", "wait", "tap", "text"}
     kind = "auto" if general else "chat" if command == "chat" else "fixed"
     tokens = words(kind, None)
 
@@ -479,6 +479,10 @@ def _interpret_frame(
             return prepared_pixels()
         return _icon_pixels(image_data(frame), round(height * FRAME_WIDTH / width))
 
+    if command == "text":
+        from quietphone.draft import read_field
+
+        return read_field(tokens, pixels(), width, height)
     if command == "chat":
         from quietphone.chat_screen import analyze_chat, isolate_input
         from quietphone.matching import screen_blocks_input

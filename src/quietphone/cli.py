@@ -278,6 +278,11 @@ def parser() -> QuietParser:
         "--pages", type=int, default=0, action=SingleOption, help="Maximum downward steps (0–50)"
     )
     search.add_argument("--snippets", action="store_true", help="Include only matching OCR lines")
+    text = add("text", "Check one Unicode line locally or fill a verified empty draft field")
+    purpose = text.add_mutually_exclusive_group(required=True)
+    purpose.add_argument("--check-stdin", action="store_true", help="Check a single line locally without phone access")
+    purpose.add_argument("--draft-stdin", action="store_true",
+                         help="Private JSON with title, placeholder and text. Requires a focused empty field. Never sends.")
     chat = add("chat", "Experimental Korean KakaoTalk contact search and authorized direct message")
     choice = chat.add_mutually_exclusive_group(required=True)
     choice.add_argument(
@@ -285,6 +290,9 @@ def parser() -> QuietParser:
     )
     choice.add_argument(
         "--locate", action="store_true", help="Search for a friend by exact display name"
+    )
+    choice.add_argument(
+        "--draft-stdin", action="store_true", help="Private JSON with to and text. Stop at the verified draft"
     )
     choice.add_argument(
         "--send-stdin", action="store_true", help="One private JSON object with to and text"
@@ -295,7 +303,7 @@ def parser() -> QuietParser:
         action="store_true",
         help="Return after confirming the new outgoing bubble",
     )
-    for item in (find, tap, verify, wait, search, chat):
+    for item in (find, tap, verify, wait, search, chat, text):
         item.add_argument(
             "--mode",
             choices=MODES,
@@ -401,6 +409,10 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
         if args.action == "install":
             return install_skill(dest, apply=args.apply)
         return uninstall_skill(dest, apply=args.apply)
+    if command == "text" and args.check_stdin:
+        from quietphone.draft import check_text
+
+        return check_text(sys.stdin)
     if command in REFUSED:
         return unsupported(command)
     if command == "benchmark" and args.fresh and not args.home:
@@ -489,14 +501,18 @@ def dispatch(args: argparse.Namespace, platform: Platform | None) -> dict[str, o
         if args.action == "clear":
             return clear_session(platform)
         return confirm_session(platform, window_id=args.window_id)
+    if command == "text":
+        from quietphone.draft import draft
+
+        return draft(platform, sys.stdin, args.mode)
     if command == "chat":
         from quietphone.chat import chat
 
         return chat(
             platform,
-            "send" if args.send_stdin else "locate" if args.locate else "inspect",
+            "send" if args.send_stdin else "draft" if args.draft_stdin else "locate" if args.locate else "inspect",
             name=args.to,
-            source=sys.stdin if args.send_stdin else None,
+            source=sys.stdin if args.send_stdin or args.draft_stdin else None,
             mode=args.mode,
             return_to_list=args.return_to_list,
         )

@@ -16,6 +16,7 @@ from quietphone.matching import (
 from quietphone.messages_icon import HomeFrame, Suggestions
 from quietphone.models import OcrToken, Window
 from quietphone.targets import resolve_target
+from quietphone.text_input import written
 
 _SEARCH = {"검색", "search", "q 검색", "q search", "q. 검색", "q. search", "🔍 검색", "🔍 search"}
 _LIBRARY = {
@@ -80,17 +81,14 @@ _RESERVED = set().union(*_CUES.values())
 
 def valid_query(value: str) -> bool:
     return (
-        2 <= len(value) <= 16
-        and value == " ".join(value.split())
-        and all(c.isalnum() or c == " " for c in value)
-        and len(value.encode("utf-16-le")) <= 32
+        len(value) >= 2
+        and written(value)
         and normalized_label(value) not in _RESERVED
-        and not screen_blocks_input([OcrToken(value, 1, 0, 0)])
     )
 
 
 def valid_app(value: str) -> bool:
-    return value in {"메시지", "Messages"} or (valid_query(value) and value.isalpha())
+    return value in {"메시지", "Messages"} or (valid_query(value) and written(value, letters=True))
 
 
 def _name(token: OcrToken) -> str:

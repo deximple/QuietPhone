@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections.abc import Callable
 
 from quietphone.config import MIN_CONFIDENCE
@@ -11,6 +9,7 @@ from quietphone.matching import safe_local_point, screen_blocks_input
 from quietphone.models import OcrToken, Window
 from quietphone.search_screen import SearchView, valid_query
 from quietphone.symbols import bounds, regions
+from quietphone.text_input import written
 
 Point = tuple[int, int]
 _TABS = {"친구", "채팅", "더보기", "오픈채팅", "쇼핑", "지금", "숏폼", "소식"}
@@ -57,24 +56,11 @@ _MARKS = (
 
 
 def valid_name(value: str) -> bool:
-    return (
-        valid_query(value)
-        and value not in _MARKS
-        and value.isalpha()
-        and all(c.isascii() or "가" <= c <= "힣" for c in value)
-    )
+    return valid_query(value) and value not in _MARKS and written(value, letters=True)
 
 
 def valid_message(value: str) -> bool:
-    return (
-        2 <= len(value) <= 16
-        and value == " ".join(value.split())
-        and unicodedata.normalize("NFC", value) == value
-        and any(c.isalpha() for c in value)
-        and all("가" <= c <= "힣" or (c.isascii() and (c.isalnum() or c in " .!?,")) for c in value)
-        and not re.search(r"(?:[0-9] *){5}", value)
-        and not screen_blocks_input([OcrToken(value, 1, 0, 0)])
-    )
+    return len(value) >= 2 and written(value, prose=True)
 
 
 class ChatPanel(list[OcrToken]):
