@@ -278,3 +278,61 @@ def test_helper_filter_uses_only_known_process_owners(owner, expected):
     }
     parsed = window_from_record(record)
     assert parsed is not None and parsed.helper_app == expected
+
+
+def test_readable_negative_preserves_home_anchor(tmp_path):
+    w = voice_home(tmp_path)
+    w.on_tap = lambda w: setattr(w, "screen", [tok("Wi-Fi")])
+    w.events = Events(w)
+    w.platform._services.open_search = lambda: w.events
+    w.platform._services.hit_at = lambda x, y: MIRROR_WID
+    w.events.on_keys = lambda w: setattr(w, "screen", home())
+    code, rows = stream(
+        ["설정 열어", "블루투스 보여?", "홈 화면"], *OPEN, "--allow-home", world=w
+    )
+    assert not code and len(rows) == 3
+    negative = rows[1]
+    assert negative["ok"] and not negative["code"] and not negative["retry_safe"]
+    assert negative["effect"] == "contradicted" and negative["delivery"] == "not_attempted"
+    assert not negative["privacy"]["ocr_text_returned"] and "matches" not in negative["data"]
+    assert rows[2]["effect"] == "verified" and len(w.events.keys) == 4
+
+
+@pytest.mark.parametrize(
+    "screen,expected",
+    [
+        ([], "EFFECT_UNVERIFIED"),
+        ([tok("Bluetooth", conf=0.1)], "EFFECT_UNVERIFIED"),
+        ([tok("Bluetooth"), tok("Bluetooth", y=590)], "TARGET_AMBIGUOUS"),
+    ],
+)
+def test_unreliable_check_ends_before_home(tmp_path, screen, expected):
+    w = voice_home(tmp_path)
+    w.on_tap = lambda w: setattr(w, "screen", [tok("Wi-Fi")])
+
+    def phrases():
+        yield "설정 열어"
+        w.screen = screen
+        yield "블루투스 보여?"
+        yield "홈 화면"
+
+    code, rows = stream(phrases(), *OPEN, "--allow-home", world=w)
+    assert code and len(rows) == 2 and rows[1]["code"] == expected
+    assert not rows[1]["privacy"]["ocr_text_returned"] and "matches" not in rows[1]["data"]
+    assert w.kinds == [1, 2]
+
+
+def test_observation_requires_accessibility_when_helper_installed():
+    from tests.support import FakePlatform
+
+    from quietphone.hostfacts import collect
+
+    readers = FakePlatform().doctor_readers()
+    readers.update(accessibility=lambda: False, post_event=lambda: False)
+    report = collect(readers)
+    assert not report["observation_ready"] and not report["input_ready"]
+    assert not report["dependencies"]["required_for_observation"]["accessibility"]
+    readers["agent_desktop"] = lambda: False
+    assert collect(readers)["observation_ready"] and not collect(readers)["input_ready"]
+    readers.update(accessibility=lambda: True, agent_desktop=lambda: True)
+    assert collect(readers)["observation_ready"] and not collect(readers)["input_ready"]

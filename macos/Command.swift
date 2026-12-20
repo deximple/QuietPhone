@@ -71,7 +71,7 @@ struct Receipt: Decodable, Sendable {
         let labels: [String]?
         let verified: [Bool]?
         let window_id: Int?
-        let valid, preview, input_ready, observation_ready: Bool?
+        let valid, can_confirm, preview, input_ready, observation_ready: Bool?
         let checks: [String: Bool]?
         let voice_ms: Metrics?
         let output_tokens_per_second: Double?
@@ -118,7 +118,10 @@ struct Receipt: Decodable, Sendable {
         if data.intent == "find", let verified = data.verified, verified.count == labels.count {
             return zip(labels, verified).map { "\($0) \($1 ? "확인" : "미확인")" }.joined(separator: " · ")
         }
-        if data.intent == "check" && effect == "verified" { return "\(names) 표시 확인" }
+        if data.intent == "check" {
+            if effect == "verified" { return "\(names) 표시 확인" }
+            if effect == "contradicted" { return "이번 화면에서 \(names) 미확인" }
+        }
         if effect == "verified" {
             return data.intent == "home" ? "홈 화면 확인" : "\(names) 목적 화면 확인"
         }

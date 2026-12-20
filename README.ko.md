@@ -73,7 +73,7 @@ quietphone benchmark --synthetic --samples 6
 ### 승인한 홈 화면에서 두 앱 찾기
 
 1. 아이폰 미러링을 직접 연결하고 개인 정보가 없는 홈 화면을 띄우세요. 미러링 창을 현재 데스크탑에 둔 채 다른 맥 앱으로 돌아오고 포인터도 그쪽에 둡니다.
-2. 터미널이나 에이전트 앱의 [화면 기록 권한](docs/permissions.md)을 확인하세요. 입력과 단계별 작업에는 손쉬운 사용 권한과 [agent-desktop](https://github.com/vercel-labs/agent-desktop)이 필요합니다. 필요하면 `npm install -g agent-desktop`으로 설치하세요.
+2. 터미널이나 에이전트 앱의 [화면 기록 권한](docs/permissions.md)을 확인하세요. 입력과 단계별 작업에는 [agent-desktop](https://github.com/vercel-labs/agent-desktop)이 필요합니다. 설치한 경우 아이콘을 찾을 때도 창 확인에 손쉬운 사용 권한이 필요합니다. 필요하면 `npm install -g agent-desktop`으로 설치하세요.
 3. 아래 명령을 한 줄씩 실행하세요. `data.window_identity`가 `unique`인지 확인하고 직접 승인한 창의 `data.window_id` 숫자로 `ID`를 바꾸세요. `session status`의 `data.valid`가 참일 때만 다음 단계로 갑니다.
 
 ```sh

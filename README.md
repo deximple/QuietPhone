@@ -71,7 +71,7 @@ To speak one phrase, run `quietphone voice --check --language en` and then `quie
 ### Check two icons on an approved Home Screen
 
 1. Connect iPhone Mirroring yourself and choose a Home Screen free of private information. Keep the mirror on the current Space. Switch to another Mac app and move the pointer there.
-2. Check [Screen Recording permission](docs/permissions.md) for the terminal or agent app running QuietPhone. Input and guided actions also require Accessibility and [agent-desktop](https://github.com/vercel-labs/agent-desktop). Install the helper with `npm install -g agent-desktop` if needed.
+2. Check [Screen Recording permission](docs/permissions.md) for the terminal or agent app running QuietPhone. Input and guided actions require [agent-desktop](https://github.com/vercel-labs/agent-desktop). When installed, it needs Accessibility to check the window even for a read. Install the helper with `npm install -g agent-desktop` if needed.
 3. Run one line at a time. Require `data.window_identity` to be `unique`. Replace `ID` with the numeric `data.window_id` of the window you approve. Continue only when `session status` returns `data.valid` as true.
 
 ```sh

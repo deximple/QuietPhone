@@ -244,6 +244,15 @@ class Conversation:
             from quietphone.session import verify_text
 
             result = verify_text(self.reader, intent.labels[0], exact=True, mode=mode)
+            if result["code"] == errors.TARGET_NOT_FOUND and result["effect"] == "contradicted":
+                # A readable negative answers the question. Home still needs a fresh anchor check.
+                return make_result(
+                    "live",
+                    ok=True,
+                    effect="contradicted",
+                    message="The requested label was not seen in this reading.",
+                    focus=result["focus"],
+                )
             # No raw tokens or coordinates on the live pipe, even for ambiguity.
             result["data"].pop("matches", None)
             result["privacy"]["ocr_text_returned"] = False

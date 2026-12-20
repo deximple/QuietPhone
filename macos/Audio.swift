@@ -9,6 +9,8 @@ struct FinalPhrase: Sendable {
     let began: Double
     let tail: Double
 
+    var reliable: Bool { confidence >= 0.60 && !text.isEmpty }
+
     var isStop: Bool {
         let phrase = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
@@ -64,6 +66,7 @@ final class MicrophoneFeed {
             iterator = try chunks(node, native, seconds: 180).makeAsyncIterator()
             engine = active
             active.prepare()
+            try Task.checkCancellation()
             try active.start()
         }
         await handler(.ready)

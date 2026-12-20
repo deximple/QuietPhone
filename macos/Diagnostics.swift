@@ -39,6 +39,7 @@ enum Diagnostics {
         case ("--probe", 2...3):
             guard ["ko", "en"].contains(args[1]) else { throw SpeechFailure.invalid }
             let phrase = try await analyzeSample(speechLocale(args[1]))
+            guard phrase.isStop || phrase.reliable else { throw SpeechFailure.invalid }
             let exe = args.count == 3 ? URL(fileURLWithPath: args[2]) : nil
             // Transcribed sample data can only ever be previewed with the local parser.
             let state = Console(executable: exe)
@@ -72,7 +73,33 @@ enum Diagnostics {
         }
         try await wait { state.idleNow }
         guard !state.warning, state.scope.preview else { throw LinkFailure.protocolError }
+        try await checkShutdown(exe)
         print("QuietPhone \(requiredVersion) · 4 local previews · no microphone, provider or phone")
+    }
+
+    static func checkShutdown(_ exe: URL?) async throws {
+        let uncertain = FinalPhrase(text: "홈으로", confidence: 0.1, began: 0, tail: 0)
+        guard !uncertain.reliable, !uncertain.isStop else { throw LinkFailure.protocolError }
+        let unavailable = HostChecks(checks: ["agent_desktop_on_path": true, "screen_capture": true,
+            "mirror_process_running": true, "pointer_hit_test": true, "pyobjc_importable": true])
+        guard !unavailable.windowCheckReady, unavailable.missing.contains("손쉬운 사용"),
+              HostChecks(checks: [:]).windowCheckReady else { throw LinkFailure.protocolError }
+        // Suspend the simulated feed in cleanup until the indicator has been checked.
+        let (gate, latch) = AsyncStream<Void>.makeStream()
+        let state = Console(executable: exe) { _, emit in
+            await emit(.ready)
+            await Task.detached { for await _ in gate {} }.value
+        }
+        var indicator: [Bool] = []
+        state.onRecording = { indicator.append($0) }
+        state.toggleVoice()
+        try await wait { state.hearing }
+        state.stop()
+        let stopping = state.mic && state.phase == .stopping && indicator == [true]
+        latch.finish()
+        try await wait { state.idleNow }
+        guard stopping, !state.mic, !state.hearing, indicator == [true, false],
+              state.history.isEmpty else { throw LinkFailure.protocolError }
     }
 
     static func snapshot(_ state: Console, to path: String) throws {

@@ -13,7 +13,7 @@ Minimum grants, both on that app:
 
 QuietPhone does not request Full Disk Access, Input Monitoring, or Automation permissions.
 
-`observation_ready` needs macOS, Python 3, PyObjC, Screen Recording, a running mirror process, and a working pointer hit test.
+`observation_ready` needs macOS, Python 3, PyObjC, Screen Recording, a running mirror process, and a working pointer hit test. When agent-desktop is installed, Accessibility is also required for its window check. A failed helper check stops the read.
 
 Check `data.checks.pointer_hit_test` in `doctor --json`. If the current focus or window under the pointer cannot be determined, parallel commands stop.
 

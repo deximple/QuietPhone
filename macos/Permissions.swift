@@ -8,12 +8,14 @@ struct HostChecks {
     var screen: Bool { has("screen_capture") }
     var assist: Bool { has("accessibility") && has("post_event") }
     var helper: Bool { has("agent_desktop_on_path") }
+    var windowCheckReady: Bool { !helper || has("accessibility") }
     var missing: String {
         if !screen { return "QuietPhone에 화면 기록 권한이 필요합니다." }
         if !has("mirror_process_running") { return LinkFailure.window.detail }
         if !has("pointer_hit_test") { return "포인터 아래의 창을 확인할 수 없어요. 다른 Mac 앱 위로 포인터를 이동하세요." }
         if !has("pyobjc_importable") { return "QuietPhone CLI의 PyObjC 설치를 확인하세요." }
-        if !assist { return "읽기는 가능합니다. 앱을 열려면 QuietPhone에 손쉬운 사용 권한을 허용하세요." }
+        if !windowCheckReady { return "미러링 창을 확인하려면 QuietPhone에 손쉬운 사용 권한을 허용하세요." }
+        if !assist { return "아이콘 찾기만 가능합니다. 앱을 열려면 손쉬운 사용 권한을 확인하세요." }
         if !helper { return "앱을 열려면 agent-desktop을 ~/.local/bin에 설치하세요." }
         if !has("interpreter_stable") { return "앱을 열려면 안정된 경로에 Python을 설치하세요." }
         if !has("skylight_library_present") { return "이 macOS에서 입력 기능을 준비할 수 없어요." }
@@ -76,7 +78,7 @@ struct ConnectionSheet: View {
                         }
                     }
                     Divider()
-                    check("손쉬운 사용", "앱 열기 · 홈 복귀", host.assist) {
+                    check("손쉬운 사용", host.helper ? "창 확인 · 앱 열기 · 홈 복귀" : "앱 열기 · 홈 복귀", host.assist) {
                         if !host.assist {
                             Button(askedAccess ? "설정 열기" : "권한 요청") {
                                 if askedAccess { Grant.accessibility.showSettings() } else {

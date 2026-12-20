@@ -1078,6 +1078,12 @@ def _guard_focus(
     return samples, _commit_gate(platform, window, baseline, command, mode, watch, samples)
 
 
+def _can_confirm(platform: Platform, window: Window) -> bool:
+    """Called under the device lock. Geometry changes still need explicit approval."""
+    target = platform.session_target()
+    return target is None or target[:2] == (window.pid, window.window_id)
+
+
 def confirm_session(platform: Platform, *, window_id: int | None = None) -> dict[str, Any]:
     """Record the current window as this session's target. Does not send input."""
 
@@ -1089,6 +1095,14 @@ def confirm_session(platform: Platform, *, window_id: int | None = None) -> dict
             )
         if window_id is not None and window.window_id != window_id:
             return _changed_window("session")
+        if window_id is not None and not _can_confirm(platform, window):
+            return refusal(
+                "session",
+                errors.DEVICE_BUSY,
+                "A different window has an active approval.",
+                "Keep the existing session until its owner finishes.",
+                retry_safe=False,
+            )
         platform.accept_target(window)
         return make_result(
             "session",
@@ -1128,6 +1142,11 @@ def session_status(platform: Platform) -> dict[str, Any]:
             data={
                 "valid": valid,
                 "reason": reason,
+                "window_id": current.window_id if current else None,
+                "window_identity": _window_identity(current, code),
+                "can_confirm": current is not None and (
+                    reason != "window_changed" or _can_confirm(platform, current)
+                ),
                 "device_identity": "session_confirmed" if valid else "unverified",
                 "device_model": "unverified",
             },

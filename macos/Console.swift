@@ -47,7 +47,15 @@ final class Console: ObservableObject {
     private var sessionID = UUID()
     private let executable: URL?
 
-    init(executable: URL? = nil) { self.executable = executable }
+    typealias Listen = @Sendable (String, @escaping MicrophoneFeed.Handler) async throws -> Void
+    private let listen: Listen
+
+    init(executable: URL? = nil, listen: @escaping Listen = {
+        try await MicrophoneFeed.listen(language: $0, handler: $1)
+    }) {
+        self.executable = executable
+        self.listen = listen
+    }
 
     var idleNow: Bool { phase == .idle }
     var allowsText: Bool { phase == .idle || phase == .ready }
@@ -105,16 +113,15 @@ final class Console: ObservableObject {
                 let checks = HostChecks(checks: doctor.data.checks ?? [:])
                 host = checks
                 inputReady = doctor.data.input_ready == true
-                guard doctor.data.observation_ready == true else {
+                guard doctor.data.observation_ready == true, checks.windowCheckReady else {
                     warning = true
                     message = checks.missing
                     return
                 }
-                let status = try await Worker.checked(["status"])
-                guard status.ok, status.data.window_identity == "unique",
-                      let id = status.data.window_id else { throw LinkFailure.window }
                 let session = try await Worker.checked(["session", "status"])
-                guard session.ok, session.data.reason != "window_changed" else { throw LinkFailure.occupied }
+                guard session.ok else { throw LinkFailure.occupied }
+                guard let id = session.data.window_id else { throw LinkFailure.window }
+                guard session.data.can_confirm == true else { throw LinkFailure.occupied }
                 guard connectionVisible else { return }
                 candidate = id
                 message = inputReady ? "" : checks.missing
@@ -131,7 +138,8 @@ final class Console: ObservableObject {
             defer { phase = .idle }
             do {
                 let previous = try await Worker.checked(["session", "status"])
-                guard previous.ok, previous.data.reason != "window_changed" else { throw LinkFailure.occupied }
+                guard previous.ok, previous.data.can_confirm == true else { throw LinkFailure.occupied }
+                guard previous.data.window_id == id else { throw LinkFailure.window }
                 if previous.data.valid != true {
                     let confirmation = try await Worker.checked(["session", "confirm", "--window-id", String(id)])
                     guard confirmation.ok, confirmation.data.window_id == id else { throw LinkFailure.approval }
@@ -200,7 +208,7 @@ final class Console: ObservableObject {
                 } else if !link.ready && message.isEmpty {
                     actingError(LinkFailure.protocolError)
                 }
-                finish()
+                await finish()
             }
         } catch { actingError(error) }
     }
@@ -278,9 +286,13 @@ final class Console: ObservableObject {
         onRecording?(true)
         let id = sessionID
         let code = language
+        let listen = self.listen
         input = Task { [weak self] in
+            // listen returns only after its defer has stopped the engine and removed the tap.
+            defer { self?.micClosed() }
             do {
-                try await MicrophoneFeed.listen(language: code) { [weak self] change in
+                try Task.checkCancellation()
+                try await listen(code) { [weak self] change in
                     await self?.handle(change, session: id)
                 }
             } catch {
@@ -292,7 +304,7 @@ final class Console: ObservableObject {
     }
 
     private func handle(_ update: AudioUpdate, session: UUID) {
-        guard session == sessionID, mic else { return }
+        guard session == sessionID, mic, phase != .stopping else { return }
         switch update {
         case .ready:
             hearing = true
@@ -304,7 +316,7 @@ final class Console: ObservableObject {
                 stop()
                 return
             }
-            guard phrase.confidence >= 0.60, !phrase.text.isEmpty else {
+            guard phrase.reliable else {
                 warning = true
                 message = "음성이 불확실해 멈췄어요. 이 문장은 실행하지 않았습니다."
                 stop()
@@ -318,10 +330,7 @@ final class Console: ObservableObject {
         }
     }
 
-    private func releaseMic() {
-        idle?.cancel()
-        input?.cancel()
-        input = nil
+    private func micClosed() {
         if mic { onRecording?(false) }
         mic = false
         hearing = false
@@ -330,14 +339,19 @@ final class Console: ObservableObject {
 
     func stop() {
         guard isActive else { return }
-        releaseMic()
         phase = .stopping
+        idle?.cancel()
+        input?.cancel()
         queuedStart = nil
         worker?.close(cancel: pending != nil)
     }
 
-    private func finish() {
-        releaseMic()
+    private func finish() async {
+        phase = .stopping
+        idle?.cancel()
+        input?.cancel()
+        await input?.value
+        input = nil
         worker = nil
         pending = nil
         acceptAfter = 0
